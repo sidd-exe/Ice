@@ -1,0 +1,302 @@
+package com.savagetomato.ice.data.local
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Transaction
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface ProfileDao {
+    @Query("SELECT * FROM profiles")
+    fun observeAll(): Flow<List<ProfileEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(profile: ProfileEntity)
+
+    @Query("DELETE FROM profiles WHERE platform = :platform")
+    suspend fun deleteByPlatform(platform: String)
+
+    @Query("DELETE FROM profiles")
+    suspend fun deleteAll()
+}
+
+@Dao
+interface RatingPointDao {
+    @Query("SELECT * FROM rating_points ORDER BY timestampSeconds ASC")
+    fun observeAll(): Flow<List<RatingPointEntity>>
+
+    @Query("SELECT * FROM rating_points ORDER BY timestampSeconds ASC")
+    suspend fun getAll(): List<RatingPointEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(points: List<RatingPointEntity>)
+
+    @Query("DELETE FROM rating_points WHERE platform = :platform")
+    suspend fun deleteByPlatform(platform: String)
+
+    @Query("DELETE FROM rating_points")
+    suspend fun deleteAll()
+
+    @Transaction
+    suspend fun replaceForPlatform(platform: String, points: List<RatingPointEntity>) {
+        deleteByPlatform(platform)
+        if (points.isNotEmpty()) {
+            insertAll(points)
+        }
+    }
+}
+
+@Dao
+interface SolvedProblemDao {
+    @Query("SELECT * FROM solved_problems ORDER BY solvedAtSeconds DESC")
+    fun observeAll(): Flow<List<SolvedProblemEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(problems: List<SolvedProblemEntity>)
+
+    @Query("DELETE FROM solved_problems WHERE platform = :platform")
+    suspend fun deleteByPlatform(platform: String)
+
+    @Query("DELETE FROM solved_problems")
+    suspend fun deleteAll()
+
+    @Transaction
+    suspend fun replaceForPlatform(platform: String, problems: List<SolvedProblemEntity>) {
+        deleteByPlatform(platform)
+        if (problems.isNotEmpty()) {
+            insertAll(problems)
+        }
+    }
+}
+
+@Dao
+interface ContestDao {
+    @Query("SELECT * FROM contests ORDER BY startTimeSeconds ASC")
+    fun observeAll(): Flow<List<ContestEntity>>
+
+    @Query("SELECT * FROM contests")
+    suspend fun getAll(): List<ContestEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(contests: List<ContestEntity>)
+
+    @Query("UPDATE contests SET isReminderScheduled = :scheduled WHERE id = :contestId")
+    suspend fun updateReminderScheduled(contestId: String, scheduled: Boolean)
+
+    @Query("DELETE FROM contests")
+    suspend fun deleteAll()
+
+    @Transaction
+    suspend fun replacePreservingReminders(contests: List<ContestEntity>) {
+        val scheduledIds = getAll()
+            .filter { it.isReminderScheduled }
+            .map { it.id }
+            .toSet()
+        deleteAll()
+        if (contests.isNotEmpty()) {
+            insertAll(
+                contests.map { contest ->
+                    if (contest.id in scheduledIds) {
+                        contest.copy(isReminderScheduled = true)
+                    } else {
+                        contest
+                    }
+                }
+            )
+        }
+    }
+}
+
+@Dao
+interface ProblemDifficultyDao {
+    @Query("SELECT * FROM problem_difficulties")
+    suspend fun getAll(): List<ProblemDifficultyEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(items: List<ProblemDifficultyEntity>)
+
+    @Query("DELETE FROM problem_difficulties")
+    suspend fun deleteAll()
+
+    @Transaction
+    suspend fun replaceAll(items: List<ProblemDifficultyEntity>) {
+        deleteAll()
+        if (items.isNotEmpty()) {
+            insertAll(items)
+        }
+    }
+}
+
+@Dao
+interface CatalogContestDao {
+    @Query("SELECT * FROM catalog_contests WHERE platform = :platform ORDER BY startTimeSeconds DESC")
+    fun observeByPlatform(platform: String): Flow<List<CatalogContestEntity>>
+
+    @Query("SELECT * FROM catalog_contests ORDER BY startTimeSeconds DESC")
+    fun observeAll(): Flow<List<CatalogContestEntity>>
+
+    @Query("SELECT * FROM catalog_contests ORDER BY startTimeSeconds DESC")
+    suspend fun getAll(): List<CatalogContestEntity>
+
+    @Query("SELECT COUNT(*) FROM catalog_contests WHERE platform = :platform")
+    suspend fun countByPlatform(platform: String): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(contests: List<CatalogContestEntity>)
+
+    @Query("DELETE FROM catalog_contests WHERE platform = :platform")
+    suspend fun deleteByPlatform(platform: String)
+
+    @Query("DELETE FROM catalog_contests")
+    suspend fun deleteAll()
+
+    @Transaction
+    suspend fun replaceForPlatform(platform: String, contests: List<CatalogContestEntity>) {
+        deleteByPlatform(platform)
+        if (contests.isNotEmpty()) {
+            insertAll(contests)
+        }
+    }
+}
+
+@Dao
+interface CatalogProblemDao {
+    @Query("SELECT * FROM catalog_problems WHERE platform = :platform")
+    fun observeByPlatform(platform: String): Flow<List<CatalogProblemEntity>>
+
+    @Query("SELECT * FROM catalog_problems")
+    fun observeAll(): Flow<List<CatalogProblemEntity>>
+
+    @Query("SELECT * FROM catalog_problems")
+    suspend fun getAll(): List<CatalogProblemEntity>
+
+    @Query("SELECT COUNT(*) FROM catalog_problems WHERE platform = :platform")
+    suspend fun countByPlatform(platform: String): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(problems: List<CatalogProblemEntity>)
+
+    @Query("DELETE FROM catalog_problems WHERE platform = :platform")
+    suspend fun deleteByPlatform(platform: String)
+
+    @Query("DELETE FROM catalog_problems")
+    suspend fun deleteAll()
+
+    @Transaction
+    suspend fun replaceForPlatform(platform: String, problems: List<CatalogProblemEntity>) {
+        deleteByPlatform(platform)
+        if (problems.isNotEmpty()) {
+            problems.chunked(500).forEach { chunk ->
+                insertAll(chunk)
+            }
+        }
+    }
+}
+
+@Dao
+interface AttemptedProblemDao {
+    @Query("SELECT * FROM attempted_problems WHERE platform = :platform")
+    fun observeByPlatform(platform: String): Flow<List<AttemptedProblemEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(items: List<AttemptedProblemEntity>)
+
+    @Query("DELETE FROM attempted_problems WHERE platform = :platform")
+    suspend fun deleteByPlatform(platform: String)
+
+    @Query("DELETE FROM attempted_problems")
+    suspend fun deleteAll()
+
+    @Transaction
+    suspend fun replaceForPlatform(platform: String, items: List<AttemptedProblemEntity>) {
+        deleteByPlatform(platform)
+        if (items.isNotEmpty()) {
+            items.chunked(500).forEach { chunk ->
+                insertAll(chunk)
+            }
+        }
+    }
+}
+
+@Dao
+interface PracticeQueueDao {
+    @Query("SELECT * FROM practice_queue WHERE assignedDate = :date ORDER BY orderIndex ASC")
+    fun observeByDate(date: String): Flow<List<PracticeQueueEntity>>
+
+    @Query("SELECT * FROM practice_queue WHERE assignedDate = :date ORDER BY orderIndex ASC")
+    suspend fun getByDate(date: String): List<PracticeQueueEntity>
+
+    @Query("SELECT * FROM practice_queue WHERE verified = 0 ORDER BY orderIndex ASC")
+    suspend fun getAllUnverified(): List<PracticeQueueEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(items: List<PracticeQueueEntity>)
+
+    @Query("UPDATE practice_queue SET verified = :verified, verifiedAtMillis = :verifiedAtMillis WHERE id = :id")
+    suspend fun updateVerified(id: String, verified: Boolean, verifiedAtMillis: Long?)
+
+    @Query("UPDATE practice_queue SET verified = 1, verifiedAtMillis = :verifiedAtMillis WHERE problemId = :problemId AND verified = 0")
+    suspend fun markVerifiedByProblemId(problemId: String, verifiedAtMillis: Long)
+
+    @Query("DELETE FROM practice_queue WHERE assignedDate = :date AND verified = 0")
+    suspend fun deleteUnverifiedByDate(date: String)
+
+    @Query("DELETE FROM practice_queue WHERE assignedDate = :date")
+    suspend fun deleteByDate(date: String)
+
+    @Query("DELETE FROM practice_queue WHERE assignedDate < :beforeDate")
+    suspend fun deleteBeforeDate(beforeDate: String)
+}
+
+@Dao
+interface PracticeHistoryDao {
+    @Query("SELECT * FROM practice_history ORDER BY completedAtMillis DESC")
+    fun observeAll(): Flow<List<PracticeHistoryEntity>>
+
+    @Query("SELECT * FROM practice_history ORDER BY completedAtMillis DESC")
+    suspend fun getAll(): List<PracticeHistoryEntity>
+
+    @Query("SELECT COUNT(*) FROM practice_history WHERE completedDate = :date")
+    suspend fun countByDate(date: String): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(item: PracticeHistoryEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(items: List<PracticeHistoryEntity>)
+
+    @Query("DELETE FROM practice_history")
+    suspend fun deleteAll()
+}
+
+@Dao
+interface RevisitProblemDao {
+    @Query("SELECT * FROM revisit_problems ORDER BY addedAtMillis ASC")
+    fun observeAll(): Flow<List<RevisitProblemEntity>>
+
+    @Query("SELECT * FROM revisit_problems WHERE mastered = 0 ORDER BY addedAtMillis ASC")
+    fun observeActive(): Flow<List<RevisitProblemEntity>>
+
+    @Query("SELECT * FROM revisit_problems WHERE mastered = 0 ORDER BY addedAtMillis ASC")
+    suspend fun getActive(): List<RevisitProblemEntity>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM revisit_problems WHERE problemId = :problemId)")
+    fun observeExists(problemId: String): Flow<Boolean>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM revisit_problems WHERE problemId = :problemId)")
+    suspend fun exists(problemId: String): Boolean
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(item: RevisitProblemEntity)
+
+    @Query("UPDATE revisit_problems SET mastered = :mastered, masteredAtMillis = :masteredAtMillis WHERE problemId = :problemId")
+    suspend fun updateMastered(problemId: String, mastered: Boolean, masteredAtMillis: Long?)
+
+    @Query("DELETE FROM revisit_problems WHERE problemId = :problemId")
+    suspend fun deleteByProblemId(problemId: String)
+
+    @Query("DELETE FROM revisit_problems")
+    suspend fun deleteAll()
+}

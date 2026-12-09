@@ -1,0 +1,838 @@
+package com.savagetomato.ice.ui.theme
+
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.ui.graphics.Color
+import com.savagetomato.ice.domain.model.ThemePalette
+
+data class PaletteSpec(
+    val palette: ThemePalette,
+    val light: ColorScheme,
+    val dark: ColorScheme,
+    val swatchPrimary: Color,
+    val swatchSecondary: Color,
+    val swatchTertiary: Color
+)
+
+// Glacial Ice (Default)
+val IceLightColorScheme = lightColorScheme(
+    primary = Color(0xFF006493),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFCAE6FF),
+    onPrimaryContainer = Color(0xFF001E30),
+    secondary = Color(0xFF006876),
+    onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFA2EEFF),
+    onSecondaryContainer = Color(0xFF001F25),
+    tertiary = Color(0xFF475D92),
+    onTertiary = Color(0xFFFFFFFF),
+    tertiaryContainer = Color(0xFFD9E2FF),
+    onTertiaryContainer = Color(0xFF001945),
+    error = Color(0xFFBA1A1A),
+    onError = Color(0xFFFFFFFF),
+    errorContainer = Color(0xFFFFDAD6),
+    onErrorContainer = Color(0xFF410002),
+    background = Color(0xFFF6FAFE),
+    onBackground = Color(0xFF171C20),
+    surface = Color(0xFFF6FAFE),
+    onSurface = Color(0xFF171C20),
+    surfaceVariant = Color(0xFFDCE3EB),
+    onSurfaceVariant = Color(0xFF40484F),
+    outline = Color(0xFF707880),
+    outlineVariant = Color(0xFFC0C7D0),
+    scrim = Color(0xFF000000),
+    inverseSurface = Color(0xFF2C3135),
+    inverseOnSurface = Color(0xFFEDF1F6),
+    inversePrimary = Color(0xFF8DCEFF),
+    surfaceDim = Color(0xFFD6DBE0),
+    surfaceBright = Color(0xFFF6FAFE),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFF0F4F8),
+    surfaceContainer = Color(0xFFEAEFF4),
+    surfaceContainerHigh = Color(0xFFE4E9EE),
+    surfaceContainerHighest = Color(0xFFDEE3E8)
+)
+
+val IceDarkColorScheme = darkColorScheme(
+    primary = Color(0xFF8DCEFF),
+    onPrimary = Color(0xFF00344F),
+    primaryContainer = Color(0xFF004B70),
+    onPrimaryContainer = Color(0xFFCAE6FF),
+    secondary = Color(0xFF53D7EE),
+    onSecondary = Color(0xFF00363E),
+    secondaryContainer = Color(0xFF004E59),
+    onSecondaryContainer = Color(0xFFA2EEFF),
+    tertiary = Color(0xFFB0C6FF),
+    onTertiary = Color(0xFF152E60),
+    tertiaryContainer = Color(0xFF2E4578),
+    onTertiaryContainer = Color(0xFFD9E2FF),
+    error = Color(0xFFFFB4AB),
+    onError = Color(0xFF690005),
+    errorContainer = Color(0xFF93000A),
+    onErrorContainer = Color(0xFFFFDAD6),
+    background = Color(0xFF0E1418),
+    onBackground = Color(0xFFDEE3E8),
+    surface = Color(0xFF0E1418),
+    onSurface = Color(0xFFDEE3E8),
+    surfaceVariant = Color(0xFF40484F),
+    onSurfaceVariant = Color(0xFFC0C7D0),
+    outline = Color(0xFF8A929A),
+    outlineVariant = Color(0xFF40484F),
+    scrim = Color(0xFF000000),
+    inverseSurface = Color(0xFFDEE3E8),
+    inverseOnSurface = Color(0xFF2C3135),
+    inversePrimary = Color(0xFF006493),
+    surfaceDim = Color(0xFF0E1418),
+    surfaceBright = Color(0xFF343A3F),
+    surfaceContainerLowest = Color(0xFF090F13),
+    surfaceContainerLow = Color(0xFF171C20),
+    surfaceContainer = Color(0xFF1B2025),
+    surfaceContainerHigh = Color(0xFF252B2F),
+    surfaceContainerHighest = Color(0xFF30363A)
+)
+
+// Aurora Mint
+private val AuroraLight = lightColorScheme(
+    primary = Color(0xFF006B5A),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFF9CF2DE),
+    onPrimaryContainer = Color(0xFF00201A),
+    secondary = Color(0xFF4A635D),
+    onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFCDE8E0),
+    onSecondaryContainer = Color(0xFF06201B),
+    tertiary = Color(0xFF426278),
+    onTertiary = Color(0xFFFFFFFF),
+    tertiaryContainer = Color(0xFFC6E7FF),
+    onTertiaryContainer = Color(0xFF001E2E),
+    background = Color(0xFFF4FBF8),
+    onBackground = Color(0xFF161D1B),
+    surface = Color(0xFFF4FBF8),
+    onSurface = Color(0xFF161D1B),
+    surfaceVariant = Color(0xFFDBE5E0),
+    onSurfaceVariant = Color(0xFF3F4946),
+    outline = Color(0xFF6F7976),
+    outlineVariant = Color(0xFFBFC9C4),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFEEF5F2),
+    surfaceContainer = Color(0xFFE9F0EC),
+    surfaceContainerHigh = Color(0xFFE3EAE7),
+    surfaceContainerHighest = Color(0xFFDDE4E1)
+)
+
+private val AuroraDark = darkColorScheme(
+    primary = Color(0xFF80D6C2),
+    onPrimary = Color(0xFF00382E),
+    primaryContainer = Color(0xFF005143),
+    onPrimaryContainer = Color(0xFF9CF2DE),
+    secondary = Color(0xFFB1CCC4),
+    onSecondary = Color(0xFF1D352F),
+    secondaryContainer = Color(0xFF334B45),
+    onSecondaryContainer = Color(0xFFCDE8E0),
+    tertiary = Color(0xFFA9CBE3),
+    onTertiary = Color(0xFF103347),
+    tertiaryContainer = Color(0xFF294A5F),
+    onTertiaryContainer = Color(0xFFC6E7FF),
+    background = Color(0xFF0E1513),
+    onBackground = Color(0xFFDDE4E1),
+    surface = Color(0xFF0E1513),
+    onSurface = Color(0xFFDDE4E1),
+    surfaceVariant = Color(0xFF3F4946),
+    onSurfaceVariant = Color(0xFFBFC9C4),
+    outline = Color(0xFF89938F),
+    outlineVariant = Color(0xFF3F4946),
+    surfaceContainerLowest = Color(0xFF09100E),
+    surfaceContainerLow = Color(0xFF161D1B),
+    surfaceContainer = Color(0xFF1A211F),
+    surfaceContainerHigh = Color(0xFF252B29),
+    surfaceContainerHighest = Color(0xFF2F3634)
+)
+
+// Violet Nebula
+private val VioletLight = lightColorScheme(
+    primary = Color(0xFF6750A4),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFE9DDFF),
+    onPrimaryContainer = Color(0xFF22005D),
+    secondary = Color(0xFF625B71),
+    onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFE8DEF8),
+    onSecondaryContainer = Color(0xFF1E192B),
+    tertiary = Color(0xFF7E5260),
+    onTertiary = Color(0xFFFFFFFF),
+    tertiaryContainer = Color(0xFFFFD9E3),
+    onTertiaryContainer = Color(0xFF31101D),
+    background = Color(0xFFFEF7FF),
+    onBackground = Color(0xFF1D1B20),
+    surface = Color(0xFFFEF7FF),
+    onSurface = Color(0xFF1D1B20),
+    surfaceVariant = Color(0xFFE7E0EB),
+    onSurfaceVariant = Color(0xFF49454E),
+    outline = Color(0xFF7A757F),
+    outlineVariant = Color(0xFFCAC4CF),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFF7F2FA),
+    surfaceContainer = Color(0xFFF3EDF7),
+    surfaceContainerHigh = Color(0xFFECE6F0),
+    surfaceContainerHighest = Color(0xFFE6E0E9)
+)
+
+private val VioletDark = darkColorScheme(
+    primary = Color(0xFFCFBCFF),
+    onPrimary = Color(0xFF381E72),
+    primaryContainer = Color(0xFF4F378A),
+    onPrimaryContainer = Color(0xFFE9DDFF),
+    secondary = Color(0xFFCBC2DB),
+    onSecondary = Color(0xFF332D41),
+    secondaryContainer = Color(0xFF4A4458),
+    onSecondaryContainer = Color(0xFFE8DEF8),
+    tertiary = Color(0xFFEFB8C8),
+    onTertiary = Color(0xFF4A2532),
+    tertiaryContainer = Color(0xFF633B48),
+    onTertiaryContainer = Color(0xFFFFD9E3),
+    background = Color(0xFF141218),
+    onBackground = Color(0xFFE6E0E9),
+    surface = Color(0xFF141218),
+    onSurface = Color(0xFFE6E0E9),
+    surfaceVariant = Color(0xFF49454E),
+    onSurfaceVariant = Color(0xFFCAC4CF),
+    outline = Color(0xFF948F99),
+    outlineVariant = Color(0xFF49454E),
+    surfaceContainerLowest = Color(0xFF0F0D13),
+    surfaceContainerLow = Color(0xFF1D1B20),
+    surfaceContainer = Color(0xFF211F26),
+    surfaceContainerHigh = Color(0xFF2B2930),
+    surfaceContainerHighest = Color(0xFF36343B)
+)
+
+// Solar Amber
+private val AmberLight = lightColorScheme(
+    primary = Color(0xFF8C4F00),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFFFDCBE),
+    onPrimaryContainer = Color(0xFF2D1600),
+    secondary = Color(0xFF735A42),
+    onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFFFDCBE),
+    onSecondaryContainer = Color(0xFF291806),
+    tertiary = Color(0xFF596339),
+    onTertiary = Color(0xFFFFFFFF),
+    tertiaryContainer = Color(0xFFDDE8B3),
+    onTertiaryContainer = Color(0xFF171E00),
+    background = Color(0xFFFFF8F4),
+    onBackground = Color(0xFF211A14),
+    surface = Color(0xFFFFF8F4),
+    onSurface = Color(0xFF211A14),
+    surfaceVariant = Color(0xFFF3DFD1),
+    onSurfaceVariant = Color(0xFF51443A),
+    outline = Color(0xFF837468),
+    outlineVariant = Color(0xFFD6C3B5),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFFFF1E7),
+    surfaceContainer = Color(0xFFFCEBE0),
+    surfaceContainerHigh = Color(0xFFF6E5DA),
+    surfaceContainerHighest = Color(0xFFF0DFD4)
+)
+
+private val AmberDark = darkColorScheme(
+    primary = Color(0xFFFFB870),
+    onPrimary = Color(0xFF4B2800),
+    primaryContainer = Color(0xFF6B3B00),
+    onPrimaryContainer = Color(0xFFFFDCBE),
+    secondary = Color(0xFFE2C0A4),
+    onSecondary = Color(0xFF412C18),
+    secondaryContainer = Color(0xFF59422C),
+    onSecondaryContainer = Color(0xFFFFDCBE),
+    tertiary = Color(0xFFC1CC99),
+    onTertiary = Color(0xFF2B340F),
+    tertiaryContainer = Color(0xFF424B24),
+    onTertiaryContainer = Color(0xFFDDE8B3),
+    background = Color(0xFF19120C),
+    onBackground = Color(0xFFF0DFD4),
+    surface = Color(0xFF19120C),
+    onSurface = Color(0xFFF0DFD4),
+    surfaceVariant = Color(0xFF51443A),
+    onSurfaceVariant = Color(0xFFD6C3B5),
+    outline = Color(0xFF9E8E81),
+    outlineVariant = Color(0xFF51443A),
+    surfaceContainerLowest = Color(0xFF130D08),
+    surfaceContainerLow = Color(0xFF211A14),
+    surfaceContainer = Color(0xFF261E18),
+    surfaceContainerHigh = Color(0xFF312822),
+    surfaceContainerHighest = Color(0xFF3C332C)
+)
+
+// Crimson Berry
+private val BerryLight = lightColorScheme(
+    primary = Color(0xFF9C3D58),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFFFD9E0),
+    onPrimaryContainer = Color(0xFF3F0018),
+    secondary = Color(0xFF75565D),
+    onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFFFD9E0),
+    onSecondaryContainer = Color(0xFF2B151B),
+    tertiary = Color(0xFF7A5732),
+    onTertiary = Color(0xFFFFFFFF),
+    tertiaryContainer = Color(0xFFFFDCBC),
+    onTertiaryContainer = Color(0xFF2C1600),
+    background = Color(0xFFFFF8F8),
+    onBackground = Color(0xFF22191B),
+    surface = Color(0xFFFFF8F8),
+    onSurface = Color(0xFF22191B),
+    surfaceVariant = Color(0xFFF3DDE0),
+    onSurfaceVariant = Color(0xFF524346),
+    outline = Color(0xFF847376),
+    outlineVariant = Color(0xFFD6C2C4),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFFFF0F2),
+    surfaceContainer = Color(0xFFFBEAEC),
+    surfaceContainerHigh = Color(0xFFF5E4E7),
+    surfaceContainerHighest = Color(0xFFEFDFE1)
+)
+
+private val BerryDark = darkColorScheme(
+    primary = Color(0xFFFFB1C3),
+    onPrimary = Color(0xFF600C2B),
+    primaryContainer = Color(0xFF7E2540),
+    onPrimaryContainer = Color(0xFFFFD9E0),
+    secondary = Color(0xFFE4BDC4),
+    onSecondary = Color(0xFF43292F),
+    secondaryContainer = Color(0xFF5B3F46),
+    onSecondaryContainer = Color(0xFFFFD9E0),
+    tertiary = Color(0xFFECBE91),
+    onTertiary = Color(0xFF462A09),
+    tertiaryContainer = Color(0xFF60401D),
+    onTertiaryContainer = Color(0xFFFFDCBC),
+    background = Color(0xFF191113),
+    onBackground = Color(0xFFEFDFE1),
+    surface = Color(0xFF191113),
+    onSurface = Color(0xFFEFDFE1),
+    surfaceVariant = Color(0xFF524346),
+    onSurfaceVariant = Color(0xFFD6C2C4),
+    outline = Color(0xFF9F8C8F),
+    outlineVariant = Color(0xFF524346),
+    surfaceContainerLowest = Color(0xFF140C0E),
+    surfaceContainerLow = Color(0xFF22191B),
+    surfaceContainer = Color(0xFF261D1F),
+    surfaceContainerHigh = Color(0xFF31282A),
+    surfaceContainerHighest = Color(0xFF3C3234)
+)
+
+// Forest Sage
+private val SageLight = lightColorScheme(
+    primary = Color(0xFF3B6939),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFBCF0B4),
+    onPrimaryContainer = Color(0xFF002204),
+    secondary = Color(0xFF52634F),
+    onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFD5E8CF),
+    onSecondaryContainer = Color(0xFF101F10),
+    tertiary = Color(0xFF38656A),
+    onTertiary = Color(0xFFFFFFFF),
+    tertiaryContainer = Color(0xFFBCEBF0),
+    onTertiaryContainer = Color(0xFF002023),
+    background = Color(0xFFF7FBF2),
+    onBackground = Color(0xFF181D17),
+    surface = Color(0xFFF7FBF2),
+    onSurface = Color(0xFF181D17),
+    surfaceVariant = Color(0xFFDEE5D9),
+    onSurfaceVariant = Color(0xFF424940),
+    outline = Color(0xFF72796F),
+    outlineVariant = Color(0xFFC2C9BD),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFF1F5EC),
+    surfaceContainer = Color(0xFFEBEFE7),
+    surfaceContainerHigh = Color(0xFFE6EAE1),
+    surfaceContainerHighest = Color(0xFFE0E4DB)
+)
+
+private val SageDark = darkColorScheme(
+    primary = Color(0xFFA1D39A),
+    onPrimary = Color(0xFF0B390F),
+    primaryContainer = Color(0xFF245024),
+    onPrimaryContainer = Color(0xFFBCF0B4),
+    secondary = Color(0xFFBACCB3),
+    onSecondary = Color(0xFF253423),
+    secondaryContainer = Color(0xFF3B4B39),
+    onSecondaryContainer = Color(0xFFD5E8CF),
+    tertiary = Color(0xFFA0CFD4),
+    onTertiary = Color(0xFF00363B),
+    tertiaryContainer = Color(0xFF1F4D52),
+    onTertiaryContainer = Color(0xFFBCEBF0),
+    background = Color(0xFF10150F),
+    onBackground = Color(0xFFE0E4DB),
+    surface = Color(0xFF10150F),
+    onSurface = Color(0xFFE0E4DB),
+    surfaceVariant = Color(0xFF424940),
+    onSurfaceVariant = Color(0xFFC2C9BD),
+    outline = Color(0xFF8C9388),
+    outlineVariant = Color(0xFF424940),
+    surfaceContainerLowest = Color(0xFF0B0F0B),
+    surfaceContainerLow = Color(0xFF181D17),
+    surfaceContainer = Color(0xFF1C211B),
+    surfaceContainerHigh = Color(0xFF272B25),
+    surfaceContainerHighest = Color(0xFF313630)
+)
+
+// Sunset Coral
+private val CoralLight = lightColorScheme(
+    primary = Color(0xFFB33B24),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFFFDAD3),
+    onPrimaryContainer = Color(0xFF3C0800),
+    secondary = Color(0xFF77574E),
+    onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFFFDAD3),
+    onSecondaryContainer = Color(0xFF2C1510),
+    tertiary = Color(0xFF6F5C2E),
+    onTertiary = Color(0xFFFFFFFF),
+    tertiaryContainer = Color(0xFFFAE0A6),
+    onTertiaryContainer = Color(0xFF251A00),
+    background = Color(0xFFFFF8F6),
+    onBackground = Color(0xFF231917),
+    surface = Color(0xFFFFF8F6),
+    onSurface = Color(0xFF231917),
+    surfaceVariant = Color(0xFFF5DDD8),
+    onSurfaceVariant = Color(0xFF534340),
+    outline = Color(0xFF85736F),
+    outlineVariant = Color(0xFFD8C2BD),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFFFF0ED),
+    surfaceContainer = Color(0xFFFCEAE6),
+    surfaceContainerHigh = Color(0xFFF6E4E0),
+    surfaceContainerHighest = Color(0xFFF0DFDB)
+)
+
+private val CoralDark = darkColorScheme(
+    primary = Color(0xFFFFB4A4),
+    onPrimary = Color(0xFF621102),
+    primaryContainer = Color(0xFF8F2410),
+    onPrimaryContainer = Color(0xFFFFDAD3),
+    secondary = Color(0xFFE7BDB3),
+    onSecondary = Color(0xFF442A23),
+    secondaryContainer = Color(0xFF5D3F38),
+    onSecondaryContainer = Color(0xFFFFDAD3),
+    tertiary = Color(0xFFDDC48C),
+    onTertiary = Color(0xFF3D2E04),
+    tertiaryContainer = Color(0xFF554519),
+    onTertiaryContainer = Color(0xFFFAE0A6),
+    background = Color(0xFF1A110F),
+    onBackground = Color(0xFFF0DFDB),
+    surface = Color(0xFF1A110F),
+    onSurface = Color(0xFFF0DFDB),
+    surfaceVariant = Color(0xFF534340),
+    onSurfaceVariant = Color(0xFFD8C2BD),
+    outline = Color(0xFFA08C88),
+    outlineVariant = Color(0xFF534340),
+    surfaceContainerLowest = Color(0xFF140C0B),
+    surfaceContainerLow = Color(0xFF231917),
+    surfaceContainer = Color(0xFF271D1B),
+    surfaceContainerHigh = Color(0xFF322825),
+    surfaceContainerHighest = Color(0xFF3D3230)
+)
+
+// Sakura Rose
+private val SakuraLight = lightColorScheme(
+    primary = Color(0xFFA63464),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFFFD9E4),
+    onPrimaryContainer = Color(0xFF3E001E),
+    secondary = Color(0xFF755660),
+    onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFFFD9E4),
+    onSecondaryContainer = Color(0xFF2B151D),
+    tertiary = Color(0xFF7B5633),
+    onTertiary = Color(0xFFFFFFFF),
+    tertiaryContainer = Color(0xFFFFDCBF),
+    onTertiaryContainer = Color(0xFF2D1600),
+    background = Color(0xFFFFF8F9),
+    onBackground = Color(0xFF22191C),
+    surface = Color(0xFFFFF8F9),
+    onSurface = Color(0xFF22191C),
+    surfaceVariant = Color(0xFFF3DCE3),
+    onSurfaceVariant = Color(0xFF514348),
+    outline = Color(0xFF837378),
+    outlineVariant = Color(0xFFD6C1C7),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFFFF0F4),
+    surfaceContainer = Color(0xFFFAEAEE),
+    surfaceContainerHigh = Color(0xFFF4E4E8),
+    surfaceContainerHighest = Color(0xFFEEDFE3)
+)
+
+private val SakuraDark = darkColorScheme(
+    primary = Color(0xFFFFB0CC),
+    onPrimary = Color(0xFF640034),
+    primaryContainer = Color(0xFF871B4C),
+    onPrimaryContainer = Color(0xFFFFD9E4),
+    secondary = Color(0xFFE3BDC8),
+    onSecondary = Color(0xFF422932),
+    secondaryContainer = Color(0xFF5B3F48),
+    onSecondaryContainer = Color(0xFFFFD9E4),
+    tertiary = Color(0xFFEDBE91),
+    onTertiary = Color(0xFF472909),
+    tertiaryContainer = Color(0xFF613F1E),
+    onTertiaryContainer = Color(0xFFFFDCBF),
+    background = Color(0xFF191114),
+    onBackground = Color(0xFFEEDFE3),
+    surface = Color(0xFF191114),
+    onSurface = Color(0xFFEEDFE3),
+    surfaceVariant = Color(0xFF514348),
+    onSurfaceVariant = Color(0xFFD6C1C7),
+    outline = Color(0xFF9F8C92),
+    outlineVariant = Color(0xFF514348),
+    surfaceContainerLowest = Color(0xFF140C0E),
+    surfaceContainerLow = Color(0xFF22191C),
+    surfaceContainer = Color(0xFF261D20),
+    surfaceContainerHigh = Color(0xFF31272A),
+    surfaceContainerHighest = Color(0xFF3C3235)
+)
+
+// Emerald Pine
+private val EmeraldLight = lightColorScheme(
+    primary = Color(0xFF006B47),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFF98F6C6),
+    onPrimaryContainer = Color(0xFF002113),
+    secondary = Color(0xFF4D6357),
+    onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFD0E8D8),
+    onSecondaryContainer = Color(0xFF0A1F16),
+    tertiary = Color(0xFF3D6373),
+    onTertiary = Color(0xFFFFFFFF),
+    tertiaryContainer = Color(0xFFC1E8FB),
+    onTertiaryContainer = Color(0xFF001F29),
+    background = Color(0xFFF5FBF6),
+    onBackground = Color(0xFF171D19),
+    surface = Color(0xFFF5FBF6),
+    onSurface = Color(0xFF171D19),
+    surfaceVariant = Color(0xFFDCE5DD),
+    onSurfaceVariant = Color(0xFF404943),
+    outline = Color(0xFF707973),
+    outlineVariant = Color(0xFFC0C9C1),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFEFF5F0),
+    surfaceContainer = Color(0xFFEAEFEA),
+    surfaceContainerHigh = Color(0xFFE4EAE5),
+    surfaceContainerHighest = Color(0xFFDEE4DF)
+)
+
+private val EmeraldDark = darkColorScheme(
+    primary = Color(0xFF7CD9AB),
+    onPrimary = Color(0xFF003823),
+    primaryContainer = Color(0xFF005135),
+    onPrimaryContainer = Color(0xFF98F6C6),
+    secondary = Color(0xFFB4CCBD),
+    onSecondary = Color(0xFF20352A),
+    secondaryContainer = Color(0xFF364B40),
+    onSecondaryContainer = Color(0xFFD0E8D8),
+    tertiary = Color(0xFFA5CCDF),
+    onTertiary = Color(0xFF063543),
+    tertiaryContainer = Color(0xFF244B5B),
+    onTertiaryContainer = Color(0xFFC1E8FB),
+    background = Color(0xFF0F1512),
+    onBackground = Color(0xFFDEE4DF),
+    surface = Color(0xFF0F1512),
+    onSurface = Color(0xFFDEE4DF),
+    surfaceVariant = Color(0xFF404943),
+    onSurfaceVariant = Color(0xFFC0C9C1),
+    outline = Color(0xFF8A938C),
+    outlineVariant = Color(0xFF404943),
+    surfaceContainerLowest = Color(0xFF0A100D),
+    surfaceContainerLow = Color(0xFF171D19),
+    surfaceContainer = Color(0xFF1B211E),
+    surfaceContainerHigh = Color(0xFF252B28),
+    surfaceContainerHighest = Color(0xFF303632)
+)
+
+// Midnight Cobalt
+private val CobaltLight = lightColorScheme(
+    primary = Color(0xFF2D4EA6),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFDCE1FF),
+    onPrimaryContainer = Color(0xFF001453),
+    secondary = Color(0xFF585E71),
+    onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFDCE2F9),
+    onSecondaryContainer = Color(0xFF151B2C),
+    tertiary = Color(0xFF745471),
+    onTertiary = Color(0xFFFFFFFF),
+    tertiaryContainer = Color(0xFFFFD7F8),
+    onTertiaryContainer = Color(0xFF2B122B),
+    background = Color(0xFFFAF8FF),
+    onBackground = Color(0xFF1A1B21),
+    surface = Color(0xFFFAF8FF),
+    onSurface = Color(0xFF1A1B21),
+    surfaceVariant = Color(0xFFE2E1EC),
+    onSurfaceVariant = Color(0xFF45464F),
+    outline = Color(0xFF767680),
+    outlineVariant = Color(0xFFC6C6D0),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFF3F3FA),
+    surfaceContainer = Color(0xFFEDEDF4),
+    surfaceContainerHigh = Color(0xFFE8E7EE),
+    surfaceContainerHighest = Color(0xFFE2E2E9)
+)
+
+private val CobaltDark = darkColorScheme(
+    primary = Color(0xFFB6C4FF),
+    onPrimary = Color(0xFF002482),
+    primaryContainer = Color(0xFF13368D),
+    onPrimaryContainer = Color(0xFFDCE1FF),
+    secondary = Color(0xFFC0C6DC),
+    onSecondary = Color(0xFF2A3042),
+    secondaryContainer = Color(0xFF404659),
+    onSecondaryContainer = Color(0xFFDCE2F9),
+    tertiary = Color(0xFFE2BBDC),
+    onTertiary = Color(0xFF422741),
+    tertiaryContainer = Color(0xFF5A3D58),
+    onTertiaryContainer = Color(0xFFFFD7F8),
+    background = Color(0xFF111318),
+    onBackground = Color(0xFFE2E2E9),
+    surface = Color(0xFF111318),
+    onSurface = Color(0xFFE2E2E9),
+    surfaceVariant = Color(0xFF45464F),
+    onSurfaceVariant = Color(0xFFC6C6D0),
+    outline = Color(0xFF8F909A),
+    outlineVariant = Color(0xFF45464F),
+    surfaceContainerLowest = Color(0xFF0C0E13),
+    surfaceContainerLow = Color(0xFF1A1B21),
+    surfaceContainer = Color(0xFF1E1F25),
+    surfaceContainerHigh = Color(0xFF282A30),
+    surfaceContainerHighest = Color(0xFF33343A)
+)
+
+// Matcha Sage
+private val MatchaLight = lightColorScheme(
+    primary = Color(0xFF546524),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFD7EB9B),
+    onPrimaryContainer = Color(0xFF171E00),
+    secondary = Color(0xFF5C6146),
+    onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFE1E6C4),
+    onSecondaryContainer = Color(0xFF191D08),
+    tertiary = Color(0xFF3A665E),
+    onTertiary = Color(0xFFFFFFFF),
+    tertiaryContainer = Color(0xFFBCECE2),
+    onTertiaryContainer = Color(0xFF00201B),
+    background = Color(0xFFFAFBE9),
+    onBackground = Color(0xFF1B1C16),
+    surface = Color(0xFFFAFBE9),
+    onSurface = Color(0xFF1B1C16),
+    surfaceVariant = Color(0xFFE2E4D4),
+    onSurfaceVariant = Color(0xFF45483C),
+    outline = Color(0xFF76786B),
+    outlineVariant = Color(0xFFC6C8B8),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFF4F5E4),
+    surfaceContainer = Color(0xFFEEEFDE),
+    surfaceContainerHigh = Color(0xFFE9E9D9),
+    surfaceContainerHighest = Color(0xFFE3E4D3)
+)
+
+private val MatchaDark = darkColorScheme(
+    primary = Color(0xFFBBCF81),
+    onPrimary = Color(0xFF293500),
+    primaryContainer = Color(0xFF3D4C0E),
+    onPrimaryContainer = Color(0xFFD7EB9B),
+    secondary = Color(0xFFC5CAA9),
+    onSecondary = Color(0xFF2E331B),
+    secondaryContainer = Color(0xFF444930),
+    onSecondaryContainer = Color(0xFFE1E6C4),
+    tertiary = Color(0xFFA1D0C6),
+    onTertiary = Color(0xFF023730),
+    tertiaryContainer = Color(0xFF214E46),
+    onTertiaryContainer = Color(0xFFBCECE2),
+    background = Color(0xFF12140E),
+    onBackground = Color(0xFFE3E4D3),
+    surface = Color(0xFF12140E),
+    onSurface = Color(0xFFE3E4D3),
+    surfaceVariant = Color(0xFF45483C),
+    onSurfaceVariant = Color(0xFFC6C8B8),
+    outline = Color(0xFF909284),
+    outlineVariant = Color(0xFF45483C),
+    surfaceContainerLowest = Color(0xFF0D0F09),
+    surfaceContainerLow = Color(0xFF1B1C16),
+    surfaceContainer = Color(0xFF1F201A),
+    surfaceContainerHigh = Color(0xFF292B24),
+    surfaceContainerHighest = Color(0xFF34362E)
+)
+
+// Monochrome Slate
+private val SlateLight = lightColorScheme(
+    primary = Color(0xFF2F343A),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFDDE2E8),
+    onPrimaryContainer = Color(0xFF13171B),
+    secondary = Color(0xFF535960),
+    onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFD9DFE6),
+    onSecondaryContainer = Color(0xFF181C21),
+    tertiary = Color(0xFF61676F),
+    onTertiary = Color(0xFFFFFFFF),
+    tertiaryContainer = Color(0xFFE3E7EC),
+    onTertiaryContainer = Color(0xFF1C2026),
+    background = Color(0xFFF8F9FA),
+    onBackground = Color(0xFF181A1C),
+    surface = Color(0xFFF8F9FA),
+    onSurface = Color(0xFF181A1C),
+    surfaceVariant = Color(0xFFE0E3E7),
+    onSurfaceVariant = Color(0xFF44474B),
+    outline = Color(0xFF74787D),
+    outlineVariant = Color(0xFFC4C7CC),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFF2F3F5),
+    surfaceContainer = Color(0xFFECEDEF),
+    surfaceContainerHigh = Color(0xFFE6E8EA),
+    surfaceContainerHighest = Color(0xFFE0E2E5)
+)
+
+private val SlateDark = darkColorScheme(
+    primary = Color(0xFFD3D8DF),
+    onPrimary = Color(0xFF1B1F24),
+    primaryContainer = Color(0xFF3B4047),
+    onPrimaryContainer = Color(0xFFEAEEF3),
+    secondary = Color(0xFFBFC5CC),
+    onSecondary = Color(0xFF24292E),
+    secondaryContainer = Color(0xFF383D43),
+    onSecondaryContainer = Color(0xFFDDE2E8),
+    tertiary = Color(0xFFABB1B9),
+    onTertiary = Color(0xFF292D33),
+    tertiaryContainer = Color(0xFF40454C),
+    onTertiaryContainer = Color(0xFFE3E7EC),
+    background = Color(0xFF101214),
+    onBackground = Color(0xFFE0E2E5),
+    surface = Color(0xFF101214),
+    onSurface = Color(0xFFE0E2E5),
+    surfaceVariant = Color(0xFF44474B),
+    onSurfaceVariant = Color(0xFFC4C7CC),
+    outline = Color(0xFF8E9196),
+    outlineVariant = Color(0xFF44474B),
+    surfaceContainerLowest = Color(0xFF0B0D0E),
+    surfaceContainerLow = Color(0xFF181A1C),
+    surfaceContainer = Color(0xFF1C1E21),
+    surfaceContainerHigh = Color(0xFF26292C),
+    surfaceContainerHighest = Color(0xFF313437)
+)
+
+val IcePalettes: List<PaletteSpec> = listOf(
+    PaletteSpec(
+        palette = ThemePalette.GLACIAL_ICE,
+        light = IceLightColorScheme,
+        dark = IceDarkColorScheme,
+        swatchPrimary = Color(0xFF006493),
+        swatchSecondary = Color(0xFF53D7EE),
+        swatchTertiary = Color(0xFFCAE6FF)
+    ),
+    PaletteSpec(
+        palette = ThemePalette.AURORA_MINT,
+        light = AuroraLight,
+        dark = AuroraDark,
+        swatchPrimary = Color(0xFF006B5A),
+        swatchSecondary = Color(0xFF80D6C2),
+        swatchTertiary = Color(0xFF9CF2DE)
+    ),
+    PaletteSpec(
+        palette = ThemePalette.VIOLET_NEBULA,
+        light = VioletLight,
+        dark = VioletDark,
+        swatchPrimary = Color(0xFF6750A4),
+        swatchSecondary = Color(0xFFCFBCFF),
+        swatchTertiary = Color(0xFFEFB8C8)
+    ),
+    PaletteSpec(
+        palette = ThemePalette.SUNSET_CORAL,
+        light = CoralLight,
+        dark = CoralDark,
+        swatchPrimary = Color(0xFFB33B24),
+        swatchSecondary = Color(0xFFFFB4A4),
+        swatchTertiary = Color(0xFF6F5C2E)
+    ),
+    PaletteSpec(
+        palette = ThemePalette.SOLAR_AMBER,
+        light = AmberLight,
+        dark = AmberDark,
+        swatchPrimary = Color(0xFF8C4F00),
+        swatchSecondary = Color(0xFFFFB870),
+        swatchTertiary = Color(0xFFC1CC99)
+    ),
+    PaletteSpec(
+        palette = ThemePalette.SAKURA_ROSE,
+        light = SakuraLight,
+        dark = SakuraDark,
+        swatchPrimary = Color(0xFFA63464),
+        swatchSecondary = Color(0xFFFFB0CC),
+        swatchTertiary = Color(0xFF7B5633)
+    ),
+    PaletteSpec(
+        palette = ThemePalette.EMERALD_PINE,
+        light = EmeraldLight,
+        dark = EmeraldDark,
+        swatchPrimary = Color(0xFF006B47),
+        swatchSecondary = Color(0xFF7CD9AB),
+        swatchTertiary = Color(0xFF3D6373)
+    ),
+    PaletteSpec(
+        palette = ThemePalette.MIDNIGHT_COBALT,
+        light = CobaltLight,
+        dark = CobaltDark,
+        swatchPrimary = Color(0xFF2D4EA6),
+        swatchSecondary = Color(0xFFB6C4FF),
+        swatchTertiary = Color(0xFF745471)
+    ),
+    PaletteSpec(
+        palette = ThemePalette.CRIMSON_BERRY,
+        light = BerryLight,
+        dark = BerryDark,
+        swatchPrimary = Color(0xFF9C3D58),
+        swatchSecondary = Color(0xFFFFB1C3),
+        swatchTertiary = Color(0xFFECBE91)
+    ),
+    PaletteSpec(
+        palette = ThemePalette.MATCHA_SAGE,
+        light = MatchaLight,
+        dark = MatchaDark,
+        swatchPrimary = Color(0xFF546524),
+        swatchSecondary = Color(0xFFBBCF81),
+        swatchTertiary = Color(0xFF3A665E)
+    ),
+    PaletteSpec(
+        palette = ThemePalette.FOREST_SAGE,
+        light = SageLight,
+        dark = SageDark,
+        swatchPrimary = Color(0xFF3B6939),
+        swatchSecondary = Color(0xFFA1D39A),
+        swatchTertiary = Color(0xFFA0CFD4)
+    ),
+    PaletteSpec(
+        palette = ThemePalette.MONOCHROME_SLATE,
+        light = SlateLight,
+        dark = SlateDark,
+        swatchPrimary = Color(0xFF2F343A),
+        swatchSecondary = Color(0xFFD3D8DF),
+        swatchTertiary = Color(0xFF61676F)
+    )
+)
+
+fun paletteSpecFor(palette: ThemePalette): PaletteSpec =
+    IcePalettes.find { it.palette == palette } ?: IcePalettes.first()
+
+// Platform Brand Colors
+val CodeforcesBlue = Color(0xFF1E88E5)
+val AtCoderCyan = Color(0xFF00ACC1)
+
+// Competitive Programming Rating Tier Colors (Codeforces & AtCoder)
+val RatingGray = Color(0xFF808080)
+val RatingBrown = Color(0xFF804000)
+val RatingGreen = Color(0xFF009624)
+val RatingCyan = Color(0xFF03A89E)
+val RatingBlue = Color(0xFF1E64E8)
+val RatingViolet = Color(0xFFAA00AA)
+val RatingYellow = Color(0xFFD4A000)
+val RatingGold = Color(0xFFFFB300)
+val RatingOrange = Color(0xFFFF8C00)
+val RatingRed = Color(0xFFE53935)
