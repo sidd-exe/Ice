@@ -65,6 +65,7 @@ dependencies {
     implementation(libs.retrofit.kotlinx.serialization)
     implementation(libs.jsoup)
     implementation(libs.haze)
+    implementation(libs.haze.blur)
     implementation(libs.androidx.graphics.shapes)
     implementation(libs.androidx.core.splashscreen)
     testImplementation(libs.junit)

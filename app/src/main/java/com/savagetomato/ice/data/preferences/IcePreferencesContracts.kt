@@ -216,9 +216,6 @@ object IcePreferenceKeys {
     val ANIMATION_FEEL = stringPreferencesKey("animation_feel")
     val HAPTIC_INTENSITY = stringPreferencesKey("haptic_intensity")
 
-    // Contest Auto-Bell
-    val AUTO_BELL_REGISTERED_CONTESTS = booleanPreferencesKey("auto_bell_registered_contests")
-
     // Contest Order Practice Ladder
     val PRACTICE_SOURCE_MODE = stringPreferencesKey("practice_source_mode")
     val HAS_COMPLETED_CONTEST_PRACTICE_SETUP = booleanPreferencesKey("has_completed_contest_practice_setup")

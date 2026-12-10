@@ -79,7 +79,6 @@ internal fun NotificationsSubScreen(
     onDailyDigestChange: (Boolean) -> Unit,
     onDailyDigestTimeChange: (Int, Int) -> Unit,
     onContestStartedAlertChange: (Boolean) -> Unit,
-    onAutoBellRegisteredContestsChange: (Boolean) -> Unit,
     onPracticeReminderEnabledChange: (Boolean) -> Unit,
     onPracticeReminderTimeChange: (Int, Int) -> Unit,
     onPracticeReminderDaysChange: (Set<Int>) -> Unit,
@@ -305,18 +304,10 @@ internal fun NotificationsSubScreen(
         SettingsSectionHeader(title = "Belled Contests & Live Countdown")
 
         val showPromotionPermissionRow = !canPostPromoted
-        val belledGroupCount = if (showPromotionPermissionRow) 6 else 5
+        val belledGroupCount = if (showPromotionPermissionRow) 5 else 4
         var belledItemIdx = 0
 
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            SettingsToggleRow(
-                title = "Auto-Bell Registered Contests",
-                subtitle = "Automatically enable reminders when your Codeforces handle is registered",
-                checked = uiState.autoBellRegisteredContests,
-                onCheckedChange = onAutoBellRegisteredContestsChange,
-                shape = groupedCardShape(index = belledItemIdx++, count = belledGroupCount)
-            )
-
             SettingsToggleRow(
                 title = "Live Contest Notification",
                 subtitle = "Pinned live countdown bar before belled contests start",

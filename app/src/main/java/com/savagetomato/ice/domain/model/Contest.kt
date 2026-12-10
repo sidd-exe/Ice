@@ -8,8 +8,7 @@ data class Contest(
     val durationSeconds: Long,
     val registerUrl: String,
     val ratedRange: String? = null,
-    val isReminderScheduled: Boolean = false,
-    val isRegistered: Boolean = false
+    val isReminderScheduled: Boolean = false
 )
 
 data class ContestRatingRange(

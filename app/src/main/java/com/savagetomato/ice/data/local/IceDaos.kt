@@ -12,9 +12,6 @@ interface ProfileDao {
     @Query("SELECT * FROM profiles")
     fun observeAll(): Flow<List<ProfileEntity>>
 
-    @Query("SELECT * FROM profiles WHERE platform = :platform LIMIT 1")
-    suspend fun getByPlatform(platform: String): ProfileEntity?
-
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(profile: ProfileEntity)
 
@@ -88,48 +85,26 @@ interface ContestDao {
     @Query("UPDATE contests SET isReminderScheduled = :scheduled WHERE id = :contestId")
     suspend fun updateReminderScheduled(contestId: String, scheduled: Boolean)
 
-    @Query("UPDATE contests SET isReminderScheduled = 1 WHERE isRegistered = 1 AND isReminderScheduled = 0")
-    suspend fun enableRemindersForRegistered()
-
     @Query("DELETE FROM contests")
     suspend fun deleteAll()
 
     @Transaction
-    suspend fun replacePreservingReminders(
-        contests: List<ContestEntity>,
-        autoBellRegistered: Boolean = false
-    ) {
-        val merged = mergeContestsPreservingReminders(
-            existing = getAll(),
-            incoming = contests,
-            autoBellRegistered = autoBellRegistered
-        )
+    suspend fun replacePreservingReminders(contests: List<ContestEntity>) {
+        val scheduledIds = getAll()
+            .filter { it.isReminderScheduled }
+            .map { it.id }
+            .toSet()
         deleteAll()
-        if (merged.isNotEmpty()) {
-            insertAll(merged)
-        }
-    }
-}
-
-internal fun mergeContestsPreservingReminders(
-    existing: List<ContestEntity>,
-    incoming: List<ContestEntity>,
-    autoBellRegistered: Boolean
-): List<ContestEntity> {
-    if (incoming.isEmpty()) return emptyList()
-    val existingById = existing.associateBy { it.id }
-    return incoming.map { contest ->
-        val prev = existingById[contest.id]
-        val shouldSchedule = when {
-            prev?.isReminderScheduled == true -> true
-            prev?.isRegistered == true -> false // respect manual un-bell on already-known registered contest
-            contest.isRegistered && autoBellRegistered -> true
-            else -> contest.isReminderScheduled
-        }
-        if (shouldSchedule != contest.isReminderScheduled) {
-            contest.copy(isReminderScheduled = shouldSchedule)
-        } else {
-            contest
+        if (contests.isNotEmpty()) {
+            insertAll(
+                contests.map { contest ->
+                    if (contest.id in scheduledIds) {
+                        contest.copy(isReminderScheduled = true)
+                    } else {
+                        contest
+                    }
+                }
+            )
         }
     }
 }

@@ -113,8 +113,7 @@ data class ContestEntity(
     val durationSeconds: Long,
     val registerUrl: String,
     val ratedRange: String?,
-    val isReminderScheduled: Boolean,
-    val isRegistered: Boolean = false
+    val isReminderScheduled: Boolean
 ) {
     fun toDomain(): Contest = Contest(
         id = id,
@@ -124,8 +123,7 @@ data class ContestEntity(
         durationSeconds = durationSeconds,
         registerUrl = registerUrl,
         ratedRange = ratedRange,
-        isReminderScheduled = isReminderScheduled,
-        isRegistered = isRegistered
+        isReminderScheduled = isReminderScheduled
     )
 
     companion object {
@@ -137,8 +135,7 @@ data class ContestEntity(
             durationSeconds = contest.durationSeconds,
             registerUrl = contest.registerUrl,
             ratedRange = contest.ratedRange,
-            isReminderScheduled = contest.isReminderScheduled,
-            isRegistered = contest.isRegistered
+            isReminderScheduled = contest.isReminderScheduled
         )
     }
 }

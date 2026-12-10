@@ -125,7 +125,6 @@ class AppContainer(context: Context) {
         atCoderApi = atCoderApi,
         kenkooooApi = kenkooooApi,
         atCoderScraper = atCoderScraper,
-        okHttpClient = okHttpClient,
         profileDao = database.profileDao(),
         ratingPointDao = database.ratingPointDao(),
         solvedProblemDao = database.solvedProblemDao(),

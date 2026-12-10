@@ -38,7 +38,6 @@ import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -490,13 +489,10 @@ private fun HeroSpotlightContestCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 RegisterPillButton(
-                    isRegistered = contest.isRegistered,
                     isLive = isLive,
                     onClick = onRegisterClick,
                     containerColorOverride = tokens.primaryAction,
                     contentColorOverride = tokens.onPrimaryAction,
-                    disabledContainerOverride = tokens.chipContainer,
-                    disabledContentOverride = tokens.onChipContainer,
                     modifier = Modifier
                         .weight(1f)
                         .height(50.dp)
@@ -750,7 +746,6 @@ private fun GroupedContestRow(
                     )
 
                     RegisterPillButton(
-                        isRegistered = contest.isRegistered,
                         isLive = isLive,
                         onClick = onRegisterClick,
                         compact = true,
@@ -848,29 +843,21 @@ private fun MorphingBellButton(
 
 @Composable
 private fun RegisterPillButton(
-    isRegistered: Boolean,
     isLive: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     compact: Boolean = false,
     containerColorOverride: Color? = null,
-    contentColorOverride: Color? = null,
-    disabledContainerOverride: Color? = null,
-    disabledContentOverride: Color? = null
+    contentColorOverride: Color? = null
 ) {
     val haptics = LocalIceHaptics.current
-    val label = when {
-        isRegistered -> "Registered"
-        isLive -> "Open"
-        else -> "Register"
-    }
+    val label = if (isLive) "Open" else "Register"
 
     Button(
         onClick = {
             haptics.click()
             onClick()
         },
-        enabled = !isRegistered,
         shape = CircleShape,
         modifier = modifier,
         contentPadding = if (compact) {
@@ -888,31 +875,19 @@ private fun RegisterPillButton(
                 MaterialTheme.colorScheme.onTertiary
             } else {
                 MaterialTheme.colorScheme.onPrimary
-            },
-            disabledContainerColor = disabledContainerOverride ?: MaterialTheme.colorScheme.surfaceContainerHighest,
-            disabledContentColor = disabledContentOverride ?: MaterialTheme.colorScheme.onSurfaceVariant
+            }
         )
     ) {
-        if (isRegistered) {
-            Icon(
-                imageVector = Icons.Rounded.Check,
-                contentDescription = null,
-                modifier = Modifier.size(if (compact) 15.dp else 17.dp)
-            )
-            Spacer(modifier = Modifier.width(5.dp))
-        }
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
         )
-        if (!isRegistered) {
-            Spacer(modifier = Modifier.width(5.dp))
-            Icon(
-                imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
-                contentDescription = null,
-                modifier = Modifier.size(if (compact) 14.dp else 16.dp)
-            )
-        }
+        Spacer(modifier = Modifier.width(5.dp))
+        Icon(
+            imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
+            contentDescription = null,
+            modifier = Modifier.size(if (compact) 14.dp else 16.dp)
+        )
     }
 }
 

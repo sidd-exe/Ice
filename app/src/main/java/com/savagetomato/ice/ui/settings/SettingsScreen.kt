@@ -132,7 +132,6 @@ fun SettingsTabHost(
                         onDailyDigestChange = viewModel::setDailyDigestEnabled,
                         onDailyDigestTimeChange = viewModel::setDailyDigestTime,
                         onContestStartedAlertChange = viewModel::setContestStartedAlertEnabled,
-                        onAutoBellRegisteredContestsChange = viewModel::setAutoBellRegisteredContests,
                         onPracticeReminderEnabledChange = viewModel::setPracticeReminderEnabled,
                         onPracticeReminderTimeChange = viewModel::setPracticeReminderTime,
                         onPracticeReminderDaysChange = viewModel::setPracticeReminderDays,

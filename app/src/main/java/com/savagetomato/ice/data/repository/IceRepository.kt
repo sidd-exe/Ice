@@ -20,7 +20,6 @@ import com.savagetomato.ice.data.local.SolvedProblemEntity
 import com.savagetomato.ice.data.remote.AtCoderApi
 import com.savagetomato.ice.data.remote.AtCoderContestScraper
 import com.savagetomato.ice.data.remote.CodeforcesApi
-import com.savagetomato.ice.data.remote.CodeforcesRegistrantsChecker
 import com.savagetomato.ice.data.remote.CfSubmissionDto
 import com.savagetomato.ice.data.remote.KenkooooApi
 import com.savagetomato.ice.data.remote.KenkooooSubmissionDto
@@ -63,7 +62,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
-import okhttp3.OkHttpClient
 import java.time.Instant
 import java.time.LocalDate
 import java.time.OffsetDateTime
@@ -75,7 +73,6 @@ class IceRepository(
     private val atCoderApi: AtCoderApi,
     private val kenkooooApi: KenkooooApi,
     private val atCoderScraper: AtCoderContestScraper,
-    private val okHttpClient: OkHttpClient,
     private val profileDao: ProfileDao,
     private val ratingPointDao: RatingPointDao,
     private val solvedProblemDao: SolvedProblemDao,
@@ -236,15 +233,9 @@ class IceRepository(
 
         return runSuspendCatching {
             val existing = contestDao.getAll().map { it.toDomain() }
-            val existingCfRegistered = existing
-                .filter { it.platform == Platform.CODEFORCES }
-                .associate { it.id to it.isRegistered }
-            val settings = settingsDataStore.getSettings()
 
             supervisorScope {
-                val cfResult = async {
-                    runSuspendCatching { fetchCodeforcesUpcomingContests(existingCfRegistered) }
-                }
+                val cfResult = async { runSuspendCatching { fetchCodeforcesUpcomingContests() } }
                 val acResult = async { runSuspendCatching { atCoderScraper.fetchUpcomingContests() } }
 
                 val cfRes = cfResult.await()
@@ -266,10 +257,7 @@ class IceRepository(
                     .sortedBy { it.startTimeSeconds }
                     .map { ContestEntity.fromDomain(it) }
 
-                contestDao.replacePreservingReminders(
-                    contests = merged,
-                    autoBellRegistered = settings.autoBellRegisteredContests
-                )
+                contestDao.replacePreservingReminders(merged)
                 settingsDataStore.setContestsSyncedMillis(System.currentTimeMillis())
                 onContestsSynced?.invoke()
             }
@@ -361,14 +349,6 @@ class IceRepository(
 
     suspend fun setContestStartedAlertEnabled(enabled: Boolean) {
         settingsDataStore.setContestStartedAlertEnabled(enabled)
-    }
-
-    suspend fun setAutoBellRegisteredContests(enabled: Boolean) {
-        settingsDataStore.setAutoBellRegisteredContests(enabled)
-    }
-
-    suspend fun enableRemindersForRegisteredContests() {
-        contestDao.enableRemindersForRegistered()
     }
 
     suspend fun getCachedContests(): List<Contest> =
@@ -890,55 +870,26 @@ class IceRepository(
         }
     }
 
-    private suspend fun fetchCodeforcesUpcomingContests(
-        existingRegisteredById: Map<String, Boolean> = emptyMap()
-    ): List<Contest> {
+    private suspend fun fetchCodeforcesUpcomingContests(): List<Contest> {
         val response = codeforcesApi.getContestList(gym = false)
         if (response.status != "OK" || response.result == null) {
             throw IllegalStateException(response.comment ?: "Failed to load Codeforces contests")
         }
-        val cfHandle = settingsDataStore.getSettings().cfHandle.trim()
-        val cachedRating = if (cfHandle.isNotBlank()) {
-            profileDao.getByPlatform(Platform.CODEFORCES.name)?.rating
-        } else {
-            null
-        }
-        val upcomingDtos = response.result
+        return response.result
             .filter { it.phase == "BEFORE" && it.startTimeSeconds != null }
             .sortedBy { it.startTimeSeconds }
-
-        val registeredIds = if (cfHandle.isNotBlank() && upcomingDtos.isNotEmpty()) {
-            withContext(Dispatchers.IO) {
-                upcomingDtos.take(8).map { dto ->
-                    async {
-                        val checked = CodeforcesRegistrantsChecker.isUserRegistered(
-                            contestId = dto.id,
-                            handle = cfHandle,
-                            cachedRating = cachedRating,
-                            okHttpClient = okHttpClient
-                        )
-                        val isReg = checked ?: (existingRegisteredById["cf_${dto.id}"] ?: false)
-                        if (isReg) dto.id else null
-                    }
-                }.mapNotNull { it.await() }.toSet()
+            .map { dto ->
+                Contest(
+                    id = "cf_${dto.id}",
+                    platform = Platform.CODEFORCES,
+                    name = dto.name,
+                    startTimeSeconds = dto.startTimeSeconds!!,
+                    durationSeconds = dto.durationSeconds,
+                    registerUrl = "https://codeforces.com/contestRegistration/${dto.id}",
+                    ratedRange = inferCodeforcesRatingRange(dto.name).label,
+                    isReminderScheduled = false
+                )
             }
-        } else {
-            emptySet()
-        }
-
-        return upcomingDtos.map { dto ->
-            Contest(
-                id = "cf_${dto.id}",
-                platform = Platform.CODEFORCES,
-                name = dto.name,
-                startTimeSeconds = dto.startTimeSeconds!!,
-                durationSeconds = dto.durationSeconds,
-                registerUrl = "https://codeforces.com/contestRegistration/${dto.id}",
-                ratedRange = inferCodeforcesRatingRange(dto.name).label,
-                isReminderScheduled = false,
-                isRegistered = dto.id in registeredIds
-            )
-        }
     }
 
     private fun computeActivityDays(

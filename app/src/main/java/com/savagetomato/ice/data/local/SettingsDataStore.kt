@@ -101,7 +101,6 @@ class SettingsDataStore(private val context: Context) {
             dailyDigestHour = (prefs[Keys.DAILY_DIGEST_HOUR] ?: 8).coerceIn(0, 23),
             dailyDigestMinute = (prefs[Keys.DAILY_DIGEST_MINUTE] ?: 0).coerceIn(0, 59),
             contestStartedAlertEnabled = prefs[Keys.CONTEST_STARTED_ALERT] ?: true,
-            autoBellRegisteredContests = prefs[IcePreferenceKeys.AUTO_BELL_REGISTERED_CONTESTS] ?: true,
             hapticsEnabled = prefs[Keys.HAPTICS_ENABLED] ?: true,
             hapticIntensity = HapticIntensity.fromName(prefs[IcePreferenceKeys.HAPTIC_INTENSITY]),
             expressiveAnimationsEnabled = prefs[IcePreferenceKeys.EXPRESSIVE_ANIMATIONS_ENABLED] ?: true,
@@ -230,12 +229,6 @@ class SettingsDataStore(private val context: Context) {
         }
     }
 
-    suspend fun setAutoBellRegisteredContests(enabled: Boolean) {
-        context.settingsDataStore.edit { prefs ->
-            prefs[IcePreferenceKeys.AUTO_BELL_REGISTERED_CONTESTS] = enabled
-        }
-    }
-
     suspend fun setHapticsEnabled(enabled: Boolean) {
         context.settingsDataStore.edit { prefs ->
             prefs[Keys.HAPTICS_ENABLED] = enabled
@@ -333,7 +326,6 @@ class SettingsDataStore(private val context: Context) {
             prefs[Keys.DAILY_DIGEST_HOUR] = restored.dailyDigestHour
             prefs[Keys.DAILY_DIGEST_MINUTE] = restored.dailyDigestMinute
             prefs[Keys.CONTEST_STARTED_ALERT] = restored.contestStartedAlertEnabled
-            prefs[IcePreferenceKeys.AUTO_BELL_REGISTERED_CONTESTS] = restored.autoBellRegisteredContests
             prefs[Keys.HAPTICS_ENABLED] = restored.hapticsEnabled
             prefs[Keys.BLURRED_NAV_BAR] = restored.blurredNavBar
             prefs[Keys.REMEMBER_PRACTICE_FILTERS] = restored.rememberPracticeFilters

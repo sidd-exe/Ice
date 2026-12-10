@@ -72,9 +72,11 @@ import com.savagetomato.ice.ui.components.LocalTimeFormatPreference
 import com.savagetomato.ice.ui.haptics.LocalIceHaptics
 import com.savagetomato.ice.ui.theme.IceMotion
 import com.savagetomato.ice.ui.theme.LocalIceMotionConfig
-import dev.chrisbanes.haze.HazeDefaults
+import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.blur.HazeBlurStyle
+import dev.chrisbanes.haze.blur.HazeColorEffect
+import dev.chrisbanes.haze.blur.hazeBlur
 import dev.chrisbanes.haze.hazeSource
 
 val LocalBottomBarPadding = compositionLocalOf { 0.dp }
@@ -240,15 +242,22 @@ fun IceAppShell(
             containerColor = MaterialTheme.colorScheme.background,
             bottomBar = {
                 if (showBottomBar) {
+                    val navSurfaceColor = MaterialTheme.colorScheme.surfaceContainer
+                    val blurStyle = remember(navSurfaceColor) {
+                        HazeBlurStyle {
+                            blurRadius(24.dp)
+                            backgroundColor(navSurfaceColor)
+                            colorEffects(
+                                listOf(HazeColorEffect.tint(navSurfaceColor.copy(alpha = 0.72f)))
+                            )
+                        }
+                    }
                     val navBarModifier = if (blurredNavBar) {
                         Modifier
                             .onSizeChanged { navBarHeightPx = it.height }
-                            .hazeEffect(
-                                state = hazeState,
-                                style = HazeDefaults.style(
-                                    backgroundColor = MaterialTheme.colorScheme.surfaceContainer,
-                                    blurRadius = 24.dp
-                                )
+                            .hazeBlur(
+                                input = HazeInput.Sources(hazeState),
+                                style = blurStyle
                             )
                     } else {
                         Modifier.onSizeChanged { navBarHeightPx = it.height }

@@ -50,7 +50,6 @@ data class SettingsUiState(
     val dailyDigestHour: Int = 8,
     val dailyDigestMinute: Int = 0,
     val contestStartedAlertEnabled: Boolean = true,
-    val autoBellRegisteredContests: Boolean = true,
     val practiceReminderEnabled: Boolean = true,
     val practiceReminderHour: Int = 19,
     val practiceReminderMinute: Int = 0,
@@ -114,7 +113,6 @@ class SettingsViewModel(
                         dailyDigestHour = settings.dailyDigestHour,
                         dailyDigestMinute = settings.dailyDigestMinute,
                         contestStartedAlertEnabled = settings.contestStartedAlertEnabled,
-                        autoBellRegisteredContests = settings.autoBellRegisteredContests,
                         practiceReminderEnabled = settings.practiceReminderEnabled,
                         practiceReminderHour = settings.practiceReminderHour,
                         practiceReminderMinute = settings.practiceReminderMinute,
@@ -305,16 +303,6 @@ class SettingsViewModel(
     fun setContestStartedAlertEnabled(enabled: Boolean) {
         viewModelScope.launch {
             repository.setContestStartedAlertEnabled(enabled)
-            notificationScheduler?.rescheduleAll()
-        }
-    }
-
-    fun setAutoBellRegisteredContests(enabled: Boolean) {
-        viewModelScope.launch {
-            repository.setAutoBellRegisteredContests(enabled)
-            if (enabled) {
-                repository.enableRemindersForRegisteredContests()
-            }
             notificationScheduler?.rescheduleAll()
         }
     }
