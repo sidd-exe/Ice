@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -295,10 +296,10 @@ fun <T> ConnectedButtonGroup(
                     else -> RoundedCornerShape(6.dp)
                 }
                 val bgColor by animateColorAsState(
-                    targetValue = if (isSelected) {
-                        MaterialTheme.colorScheme.primaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainerHigh
+                    targetValue = when {
+                        isSelected -> MaterialTheme.colorScheme.primaryContainer
+                        compact -> MaterialTheme.colorScheme.surfaceContainerHigh
+                        else -> MaterialTheme.colorScheme.surfaceContainerHighest
                     },
                     animationSpec = IceMotion.fastEffects(motionConfig),
                     label = "connectedBtnBg_$index"
@@ -311,6 +312,15 @@ fun <T> ConnectedButtonGroup(
                     },
                     animationSpec = IceMotion.fastEffects(motionConfig),
                     label = "connectedBtnFg_$index"
+                )
+                val borderColor by animateColorAsState(
+                    targetValue = if (isSelected) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f)
+                    },
+                    animationSpec = IceMotion.fastEffects(motionConfig),
+                    label = "connectedBtnBorder_$index"
                 )
                 val itemModifier = if (fillWidth) Modifier.weight(1f) else Modifier
                 Surface(
@@ -326,7 +336,8 @@ fun <T> ConnectedButtonGroup(
                             this.role = Role.RadioButton
                         },
                     shape = shape,
-                    color = bgColor
+                    color = bgColor,
+                    border = if (isSelected) null else BorderStroke(1.dp, borderColor)
                 ) {
                     Row(
                         modifier = if (compact) {
