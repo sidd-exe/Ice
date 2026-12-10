@@ -55,6 +55,7 @@ import com.savagetomato.ice.domain.model.Platform
 import com.savagetomato.ice.domain.model.PlatformFilter
 import com.savagetomato.ice.domain.model.RatingPoint
 import com.savagetomato.ice.ui.theme.IceMotion
+import com.savagetomato.ice.ui.theme.LocalIceMotionConfig
 import com.savagetomato.ice.ui.theme.RatingGreen
 import com.savagetomato.ice.ui.theme.RatingRed
 import java.time.Instant
@@ -70,9 +71,9 @@ fun RatingProgressionCard(
     ratingHistory: List<RatingPoint>,
     selectedFilter: PlatformFilter,
     selectedPoint: RatingPoint?,
-    highlightedDate: LocalDate? = null,
     onSelectPoint: (RatingPoint?) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    highlightedDate: LocalDate? = null
 ) {
     val cfPoints = remember(ratingHistory) {
         ratingHistory.filter { it.platform == Platform.CODEFORCES }.sortedBy { it.timestampSeconds }
@@ -149,22 +150,13 @@ fun RatingProgressionCard(
                 )
             }
 
+            val motionConfig = LocalIceMotionConfig.current
             AnimatedVisibility(
                 visible = selectedPoint != null,
-                enter = fadeIn(IceMotion.ExpressiveSpring) +
-                    expandVertically(
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioMediumBouncy,
-                            stiffness = Spring.StiffnessLow
-                        )
-                    ),
-                exit = fadeOut(IceMotion.ExpressiveSpring) +
-                    shrinkVertically(
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioMediumBouncy,
-                            stiffness = Spring.StiffnessLow
-                        )
-                    )
+                enter = fadeIn(IceMotion.fastEffects(motionConfig)) +
+                    expandVertically(IceMotion.defaultSpatial(motionConfig)),
+                exit = fadeOut(IceMotion.fastEffects(motionConfig)) +
+                    shrinkVertically(IceMotion.fastEffects(motionConfig))
             ) {
                 selectedPoint?.let { point ->
                     SelectedRatingBanner(

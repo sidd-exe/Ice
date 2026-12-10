@@ -3,6 +3,7 @@ package com.savagetomato.ice.di
 import android.content.Context
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import com.savagetomato.ice.BuildConfig
 import com.savagetomato.ice.data.local.IceDatabase
 import com.savagetomato.ice.data.local.SettingsDataStore
 import com.savagetomato.ice.data.remote.AtCoderApi
@@ -14,6 +15,7 @@ import com.savagetomato.ice.data.remote.KenkooooApi
 import com.savagetomato.ice.data.repository.IceRepository
 import com.savagetomato.ice.domain.model.Platform
 import com.savagetomato.ice.domain.model.UserSettings
+import com.savagetomato.ice.domain.util.runSuspendCatching
 import com.savagetomato.ice.notification.ContestNotificationScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -56,7 +58,11 @@ class AppContainer(context: Context) {
         .writeTimeout(20, TimeUnit.SECONDS)
         .addInterceptor(
             HttpLoggingInterceptor().apply {
-                level = HttpLoggingInterceptor.Level.BASIC
+                level = if (BuildConfig.DEBUG) {
+                    HttpLoggingInterceptor.Level.BASIC
+                } else {
+                    HttpLoggingInterceptor.Level.NONE
+                }
             }
         )
         .build()
@@ -135,14 +141,14 @@ class AppContainer(context: Context) {
 
     fun warmUpCaches() {
         appScope.launch {
-            runCatching { repository.dashboardDataFlow.first() }
-            runCatching { repository.upcomingContestsFlow.first() }
-            runCatching {
+            runSuspendCatching { repository.dashboardDataFlow.first() }
+            runSuspendCatching { repository.upcomingContestsFlow.first() }
+            runSuspendCatching {
                 if (database.catalogContestDao().countByPlatform(Platform.CODEFORCES.name) > 0) {
                     repository.observePracticeContests(Platform.CODEFORCES).first()
                 }
             }
-            runCatching {
+            runSuspendCatching {
                 if (database.catalogContestDao().countByPlatform(Platform.ATCODER.name) > 0) {
                     repository.observePracticeContests(Platform.ATCODER).first()
                 }

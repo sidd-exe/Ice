@@ -1,6 +1,7 @@
 package com.savagetomato.ice
 
 import com.savagetomato.ice.data.local.PracticeQueueEntity
+import com.savagetomato.ice.data.preferences.PracticeSourceMode
 import com.savagetomato.ice.notification.calculatePracticeStreak
 import com.savagetomato.ice.notification.shouldSkipPracticeReminder
 import org.junit.Assert.assertEquals
@@ -78,5 +79,31 @@ class PracticeReminderLogicTest {
             today.minusDays(4) // gap on minusDays(3)
         )
         assertEquals(3, calculatePracticeStreak(dates, today))
+    }
+
+    @Test
+    fun contestOrderDoesNotSkipWhenLadderProblemsRemainDespiteEmptyQueue() {
+        assertFalse(
+            shouldSkipPracticeReminder(
+                queueItems = emptyList(),
+                todayHistoryCount = 0,
+                targetCount = 3,
+                sourceMode = PracticeSourceMode.CONTEST_ORDER,
+                ladderRemainingCount = 4
+            )
+        )
+    }
+
+    @Test
+    fun contestOrderSkipsWhenAllLadderProblemsAreSolved() {
+        assertTrue(
+            shouldSkipPracticeReminder(
+                queueItems = emptyList(),
+                todayHistoryCount = 0,
+                targetCount = 3,
+                sourceMode = PracticeSourceMode.CONTEST_ORDER,
+                ladderRemainingCount = 0
+            )
+        )
     }
 }

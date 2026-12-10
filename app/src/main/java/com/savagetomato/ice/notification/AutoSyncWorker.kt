@@ -1,4 +1,4 @@
-package com.savagetomato.ice.notifications
+package com.savagetomato.ice.notification
 
 import android.content.Context
 import androidx.work.Constraints

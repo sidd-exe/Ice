@@ -15,9 +15,6 @@ import com.savagetomato.ice.domain.model.DashboardData
 import com.savagetomato.ice.domain.model.UserSettings
 import com.savagetomato.ice.domain.model.contestPageUrl
 import com.savagetomato.ice.domain.model.isEligibleForUser
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.time.Duration
@@ -147,7 +144,7 @@ class ContestNotificationScheduler(
 
     fun reschedulePracticeReminder() {
         val app = context.applicationContext as? IceApplication ?: return
-        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+        app.container.appScope.launch {
             val settings = app.container.settingsDataStore.getSettings()
             reschedulePracticeReminder(settings)
         }

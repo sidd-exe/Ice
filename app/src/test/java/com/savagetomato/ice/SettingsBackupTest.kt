@@ -1,5 +1,15 @@
 package com.savagetomato.ice
 
+import com.savagetomato.ice.data.preferences.AnimationFeel
+import com.savagetomato.ice.data.preferences.ContestCategoryCursor
+import com.savagetomato.ice.data.preferences.ContestLadderCategory
+import com.savagetomato.ice.data.preferences.ContestStartDirection
+import com.savagetomato.ice.data.preferences.HapticIntensity
+import com.savagetomato.ice.data.preferences.PartiallySolvedContestPolicy
+import com.savagetomato.ice.data.preferences.ParticipatedContestPolicy
+import com.savagetomato.ice.data.preferences.PracticePlatformScope
+import com.savagetomato.ice.data.preferences.PracticeSourceMode
+import com.savagetomato.ice.data.preferences.RevisitOrder
 import com.savagetomato.ice.domain.model.AcCategory
 import com.savagetomato.ice.domain.model.AutoSyncFrequency
 import com.savagetomato.ice.domain.model.CfCategory
@@ -55,7 +65,40 @@ class SettingsBackupTest {
             syncMode = SyncMode.AUTO,
             autoSyncFrequency = AutoSyncFrequency.TWELVE_HOURS,
             syncWifiOnly = true,
-            lastSyncedMillis = 123456789L
+            lastSyncedMillis = 123456789L,
+            hapticIntensity = HapticIntensity.CRISP,
+            expressiveAnimationsEnabled = false,
+            animationFeel = AnimationFeel.SNAPPY,
+            practiceQuestionCount = 6,
+            practicePlatformScope = PracticePlatformScope.CF,
+            practiceMinDifficulty = 1100,
+            practiceMaxDifficulty = 2100,
+            practiceAutoScaleToRating = false,
+            practiceSkipAttempted = true,
+            practiceIncludedTags = setOf("dp", "graphs"),
+            practiceExcludedTags = setOf("geometry"),
+            showRevisitSection = false,
+            revisitCount = 5,
+            revisitMinDifficulty = 900,
+            revisitMaxDifficulty = 2200,
+            revisitOrder = RevisitOrder.HARDEST,
+            practiceReminderEnabled = false,
+            practiceReminderHour = 21,
+            practiceReminderMinute = 15,
+            practiceReminderDays = setOf(1, 3, 5),
+            practiceSourceMode = PracticeSourceMode.RANDOM_UNSOLVED,
+            hasCompletedContestPracticeSetup = true,
+            contestLadderCategories = setOf(ContestLadderCategory.CF_DIV_2, ContestLadderCategory.AC_ABC),
+            activeContestLadderCategory = ContestLadderCategory.AC_ABC,
+            contestCategoryCursors = mapOf(
+                ContestLadderCategory.CF_DIV_2 to ContestCategoryCursor(
+                    currentContestId = "cf_1950",
+                    direction = ContestStartDirection.OLDEST_TO_NEWEST
+                )
+            ),
+            participatedContestPolicy = ParticipatedContestPolicy.SKIP_CONTEST,
+            partiallySolvedContestPolicy = PartiallySolvedContestPolicy.SKIP_CONTEST,
+            hideSolvedInContestLadder = false
         )
 
         val encoded = SettingsBackupCodec.encode(original)
@@ -89,6 +132,34 @@ class SettingsBackupTest {
         assertEquals(original.autoSyncFrequency, restored.autoSyncFrequency)
         assertEquals(original.syncWifiOnly, restored.syncWifiOnly)
         assertEquals(999L, restored.lastSyncedMillis)
+        assertEquals(original.hapticIntensity, restored.hapticIntensity)
+        assertEquals(original.expressiveAnimationsEnabled, restored.expressiveAnimationsEnabled)
+        assertEquals(original.animationFeel, restored.animationFeel)
+        assertEquals(original.practiceQuestionCount, restored.practiceQuestionCount)
+        assertEquals(original.practicePlatformScope, restored.practicePlatformScope)
+        assertEquals(original.practiceMinDifficulty, restored.practiceMinDifficulty)
+        assertEquals(original.practiceMaxDifficulty, restored.practiceMaxDifficulty)
+        assertEquals(original.practiceAutoScaleToRating, restored.practiceAutoScaleToRating)
+        assertEquals(original.practiceSkipAttempted, restored.practiceSkipAttempted)
+        assertEquals(original.practiceIncludedTags, restored.practiceIncludedTags)
+        assertEquals(original.practiceExcludedTags, restored.practiceExcludedTags)
+        assertEquals(original.showRevisitSection, restored.showRevisitSection)
+        assertEquals(original.revisitCount, restored.revisitCount)
+        assertEquals(original.revisitMinDifficulty, restored.revisitMinDifficulty)
+        assertEquals(original.revisitMaxDifficulty, restored.revisitMaxDifficulty)
+        assertEquals(original.revisitOrder, restored.revisitOrder)
+        assertEquals(original.practiceReminderEnabled, restored.practiceReminderEnabled)
+        assertEquals(original.practiceReminderHour, restored.practiceReminderHour)
+        assertEquals(original.practiceReminderMinute, restored.practiceReminderMinute)
+        assertEquals(original.practiceReminderDays, restored.practiceReminderDays)
+        assertEquals(original.practiceSourceMode, restored.practiceSourceMode)
+        assertEquals(original.hasCompletedContestPracticeSetup, restored.hasCompletedContestPracticeSetup)
+        assertEquals(original.contestLadderCategories, restored.contestLadderCategories)
+        assertEquals(original.activeContestLadderCategory, restored.activeContestLadderCategory)
+        assertEquals(original.contestCategoryCursors, restored.contestCategoryCursors)
+        assertEquals(original.participatedContestPolicy, restored.participatedContestPolicy)
+        assertEquals(original.partiallySolvedContestPolicy, restored.partiallySolvedContestPolicy)
+        assertEquals(original.hideSolvedInContestLadder, restored.hideSolvedInContestLadder)
     }
 
     @Test

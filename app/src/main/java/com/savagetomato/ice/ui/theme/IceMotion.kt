@@ -2,29 +2,41 @@ package com.savagetomato.ice.ui.theme
 
 import android.content.Context
 import android.provider.Settings
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
+import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
+import androidx.compose.ui.node.LayoutModifierNode
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.currentValueOf
+import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.savagetomato.ice.data.preferences.AnimationFeel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 @Immutable
 data class IceMotionConfig(
@@ -41,9 +53,22 @@ val LocalIceMotionConfig = compositionLocalOf { IceMotionConfig() }
 @Composable
 fun rememberSystemAnimatorScale(): Float {
     val context = LocalContext.current
-    return remember(context) {
-        readAnimatorDurationScale(context)
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var scale by remember(context) {
+        mutableFloatStateOf(readAnimatorDurationScale(context))
     }
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                scale = readAnimatorDurationScale(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+    return scale
 }
 
 fun readAnimatorDurationScale(context: Context): Float {
@@ -57,22 +82,6 @@ fun readAnimatorDurationScale(context: Context): Float {
 }
 
 object IceMotion {
-    // Legacy aliases preserved for existing callers
-    val ExpressiveSpring = spring<Float>(
-        dampingRatio = Spring.DampingRatioMediumBouncy,
-        stiffness = Spring.StiffnessLow
-    )
-
-    val ExpressiveIntOffsetSpring = spring<IntOffset>(
-        dampingRatio = Spring.DampingRatioMediumBouncy,
-        stiffness = Spring.StiffnessLow
-    )
-
-    val ExpressiveDpSpring = spring<Dp>(
-        dampingRatio = Spring.DampingRatioMediumBouncy,
-        stiffness = Spring.StiffnessLow
-    )
-
     // M3 Expressive Spatial Springs (may bounce subtly on position/scale)
     fun <T> fastSpatial(config: IceMotionConfig = IceMotionConfig()): FiniteAnimationSpec<T> {
         if (config.isReducedMotion) return snap()
@@ -195,35 +204,160 @@ object IceMotion {
  *   strictly non-overshooting [Spring.DampingRatioNoBouncy] and `.coerceAtLeast(0.dp)`.
  */
 fun Modifier.expressivePress(
-    interactionSource: MutableInteractionSource,
+    interactionSource: InteractionSource,
     enabled: Boolean = true,
     pressedScale: Float = 0.97f,
     restingCorner: Dp? = null,
     pressedCorner: Dp? = null
-): Modifier = composed {
-    val config = LocalIceMotionConfig.current
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val targetScale = if (enabled && isPressed && !config.isReducedMotion) pressedScale else 1f
-    val scale by animateFloatAsState(
-        targetValue = targetScale,
-        animationSpec = IceMotion.fastSpatial(config),
-        label = "expressive_press_scale"
+): Modifier = this then ExpressivePressElement(
+    interactionSource = interactionSource,
+    enabled = enabled,
+    pressedScale = pressedScale,
+    restingCorner = restingCorner,
+    pressedCorner = pressedCorner
+)
+
+private data class ExpressivePressElement(
+    val interactionSource: InteractionSource,
+    val enabled: Boolean,
+    val pressedScale: Float,
+    val restingCorner: Dp?,
+    val pressedCorner: Dp?
+) : ModifierNodeElement<ExpressivePressNode>() {
+
+    override fun create(): ExpressivePressNode = ExpressivePressNode(
+        interactionSource = interactionSource,
+        enabled = enabled,
+        pressedScale = pressedScale,
+        restingCorner = restingCorner,
+        pressedCorner = pressedCorner
     )
 
-    val base = if (restingCorner != null && pressedCorner != null) {
-        val targetCorner = if (enabled && isPressed && !config.isReducedMotion) pressedCorner else restingCorner
-        val animatedCorner by animateDpAsState(
-            targetValue = targetCorner.coerceAtLeast(0.dp),
-            animationSpec = IceMotion.fastEffects(config),
-            label = "expressive_press_corner"
+    override fun update(node: ExpressivePressNode) {
+        node.updateParams(
+            interactionSource = interactionSource,
+            enabled = enabled,
+            pressedScale = pressedScale,
+            restingCorner = restingCorner,
+            pressedCorner = pressedCorner
         )
-        this.clip(RoundedCornerShape(animatedCorner.coerceAtLeast(0.dp)))
-    } else {
-        this
     }
 
-    base.graphicsLayer {
-        scaleX = scale
-        scaleY = scale
+    override fun InspectorInfo.inspectableProperties() {
+        name = "expressivePress"
+        properties["enabled"] = enabled
+        properties["pressedScale"] = pressedScale
+        properties["restingCorner"] = restingCorner
+        properties["pressedCorner"] = pressedCorner
+    }
+}
+
+private class ExpressivePressNode(
+    private var interactionSource: InteractionSource,
+    private var enabled: Boolean,
+    private var pressedScale: Float,
+    private var restingCorner: Dp?,
+    private var pressedCorner: Dp?
+) : Modifier.Node(), LayoutModifierNode, CompositionLocalConsumerModifierNode {
+
+    private val scaleAnim = Animatable(1f)
+    private val cornerAnim = Animatable((restingCorner?.value ?: 0f).coerceAtLeast(0f))
+    private var collectJob: Job? = null
+    private var isPressed = false
+
+    override fun onAttach() {
+        startCollecting()
+    }
+
+    fun updateParams(
+        interactionSource: InteractionSource,
+        enabled: Boolean,
+        pressedScale: Float,
+        restingCorner: Dp?,
+        pressedCorner: Dp?
+    ) {
+        val sourceChanged = this.interactionSource != interactionSource
+        val enabledChanged = this.enabled != enabled
+        this.interactionSource = interactionSource
+        this.enabled = enabled
+        this.pressedScale = pressedScale
+        this.restingCorner = restingCorner
+        this.pressedCorner = pressedCorner
+        if (sourceChanged) {
+            isPressed = false
+            startCollecting()
+        } else if (enabledChanged && !enabled) {
+            isPressed = false
+            animateToTarget(pressed = false)
+        }
+    }
+
+    private fun startCollecting() {
+        collectJob?.cancel()
+        if (!isAttached) return
+        collectJob = coroutineScope.launch {
+            val activePresses = mutableListOf<PressInteraction.Press>()
+            interactionSource.interactions.collect { interaction ->
+                when (interaction) {
+                    is PressInteraction.Press -> activePresses.add(interaction)
+                    is PressInteraction.Release -> activePresses.remove(interaction.press)
+                    is PressInteraction.Cancel -> activePresses.remove(interaction.press)
+                }
+                val nowPressed = activePresses.isNotEmpty()
+                if (nowPressed != isPressed) {
+                    isPressed = nowPressed
+                    animateToTarget(pressed = nowPressed)
+                }
+            }
+        }
+    }
+
+    private fun animateToTarget(pressed: Boolean) {
+        if (!isAttached) return
+        val config = currentValueOf(LocalIceMotionConfig)
+        val shouldAnimatePress = enabled && pressed && !config.isReducedMotion
+        val targetScale = if (shouldAnimatePress) pressedScale else 1f
+        coroutineScope.launch {
+            scaleAnim.animateTo(
+                targetValue = targetScale,
+                animationSpec = IceMotion.fastSpatial(config)
+            )
+        }
+        val resting = restingCorner
+        val pressedC = pressedCorner
+        if (resting != null && pressedC != null) {
+            val targetCorner = (if (shouldAnimatePress) pressedC else resting).value.coerceAtLeast(0f)
+            coroutineScope.launch {
+                cornerAnim.animateTo(
+                    targetValue = targetCorner,
+                    animationSpec = IceMotion.fastEffects(config)
+                )
+            }
+        }
+    }
+
+    override fun MeasureScope.measure(
+        measurable: Measurable,
+        constraints: Constraints
+    ): MeasureResult {
+        val placeable = measurable.measure(constraints)
+        val hasCornerMorph = restingCorner != null && pressedCorner != null
+        return layout(placeable.width, placeable.height) {
+            placeable.placeWithLayer(0, 0) {
+                val scale = scaleAnim.value
+                scaleX = scale
+                scaleY = scale
+                if (hasCornerMorph) {
+                    clip = true
+                    shape = RoundedCornerShape(cornerAnim.value.coerceAtLeast(0f).dp)
+                }
+            }
+        }
+    }
+
+    override fun onDetach() {
+        collectJob?.cancel()
+        collectJob = null
+        isPressed = false
     }
 }

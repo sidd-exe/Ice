@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.savagetomato.ice.domain.model.ActivityDay
 import com.savagetomato.ice.ui.theme.IceMotion
+import com.savagetomato.ice.ui.theme.LocalIceMotionConfig
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
@@ -274,22 +275,13 @@ fun ActivityHeatmapCard(
                 }
             }
 
+            val motionConfig = LocalIceMotionConfig.current
             AnimatedVisibility(
                 visible = selectedDay != null,
-                enter = fadeIn(IceMotion.ExpressiveSpring) +
-                    expandVertically(
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioMediumBouncy,
-                            stiffness = Spring.StiffnessLow
-                        )
-                    ),
-                exit = fadeOut(IceMotion.ExpressiveSpring) +
-                    shrinkVertically(
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioMediumBouncy,
-                            stiffness = Spring.StiffnessLow
-                        )
-                    )
+                enter = fadeIn(IceMotion.fastEffects(motionConfig)) +
+                    expandVertically(IceMotion.defaultSpatial(motionConfig)),
+                exit = fadeOut(IceMotion.fastEffects(motionConfig)) +
+                    shrinkVertically(IceMotion.fastEffects(motionConfig))
             ) {
                 selectedDay?.let { day ->
                     SelectedDayBanner(

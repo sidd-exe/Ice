@@ -16,11 +16,6 @@ data class ContestProgressionResult(
     val nextContestId: String?
 )
 
-data class DailyLadderQueueResult(
-    val primaryContest: ContestProgressionResult,
-    val queueProblems: List<CatalogProblemEntity>
-)
-
 /**
  * Pure, deterministic resolver for sequential Contest-Order ("Contest Ladder") practice.
  */
@@ -125,60 +120,6 @@ object ContestProgressionResolver {
             )
         }
         return null
-    }
-
-    /**
-     * Resolves up to [dailyTarget] problems starting from [cursor], seamlessly spilling over
-     * into subsequent eligible contests if the active contest has fewer unsolved problems left.
-     */
-    fun resolveDailyLadderQueue(
-        contests: List<CatalogContestEntity>,
-        problemsByContestId: Map<String, List<CatalogProblemEntity>>,
-        category: ContestLadderCategory,
-        cursor: ContestCategoryCursor,
-        solvedProblemIds: Set<String>,
-        participatedContestIds: Set<String>,
-        participatedPolicy: ParticipatedContestPolicy,
-        partiallySolvedPolicy: PartiallySolvedContestPolicy,
-        dailyTarget: Int
-    ): DailyLadderQueueResult? {
-        val targetCount = dailyTarget.coerceAtLeast(1)
-        val primary = resolveActiveContest(
-            contests = contests,
-            problemsByContestId = problemsByContestId,
-            category = category,
-            cursor = cursor,
-            solvedProblemIds = solvedProblemIds,
-            participatedContestIds = participatedContestIds,
-            participatedPolicy = participatedPolicy,
-            partiallySolvedPolicy = partiallySolvedPolicy
-        ) ?: return null
-
-        val collected = ArrayList<CatalogProblemEntity>(targetCount)
-        collected.addAll(primary.visibleProblems.take(targetCount))
-
-        var nextId = primary.nextContestId
-        while (collected.size < targetCount && nextId != null) {
-            val nextResult = resolveActiveContest(
-                contests = contests,
-                problemsByContestId = problemsByContestId,
-                category = category,
-                cursor = cursor.copy(currentContestId = nextId),
-                solvedProblemIds = solvedProblemIds,
-                participatedContestIds = participatedContestIds,
-                participatedPolicy = participatedPolicy,
-                partiallySolvedPolicy = partiallySolvedPolicy
-            ) ?: break
-
-            val remaining = targetCount - collected.size
-            collected.addAll(nextResult.visibleProblems.take(remaining))
-            nextId = nextResult.nextContestId
-        }
-
-        return DailyLadderQueueResult(
-            primaryContest = primary,
-            queueProblems = collected
-        )
     }
 
     private fun findNextEligibleContestId(

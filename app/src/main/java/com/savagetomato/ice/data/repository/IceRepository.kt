@@ -20,8 +20,10 @@ import com.savagetomato.ice.data.local.SolvedProblemEntity
 import com.savagetomato.ice.data.remote.AtCoderApi
 import com.savagetomato.ice.data.remote.AtCoderContestScraper
 import com.savagetomato.ice.data.remote.CodeforcesApi
+import com.savagetomato.ice.data.remote.CfSubmissionDto
 import com.savagetomato.ice.data.remote.KenkooooApi
 import com.savagetomato.ice.data.remote.KenkooooSubmissionDto
+import com.savagetomato.ice.domain.util.runSuspendCatching
 import com.savagetomato.ice.domain.model.AcCategory
 import com.savagetomato.ice.domain.model.ActivityDay
 import com.savagetomato.ice.domain.model.AutoSyncFrequency
@@ -52,6 +54,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -91,6 +94,19 @@ class IceRepository(
         private const val PROBLEM_MODELS_TTL_MILLIS = 24L * 60L * 60L * 1000L
         private const val PRACTICE_CATALOG_TTL_MILLIS = 24L * 60L * 60L * 1000L
         private const val ACTIVITY_DAYS_COUNT = 365
+
+        fun extractCodeforcesParticipatedContestIds(submissions: List<CfSubmissionDto>): Set<String> {
+            return submissions
+                .asSequence()
+                .filter { sub ->
+                    val type = sub.author?.participantType
+                    type == "CONTESTANT" || type == "OUT_OF_COMPETITION"
+                }
+                .mapNotNull { sub ->
+                    (sub.problem.contestId ?: sub.contestId)?.toString()
+                }
+                .toSet()
+        }
     }
 
     val settingsFlow: Flow<UserSettings> = settingsDataStore.settingsFlow
@@ -160,40 +176,52 @@ class IceRepository(
             return Result.success(Unit)
         }
 
-        return runCatching {
-            coroutineScope {
+        return runSuspendCatching {
+            var firstFailure: Throwable? = null
+            var cfCatalogMigrated = true
+            var acCatalogMigrated = true
+
+            supervisorScope {
                 val cfDeferred = async {
-                    if (settings.cfHandle.isNotBlank()) {
-                        syncCodeforcesUser(settings.cfHandle)
-                    } else {
-                        clearPlatformUser(Platform.CODEFORCES)
+                    runSuspendCatching {
+                        if (settings.cfHandle.isNotBlank()) {
+                            syncCodeforcesUser(settings.cfHandle)
+                        } else {
+                            clearPlatformUser(Platform.CODEFORCES)
+                        }
                     }
                 }
                 val acDeferred = async {
-                    if (settings.acHandle.isNotBlank()) {
-                        syncAtCoderUser(settings.acHandle)
-                    } else {
-                        clearPlatformUser(Platform.ATCODER)
+                    runSuspendCatching {
+                        if (settings.acHandle.isNotBlank()) {
+                            syncAtCoderUser(settings.acHandle)
+                        } else {
+                            clearPlatformUser(Platform.ATCODER)
+                        }
                     }
                 }
                 val contestsDeferred = async {
-                    syncContests(force = effectiveForce).getOrThrow()
+                    syncContests(force = effectiveForce)
                 }
                 val cfCatalogDeferred = if (needsLangMigration && catalogProblemDao.countByPlatform(Platform.CODEFORCES.name) > 0) {
-                    async { runCatching { syncCodeforcesPracticeCatalog() } }
+                    async { runSuspendCatching { syncCodeforcesPracticeCatalog() } }
                 } else null
                 val acCatalogDeferred = if (needsLangMigration && catalogProblemDao.countByPlatform(Platform.ATCODER.name) > 0) {
-                    async { runCatching { syncAtCoderPracticeCatalog() } }
+                    async { runSuspendCatching { syncAtCoderPracticeCatalog() } }
                 } else null
 
-                cfDeferred.await()
-                acDeferred.await()
-                contestsDeferred.await()
-                cfCatalogDeferred?.await()
-                acCatalogDeferred?.await()
+                cfDeferred.await().onFailure { if (firstFailure == null) firstFailure = it }
+                acDeferred.await().onFailure { if (firstFailure == null) firstFailure = it }
+                contestsDeferred.await().onFailure { if (firstFailure == null) firstFailure = it }
+                cfCatalogDeferred?.await()?.onFailure { cfCatalogMigrated = false }
+                acCatalogDeferred?.await()?.onFailure { acCatalogMigrated = false }
             }
-            if (needsLangMigration) {
+
+            if (needsLangMigration && cfCatalogMigrated && acCatalogMigrated) {
                 settingsDataStore.setProblemsetLangVersion(SettingsDataStore.CURRENT_PROBLEMSET_LANG_VERSION)
+            }
+            if (firstFailure != null) {
+                throw firstFailure!!
             }
             settingsDataStore.setLastSyncedMillis(System.currentTimeMillis())
         }
@@ -206,10 +234,10 @@ class IceRepository(
             return Result.success(Unit)
         }
 
-        return runCatching {
-            coroutineScope {
-                val cfResult = async { runCatching { fetchCodeforcesUpcomingContests() } }
-                val acResult = async { runCatching { atCoderScraper.fetchUpcomingContests() } }
+        return runSuspendCatching {
+            supervisorScope {
+                val cfResult = async { runSuspendCatching { fetchCodeforcesUpcomingContests() } }
+                val acResult = async { runSuspendCatching { atCoderScraper.fetchUpcomingContests() } }
 
                 val cfRes = cfResult.await()
                 val acRes = acResult.await()
@@ -408,6 +436,7 @@ class IceRepository(
         problemDifficultyDao.deleteAll()
         catalogContestDao.deleteAll()
         catalogProblemDao.deleteAll()
+        settingsDataStore.setCfParticipatedContestIds(emptySet())
         settingsDataStore.setLastSyncedMillis(null)
         settingsDataStore.setContestsSyncedMillis(null)
         settingsDataStore.setProblemModelsSyncedMillis(null)
@@ -488,7 +517,7 @@ class IceRepository(
 
     suspend fun syncPracticeCatalog(platform: Platform, force: Boolean = false): Result<Unit> =
         withContext(Dispatchers.IO) {
-            runCatching {
+            runSuspendCatching {
                 val now = System.currentTimeMillis()
                 val needsLangMigration =
                     settingsDataStore.getProblemsetLangVersion() < SettingsDataStore.CURRENT_PROBLEMSET_LANG_VERSION
@@ -500,7 +529,7 @@ class IceRepository(
                 val hasCached = catalogContestDao.countByPlatform(platform.name) > 0 &&
                     catalogProblemDao.countByPlatform(platform.name) > 0
                 if (!effectiveForce && hasCached && lastSynced != null && (now - lastSynced) < PRACTICE_CATALOG_TTL_MILLIS) {
-                    return@runCatching
+                    return@runSuspendCatching
                 }
 
                 when (platform) {
@@ -611,6 +640,9 @@ class IceRepository(
         ratingPointDao.deleteByPlatform(platform.name)
         solvedProblemDao.deleteByPlatform(platform.name)
         attemptedProblemDao.deleteByPlatform(platform.name)
+        if (platform == Platform.CODEFORCES) {
+            settingsDataStore.setCfParticipatedContestIds(emptySet())
+        }
     }
 
     private suspend fun syncCodeforcesUser(handle: String) = coroutineScope {
@@ -708,11 +740,17 @@ class IceRepository(
             Platform.CODEFORCES.name,
             cfAttemptedEntities
         )
+        val participatedContestIds = if (statusResponse.status == "OK" && statusResponse.result != null) {
+            extractCodeforcesParticipatedContestIds(statusResponse.result)
+        } else {
+            emptySet()
+        }
+        settingsDataStore.setCfParticipatedContestIds(participatedContestIds)
     }
 
     private suspend fun syncAtCoderUser(handle: String) = coroutineScope {
         val historyDeferred = async {
-            runCatching { atCoderApi.getUserHistory(handle) }.getOrElse { emptyList() }
+            runSuspendCatching { atCoderApi.getUserHistory(handle) }.getOrElse { emptyList() }
         }
         val difficultyMapDeferred = async { getProblemDifficultyMap() }
         val submissionsDeferred = async { fetchAllAtCoderSubmissions(handle) }
@@ -818,7 +856,7 @@ class IceRepository(
             return cached.associate { it.problemId to it.difficulty }
         }
 
-        return runCatching {
+        return runSuspendCatching {
             val models = kenkooooApi.getProblemModels()
             val entities = models.map { (problemId, model) ->
                 ProblemDifficultyEntity(

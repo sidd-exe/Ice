@@ -23,15 +23,13 @@ import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -113,22 +111,36 @@ fun PracticeTopBar(
                         )
                     }
 
-                    FilledTonalIconToggleButton(
-                        checked = mode == PracticeTopMode.PROBLEMSET,
+                    val toggleSelected = mode == PracticeTopMode.PROBLEMSET
+                    IconToggleButton(
+                        checked = toggleSelected,
                         onCheckedChange = { toggleNextMode() },
-                        colors = IconButtonDefaults.filledTonalIconToggleButtonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            checkedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                        ),
-                        modifier = Modifier.size(34.dp)
+                        modifier = Modifier.size(48.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.SwapHoriz,
-                            contentDescription = "Switch between Practice and Problemset",
-                            modifier = Modifier.size(18.dp)
-                        )
+                        Surface(
+                            modifier = Modifier.size(34.dp),
+                            shape = CircleShape,
+                            color = if (toggleSelected) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerHigh
+                            },
+                            contentColor = if (toggleSelected) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+                        ) {
+                            androidx.compose.foundation.layout.Box(
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.SwapHoriz,
+                                    contentDescription = "Switch between Practice and Problemset",
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -204,12 +216,10 @@ fun PracticeTopBar(
                                         Platform.ATCODER to "A"
                                     ),
                                     selected = platform,
-                                    onSelect = { next ->
-                                        haptics.click()
-                                        onSelectPlatform(next)
-                                    },
+                                    onSelect = onSelectPlatform,
                                     showCheckIcon = false,
-                                    modifier = Modifier.width(88.dp)
+                                    compact = true,
+                                    fillWidth = false
                                 )
                             }
                         }

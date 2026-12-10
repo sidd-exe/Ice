@@ -1,5 +1,7 @@
 package com.savagetomato.ice.data.remote
 
+import android.net.Uri
+import androidx.core.net.toUri
 import com.savagetomato.ice.domain.model.Contest
 import com.savagetomato.ice.domain.model.Platform
 import com.savagetomato.ice.domain.model.parseAtCoderRatingRange
@@ -55,13 +57,19 @@ class AtCoderContestScraper(
             val rawRatedRange = cells[3].text().trim()
             val ratedRange = parseAtCoderRatingRange(rawRatedRange).label
 
+            val rawUrl = if (href.startsWith("http")) href else "https://atcoder.jp$href"
+            val englishUrl = rawUrl.toUri().buildUpon()
+                .appendQueryParameter("lang", "en")
+                .build()
+                .toString()
+
             Contest(
                 id = "ac_$slug",
                 platform = Platform.ATCODER,
                 name = name,
                 startTimeSeconds = startTimeSeconds,
                 durationSeconds = durationSeconds,
-                registerUrl = if (href.startsWith("http")) "$href?lang=en" else "https://atcoder.jp$href?lang=en",
+                registerUrl = englishUrl,
                 ratedRange = ratedRange,
                 isReminderScheduled = false
             )
@@ -69,8 +77,9 @@ class AtCoderContestScraper(
     }
 
     suspend fun userExists(handle: String): Boolean = withContext(Dispatchers.IO) {
+        val encodedHandle = Uri.encode(handle.trim())
         val request = Request.Builder()
-            .url("https://atcoder.jp/users/$handle")
+            .url("https://atcoder.jp/users/$encodedHandle")
             .header(
                 "User-Agent",
                 "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"

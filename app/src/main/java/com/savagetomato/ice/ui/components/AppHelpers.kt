@@ -6,6 +6,7 @@ import android.net.Uri
 import android.text.format.DateFormat as AndroidDateFormat
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.runtime.compositionLocalOf
+import androidx.core.net.toUri
 import com.savagetomato.ice.domain.model.LinkOpenMode
 import com.savagetomato.ice.domain.model.TimeFormatPreference
 import java.time.Instant
@@ -23,7 +24,7 @@ fun openExternalUrl(
     linkOpenMode: LinkOpenMode = LinkOpenMode.IN_APP_TAB
 ) {
     if (url.isBlank()) return
-    val uri = Uri.parse(url)
+    val uri = url.toUri()
     when (linkOpenMode) {
         LinkOpenMode.IN_APP_TAB -> {
             runCatching {

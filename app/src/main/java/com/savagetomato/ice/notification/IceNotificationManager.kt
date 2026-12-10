@@ -8,10 +8,10 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
 import com.savagetomato.ice.MainActivity
 import com.savagetomato.ice.R
 import com.savagetomato.ice.domain.model.Contest
@@ -33,17 +33,10 @@ class IceNotificationManager(private val context: Context) {
     ) == PackageManager.PERMISSION_GRANTED
 
     fun canPostPromotedNotifications(): Boolean =
-        if (Build.VERSION.SDK_INT >= 36) {
-            runCatching { systemManager?.canPostPromotedNotifications() ?: false }.getOrDefault(false)
-        } else {
-            false
-        }
+        runCatching { systemManager?.canPostPromotedNotifications() ?: false }.getOrDefault(false)
 
     fun ensureChannels() {
         val manager = systemManager ?: return
-        OBSOLETE_CHANNEL_IDS.forEach { oldId ->
-            runCatching { manager.deleteNotificationChannel(oldId) }
-        }
 
         if (manager.getNotificationChannel(CHANNEL_ELIGIBLE) == null) {
             manager.createNotificationChannel(
@@ -275,7 +268,7 @@ class IceNotificationManager(private val context: Context) {
             else -> "${remainingSeconds}s"
         }
 
-        if (Build.VERSION.SDK_INT >= 36 && liveUpdatesEnabled) {
+        if (liveUpdatesEnabled) {
             val progressStyle = Notification.ProgressStyle()
                 .setProgress(progressValue)
                 .setStyledByProgress(true)
@@ -299,9 +292,16 @@ class IceNotificationManager(private val context: Context) {
                 .setOngoing(true)
                 .setAutoCancel(false)
                 .setCategory(Notification.CATEGORY_PROGRESS)
-                .setRequestPromotedOngoing(true)
                 .setShortCriticalText(shortCountdown)
                 .setStyle(progressStyle)
+
+            if (Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.BAKLAVA_1) {
+                try {
+                    builder.setRequestPromotedOngoing(true)
+                } catch (_: NoSuchMethodError) {
+                    // Base Android 16 (API 36.0) does not expose setRequestPromotedOngoing
+                }
+            }
 
             if (registerUrl.isNotBlank()) {
                 builder.addAction(
@@ -464,7 +464,7 @@ class IceNotificationManager(private val context: Context) {
     }
 
     private fun urlPendingIntent(url: String, requestCode: Int): PendingIntent {
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+        val intent = Intent(Intent.ACTION_VIEW, url.toUri()).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK
         }
         return PendingIntent.getActivity(
@@ -528,12 +528,6 @@ class IceNotificationManager(private val context: Context) {
         const val CHANNEL_PRACTICE_REMINDERS = "ice_practice_reminders"
 
         private const val LIVE_PROGRESS_MAX = 1000
-
-        private val OBSOLETE_CHANNEL_IDS = listOf(
-            "contest_reminders",
-            "contest_live_reminders",
-            "live_contest_channel_v2"
-        )
 
         private const val DAILY_DIGEST_NOTIFICATION_ID = 900_001
         private const val PRACTICE_REMINDER_NOTIFICATION_ID = 900_002

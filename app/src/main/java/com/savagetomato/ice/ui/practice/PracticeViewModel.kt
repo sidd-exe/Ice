@@ -8,6 +8,7 @@ import com.savagetomato.ice.domain.model.Platform
 import com.savagetomato.ice.domain.model.PracticeSortOrder
 import com.savagetomato.ice.domain.model.PracticeViewMode
 import com.savagetomato.ice.domain.model.ProblemStatus
+import com.savagetomato.ice.domain.util.runSuspendCatching
 import com.savagetomato.ice.ui.practice.problemset.DecoupledProblemsetFilters
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -168,7 +169,7 @@ class PracticeViewModel(
                 !hasRestoredSavedFilters
             ) {
                 hasRestoredSavedFilters = true
-                runCatching {
+                runSuspendCatching {
                     json.decodeFromString<PracticeFilterState>(settings.savedPracticeFilterJson)
                 }.onSuccess { restored ->
                     decoupledFilters = decoupledFilters.withLegacyFilterUpdate(restored)
@@ -244,7 +245,7 @@ class PracticeViewModel(
         if (!rememberFiltersEnabled) return
         val snapshot = filterState.value
         viewModelScope.launch {
-            runCatching {
+            runSuspendCatching {
                 repository.setSavedPracticeFilterJson(json.encodeToString(snapshot))
             }
         }

@@ -2,12 +2,8 @@ package com.savagetomato.ice.ui.dashboard
 
 import android.graphics.Matrix
 import android.graphics.RectF
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,8 +21,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -44,16 +40,13 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -65,10 +58,9 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -88,6 +80,7 @@ import com.savagetomato.ice.domain.model.Platform
 import com.savagetomato.ice.domain.model.PlatformFilter
 import com.savagetomato.ice.domain.model.PlatformProfile
 import com.savagetomato.ice.domain.model.RatingPoint
+import com.savagetomato.ice.ui.components.ConnectedButtonGroup
 import com.savagetomato.ice.ui.components.ExpressivePullToRefreshBox
 import com.savagetomato.ice.ui.components.LocalLinkOpenMode
 import com.savagetomato.ice.ui.components.LocalTimeFormatPreference
@@ -95,7 +88,6 @@ import com.savagetomato.ice.ui.components.formatShortSyncTimestamp
 import com.savagetomato.ice.ui.components.openExternalUrl
 import com.savagetomato.ice.ui.haptics.LocalIceHaptics
 import com.savagetomato.ice.ui.navigation.LocalBottomBarPadding
-import com.savagetomato.ice.ui.navigation.LocalHapticsEnabled
 import com.savagetomato.ice.ui.navigation.LocalSnackbarHostState
 import com.savagetomato.ice.ui.theme.IceMotion
 import com.savagetomato.ice.ui.theme.expressivePress
@@ -108,8 +100,7 @@ fun DashboardRoute(
     repository: IceRepository,
     onNavigateToSettings: () -> Unit,
     onNavigateToContests: () -> Unit = {},
-    onOpenPlatformInsights: (Platform) -> Unit = {},
-    cardModifier: (Platform) -> Modifier = { Modifier }
+    onOpenPlatformInsights: (Platform) -> Unit = {}
 ) {
     val viewModel: DashboardViewModel = viewModel(
         factory = DashboardViewModel.Factory(repository)
@@ -129,8 +120,7 @@ fun DashboardRoute(
         onDismissContestBanner = viewModel::dismissContestBanner,
         onNavigateToSettings = onNavigateToSettings,
         onNavigateToContests = onNavigateToContests,
-        onOpenPlatformInsights = onOpenPlatformInsights,
-        cardModifier = cardModifier
+        onOpenPlatformInsights = onOpenPlatformInsights
     )
 }
 
@@ -148,8 +138,7 @@ fun DashboardScreen(
     onDismissContestBanner: (String) -> Unit,
     onNavigateToSettings: () -> Unit,
     onNavigateToContests: () -> Unit,
-    onOpenPlatformInsights: (Platform) -> Unit = {},
-    cardModifier: (Platform) -> Modifier = { Modifier }
+    onOpenPlatformInsights: (Platform) -> Unit = {}
 ) {
     val data = uiState.dashboardData
     val hasNoHandles = data != null && data.cfHandle.isBlank() && data.acHandle.isBlank()
@@ -162,91 +151,107 @@ fun DashboardScreen(
         onDismissError()
     }
 
-    val scrollState = rememberScrollState()
+    val listState = rememberLazyListState()
 
     ExpressivePullToRefreshBox(
         isRefreshing = uiState.isRefreshing,
         onRefresh = onRefresh,
         modifier = Modifier.fillMaxSize()
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(scrollState)
-                .padding(
-                    start = 16.dp,
-                    end = 16.dp,
-                    top = 12.dp,
-                    bottom = bottomBarPadding + 20.dp
-                ),
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = 12.dp,
+                bottom = bottomBarPadding + 20.dp
+            ),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            DashboardHeader(
-                data = data,
-                selectedFilter = uiState.selectedFilter,
-                onSelectFilter = onSelectFilter
-            )
-
-            if (hasNoHandles) {
-                EmptyHandlesHeroCard(onNavigateToSettings = onNavigateToSettings)
-            } else if (data != null) {
-                HeroRatingShowcase(
+            item(key = "header") {
+                DashboardHeader(
                     data = data,
                     selectedFilter = uiState.selectedFilter,
-                    onOpenPlatformInsights = onOpenPlatformInsights,
-                    cardModifier = cardModifier
+                    onSelectFilter = onSelectFilter
                 )
+            }
 
-                BentoQuickStatsRow(
-                    totalSolvedCount = uiState.totalSolvedCount,
-                    solvedThisMonthCount = uiState.solvedThisMonthCount,
-                    activeDaysCount = uiState.activeDaysCount,
-                    maxStreakDays = uiState.maxStreakDays,
-                    ratedContestsCount = uiState.ratedContestsCount,
-                    selectedFilter = uiState.selectedFilter
-                )
+            if (hasNoHandles) {
+                item(key = "empty_handles") {
+                    EmptyHandlesHeroCard(onNavigateToSettings = onNavigateToSettings)
+                }
+            } else if (data != null) {
+                item(key = "hero_showcase") {
+                    HeroRatingShowcase(
+                        data = data,
+                        selectedFilter = uiState.selectedFilter,
+                        onOpenPlatformInsights = onOpenPlatformInsights
+                    )
+                }
+
+                item(key = "bento_stats") {
+                    BentoQuickStatsRow(
+                        totalSolvedCount = uiState.totalSolvedCount,
+                        solvedThisMonthCount = uiState.solvedThisMonthCount,
+                        activeDaysCount = uiState.activeDaysCount,
+                        maxStreakDays = uiState.maxStreakDays,
+                        ratedContestsCount = uiState.ratedContestsCount,
+                        selectedFilter = uiState.selectedFilter
+                    )
+                }
 
                 val bannerContest = uiState.highlightedContest
                 val showBanner = bannerContest != null &&
                     bannerContest.id != uiState.dismissedBannerContestId &&
                     (nowSeconds < bannerContest.startTimeSeconds + bannerContest.durationSeconds)
                 if (showBanner) {
-                    UpcomingContestBanner(
-                        contest = bannerContest,
-                        nowSeconds = nowSeconds,
-                        onClick = onNavigateToContests,
-                        onDismiss = { onDismissContestBanner(bannerContest.id) }
+                    item(key = "contest_banner") {
+                        UpcomingContestBanner(
+                            contest = bannerContest,
+                            nowSeconds = nowSeconds,
+                            onClick = onNavigateToContests,
+                            onDismiss = { onDismissContestBanner(bannerContest.id) }
+                        )
+                    }
+                }
+
+                item(key = "activity_heatmap") {
+                    ActivityHeatmapCard(
+                        activityDays = uiState.filteredActivityDays,
+                        selectedDay = uiState.selectedDay,
+                        selectedDayHighestRating = uiState.selectedDayHighestRating,
+                        onSelectDay = onSelectDay
                     )
                 }
 
-                ActivityHeatmapCard(
-                    activityDays = uiState.filteredActivityDays,
-                    selectedDay = uiState.selectedDay,
-                    selectedDayHighestRating = uiState.selectedDayHighestRating,
-                    onSelectDay = onSelectDay
-                )
+                item(key = "rating_progression") {
+                    RatingProgressionCard(
+                        ratingHistory = uiState.filteredRatingHistory,
+                        selectedFilter = uiState.selectedFilter,
+                        selectedPoint = uiState.selectedRatingPoint,
+                        highlightedDate = uiState.selectedDay?.takeIf { it.participatedInContest }?.date,
+                        onSelectPoint = onSelectRatingPoint
+                    )
+                }
 
-                RatingProgressionCard(
-                    ratingHistory = uiState.filteredRatingHistory,
-                    selectedFilter = uiState.selectedFilter,
-                    selectedPoint = uiState.selectedRatingPoint,
-                    highlightedDate = uiState.selectedDay?.takeIf { it.participatedInContest }?.date,
-                    onSelectPoint = onSelectRatingPoint
-                )
+                item(key = "rating_heatmap") {
+                    RatingHeatmapCard(
+                        activityDays = uiState.filteredActivityDays,
+                        solvedProblemsByDate = uiState.solvedProblemsByDate,
+                        selectedDate = uiState.selectedRatingHeatmapDate,
+                        onSelectDate = onSelectRatingHeatmapDate
+                    )
+                }
 
-                RatingHeatmapCard(
-                    activityDays = uiState.filteredActivityDays,
-                    solvedProblemsByDate = uiState.solvedProblemsByDate,
-                    selectedDate = uiState.selectedRatingHeatmapDate,
-                    onSelectDate = onSelectRatingHeatmapDate
-                )
-
-                SolvedBreakdownCard(
-                    cfBuckets = uiState.cfRatingBuckets,
-                    acBuckets = uiState.acRatingBuckets,
-                    solvedProblems = uiState.filteredSolvedProblems,
-                    selectedFilter = uiState.selectedFilter
-                )
+                item(key = "solved_breakdown") {
+                    SolvedBreakdownCard(
+                        cfBuckets = uiState.cfRatingBuckets,
+                        acBuckets = uiState.acRatingBuckets,
+                        solvedProblems = uiState.filteredSolvedProblems,
+                        selectedFilter = uiState.selectedFilter
+                    )
+                }
             }
         }
     }
@@ -299,9 +304,17 @@ private fun DashboardHeader(
 
         if (bothConnected) {
             Spacer(modifier = Modifier.width(12.dp))
-            DashboardPlatformConnectedGroup(
-                selectedFilter = selectedFilter,
-                onSelectFilter = onSelectFilter
+            ConnectedButtonGroup(
+                options = listOf(
+                    PlatformFilter.ALL to "All",
+                    PlatformFilter.CODEFORCES to "C",
+                    PlatformFilter.ATCODER to "A"
+                ),
+                selected = selectedFilter,
+                onSelect = onSelectFilter,
+                showCheckIcon = false,
+                compact = true,
+                fillWidth = false
             )
         } else if (singleHandle != null) {
             Spacer(modifier = Modifier.width(12.dp))
@@ -317,89 +330,6 @@ private fun DashboardHeader(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
                 )
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun DashboardPlatformConnectedGroup(
-    selectedFilter: PlatformFilter,
-    onSelectFilter: (PlatformFilter) -> Unit
-) {
-    val haptics = LocalIceHaptics.current
-    val currentOnSelectFilter by rememberUpdatedState(onSelectFilter)
-    val options = listOf(
-        PlatformFilter.ALL to "All",
-        PlatformFilter.CODEFORCES to "C",
-        PlatformFilter.ATCODER to "A"
-    )
-
-    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            options.forEachIndexed { index, (filter, label) ->
-                val selected = selectedFilter == filter
-                val interactionSource = remember(filter) { MutableInteractionSource() }
-                val shape = when (index) {
-                    0 -> RoundedCornerShape(
-                        topStart = 20.dp,
-                        bottomStart = 20.dp,
-                        topEnd = 6.dp,
-                        bottomEnd = 6.dp
-                    )
-                    options.lastIndex -> RoundedCornerShape(
-                        topStart = 6.dp,
-                        bottomStart = 6.dp,
-                        topEnd = 20.dp,
-                        bottomEnd = 20.dp
-                    )
-                    else -> RoundedCornerShape(6.dp)
-                }
-                val bgColor by animateColorAsState(
-                    targetValue = if (selected) {
-                        MaterialTheme.colorScheme.primaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainerHigh
-                    },
-                    animationSpec = IceMotion.fastEffects(),
-                    label = "dashFilterBg_${filter.name}"
-                )
-                val fgColor by animateColorAsState(
-                    targetValue = if (selected) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    animationSpec = IceMotion.fastEffects(),
-                    label = "dashFilterFg_${filter.name}"
-                )
-
-                Surface(
-                    onClick = {
-                        haptics.tick()
-                        currentOnSelectFilter(filter)
-                    },
-                    interactionSource = interactionSource,
-                    modifier = Modifier.clip(shape),
-                    shape = shape,
-                    color = bgColor
-                ) {
-                    Box(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold
-                            ),
-                            color = fgColor,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
-                }
             }
         }
     }
@@ -487,8 +417,7 @@ private data class HeroCardEntry(
 private fun HeroRatingShowcase(
     data: DashboardData,
     selectedFilter: PlatformFilter,
-    onOpenPlatformInsights: (Platform) -> Unit,
-    cardModifier: (Platform) -> Modifier
+    onOpenPlatformInsights: (Platform) -> Unit
 ) {
     val showCf = data.cfHandle.isNotBlank() && selectedFilter != PlatformFilter.ATCODER
     val showAc = data.acHandle.isNotBlank() && selectedFilter != PlatformFilter.CODEFORCES
@@ -562,8 +491,7 @@ private fun HeroRatingShowcase(
                 entry = entry,
                 shape = cardShape,
                 showPlatformSolvedMicroStat = isMultiPlatform,
-                onClick = { onOpenPlatformInsights(entry.platform) },
-                modifier = cardModifier(entry.platform)
+                onClick = { onOpenPlatformInsights(entry.platform) }
             )
         }
     }
@@ -663,21 +591,29 @@ private fun EditorialHeroRatingCard(
                             modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
                         )
                     }
-                    Text(
-                        text = "@$handle",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable { openExternalUrl(context, profileUrl, linkOpenMode) }
-                            .padding(horizontal = 4.dp, vertical = 2.dp)
-                    )
+                    Surface(
+                        onClick = {
+                            haptics.click()
+                            openExternalUrl(context, profileUrl, linkOpenMode)
+                        },
+                        shape = CircleShape,
+                        color = Color.Transparent
+                    ) {
+                        Text(
+                            text = "@$handle",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
+                        )
+                    }
                 }
 
                 // Sculptural Rating Display + inline baseline Delta chip
-                val isCompactScreen = LocalConfiguration.current.screenWidthDp < 390
+                val density = LocalDensity.current
+                val containerWidthDp = with(density) { LocalWindowInfo.current.containerSize.width.toDp() }
+                val isCompactScreen = containerWidthDp < 390.dp
                 val ratingStr = rating?.toString() ?: "—"
                 val ratingFontSize = when {
                     isCompactScreen && ratingStr.length >= 4 -> 42.sp
@@ -1233,10 +1169,8 @@ private fun UpcomingContestBanner(
     val countdownStr = formatBannerCountdown(remaining, isLive)
 
     Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .clickable(onClick = onClick),
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         border = BorderStroke(

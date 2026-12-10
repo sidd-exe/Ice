@@ -2,9 +2,7 @@ package com.savagetomato.ice.ui.dashboard
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -52,6 +50,7 @@ import com.savagetomato.ice.domain.model.PlatformFilter
 import com.savagetomato.ice.domain.model.RatingBucket
 import com.savagetomato.ice.domain.model.SolvedProblem
 import com.savagetomato.ice.ui.theme.IceMotion
+import com.savagetomato.ice.ui.theme.LocalIceMotionConfig
 import com.savagetomato.ice.ui.theme.RatingBlue
 import com.savagetomato.ice.ui.theme.RatingBrown
 import com.savagetomato.ice.ui.theme.RatingCyan
@@ -81,6 +80,7 @@ fun SolvedBreakdownCard(
     val showCf = selectedFilter != PlatformFilter.ATCODER && cfBuckets.isNotEmpty()
     val showAc = selectedFilter != PlatformFilter.CODEFORCES && acBuckets.isNotEmpty()
 
+    val motionConfig = LocalIceMotionConfig.current
     var selectedState by remember(selectedFilter, cfBuckets, acBuckets) {
         mutableStateOf<SelectedBucketState?>(null)
     }
@@ -89,10 +89,7 @@ fun SolvedBreakdownCard(
         modifier = modifier
             .fillMaxWidth()
             .animateContentSize(
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                    stiffness = Spring.StiffnessLow
-                )
+                animationSpec = IceMotion.defaultSpatial(motionConfig)
             ),
         shape = RoundedCornerShape(28.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -159,7 +156,8 @@ fun SolvedBreakdownCard(
                 AnimatedContent(
                     targetState = selectedState,
                     transitionSpec = {
-                        fadeIn(IceMotion.ExpressiveSpring) togetherWith fadeOut(IceMotion.ExpressiveSpring)
+                        fadeIn(IceMotion.fastEffects(motionConfig)) togetherWith
+                            fadeOut(IceMotion.fastEffects(motionConfig))
                     },
                     label = "breakdownExpansion"
                 ) { active ->
@@ -334,10 +332,11 @@ private fun RatingBarRow(
     platform: Platform,
     onClick: () -> Unit
 ) {
+    val motionConfig = LocalIceMotionConfig.current
     val targetFraction = if (bucket.count == 0) 0f else (bucket.count.toFloat() / maxCount.toFloat())
     val animatedFraction by animateFloatAsState(
         targetValue = targetFraction,
-        animationSpec = IceMotion.ExpressiveSpring,
+        animationSpec = IceMotion.defaultSpatial(motionConfig),
         label = "barWidth_${platform.name}_${bucket.label}"
     )
     val barColor = bucketColor(platform, bucket.minRating)

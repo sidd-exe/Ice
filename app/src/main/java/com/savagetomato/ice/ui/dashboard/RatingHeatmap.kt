@@ -2,7 +2,6 @@ package com.savagetomato.ice.ui.dashboard
 
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import com.savagetomato.ice.domain.model.LinkOpenMode
 import com.savagetomato.ice.ui.components.LocalLinkOpenMode
 import com.savagetomato.ice.ui.components.openExternalUrl
@@ -280,22 +279,13 @@ fun RatingHeatmapCard(
                 }
             }
 
+            val motionConfig = com.savagetomato.ice.ui.theme.LocalIceMotionConfig.current
             AnimatedVisibility(
                 visible = selectedDate != null && !solvedProblemsByDate[selectedDate].isNullOrEmpty(),
-                enter = fadeIn(IceMotion.ExpressiveSpring) +
-                    expandVertically(
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioMediumBouncy,
-                            stiffness = Spring.StiffnessLow
-                        )
-                    ),
-                exit = fadeOut(IceMotion.ExpressiveSpring) +
-                    shrinkVertically(
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioMediumBouncy,
-                            stiffness = Spring.StiffnessLow
-                        )
-                    )
+                enter = fadeIn(IceMotion.fastEffects(motionConfig)) +
+                    expandVertically(IceMotion.defaultSpatial(motionConfig)),
+                exit = fadeOut(IceMotion.fastEffects(motionConfig)) +
+                    shrinkVertically(IceMotion.fastEffects(motionConfig))
             ) {
                 val date = selectedDate
                 val problems = if (date != null) solvedProblemsByDate[date].orEmpty() else emptyList()

@@ -2,15 +2,12 @@ package com.savagetomato.ice.ui.contests
 
 import android.Manifest
 import android.content.pm.PackageManager
-import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -65,9 +62,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -81,6 +76,7 @@ import com.savagetomato.ice.domain.model.Platform
 import com.savagetomato.ice.domain.model.PlatformFilter
 import com.savagetomato.ice.domain.model.contestPageUrl
 import com.savagetomato.ice.notification.ContestNotificationScheduler
+import com.savagetomato.ice.ui.components.ConnectedButtonGroup
 import com.savagetomato.ice.ui.components.ExpressivePullToRefreshBox
 import com.savagetomato.ice.ui.components.LocalLinkOpenMode
 import com.savagetomato.ice.ui.components.LocalTimeFormatPreference
@@ -90,9 +86,9 @@ import com.savagetomato.ice.ui.components.groupedCardShape
 import com.savagetomato.ice.ui.components.openExternalUrl
 import com.savagetomato.ice.ui.haptics.LocalIceHaptics
 import com.savagetomato.ice.ui.navigation.LocalBottomBarPadding
-import com.savagetomato.ice.ui.navigation.LocalHapticsEnabled
 import com.savagetomato.ice.ui.navigation.LocalSnackbarHostState
 import com.savagetomato.ice.ui.theme.IceMotion
+import com.savagetomato.ice.ui.theme.LocalIceMotionConfig
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
@@ -153,8 +149,7 @@ fun ContestsRoute(repository: IceRepository) {
     val handleReminderToggle: (Contest) -> Unit = { contest ->
         if (contest.isReminderScheduled) {
             viewModel.toggleReminder(contest)
-        } else if (Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(
+        } else if (ContextCompat.checkSelfPermission(
                 context,
                 Manifest.permission.POST_NOTIFICATIONS
             ) != PackageManager.PERMISSION_GRANTED
@@ -334,9 +329,17 @@ private fun ContestsTopHeader(
         Spacer(modifier = Modifier.width(12.dp))
 
         if (showSwitcher) {
-            CompactPlatformConnectedGroup(
-                selectedFilter = selectedFilter,
-                onSelectFilter = onSelectFilter
+            ConnectedButtonGroup(
+                options = listOf(
+                    PlatformFilter.ALL to "All",
+                    PlatformFilter.CODEFORCES to "C",
+                    PlatformFilter.ATCODER to "A"
+                ),
+                selected = selectedFilter,
+                onSelect = onSelectFilter,
+                showCheckIcon = false,
+                compact = true,
+                fillWidth = false
             )
         } else {
             val singleLabel = if (hasCfHandle) "Codeforces" else "AtCoder"
@@ -360,83 +363,6 @@ private fun ContestsTopHeader(
                     color = content,
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                 )
-            }
-        }
-    }
-}
-
-@Composable
-private fun CompactPlatformConnectedGroup(
-    selectedFilter: PlatformFilter,
-    onSelectFilter: (PlatformFilter) -> Unit
-) {
-    val haptics = LocalIceHaptics.current
-    val currentOnSelectFilter by rememberUpdatedState(onSelectFilter)
-    val options = listOf(
-        PlatformFilter.ALL to "All",
-        PlatformFilter.CODEFORCES to "C",
-        PlatformFilter.ATCODER to "A"
-    )
-
-    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-        options.forEachIndexed { index, (filter, label) ->
-            val selected = selectedFilter == filter
-            val shape = when (index) {
-                0 -> RoundedCornerShape(
-                    topStart = 20.dp,
-                    bottomStart = 20.dp,
-                    topEnd = 6.dp,
-                    bottomEnd = 6.dp
-                )
-                options.lastIndex -> RoundedCornerShape(
-                    topStart = 6.dp,
-                    bottomStart = 6.dp,
-                    topEnd = 20.dp,
-                    bottomEnd = 20.dp
-                )
-                else -> RoundedCornerShape(6.dp)
-            }
-            val bgColor by animateColorAsState(
-                targetValue = if (selected) {
-                    MaterialTheme.colorScheme.primaryContainer
-                } else {
-                    MaterialTheme.colorScheme.surfaceContainerHigh
-                },
-                animationSpec = IceMotion.fastEffects(),
-                label = "contestFilterBg_${filter.name}"
-            )
-            val fgColor by animateColorAsState(
-                targetValue = if (selected) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-                animationSpec = IceMotion.fastEffects(),
-                label = "contestFilterFg_${filter.name}"
-            )
-
-            Surface(
-                modifier = Modifier
-                    .clip(shape)
-                    .clickable {
-                        haptics.tick()
-                        currentOnSelectFilter(filter)
-                    },
-                shape = shape,
-                color = bgColor
-            ) {
-                Box(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold
-                        ),
-                        color = fgColor
-                    )
-                }
             }
         }
     }
@@ -526,10 +452,11 @@ private fun HeroSpotlightContestCard(
                 overflow = TextOverflow.Ellipsis
             )
 
+            val motionConfig = LocalIceMotionConfig.current
             AnimatedVisibility(
                 visible = item.isOutOfRange && showWarningDetails && item.warningMessage != null,
-                enter = fadeIn(IceMotion.ExpressiveSpring) + expandVertically(),
-                exit = fadeOut(IceMotion.ExpressiveSpring) + shrinkVertically()
+                enter = fadeIn(IceMotion.fastEffects(motionConfig)) + expandVertically(IceMotion.defaultSpatial(motionConfig)),
+                exit = fadeOut(IceMotion.fastEffects(motionConfig)) + shrinkVertically(IceMotion.fastEffects(motionConfig))
             ) {
                 WarningDetailBox(message = item.warningMessage.orEmpty())
             }
@@ -694,16 +621,14 @@ private fun GroupedContestRow(
     }
     val isStartingSoon = !isLive && remainingSeconds in 1L..3600L
 
+    val motionConfig = LocalIceMotionConfig.current
     val countdownBg by animateColorAsState(
         targetValue = when {
             isLive -> MaterialTheme.colorScheme.tertiaryContainer
             isStartingSoon -> MaterialTheme.colorScheme.primaryContainer
             else -> MaterialTheme.colorScheme.secondaryContainer
         },
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessLow
-        ),
+        animationSpec = IceMotion.fastEffects(motionConfig),
         label = "rowCountdownBg_${contest.id}"
     )
     val countdownFg by animateColorAsState(
@@ -712,10 +637,7 @@ private fun GroupedContestRow(
             isStartingSoon -> MaterialTheme.colorScheme.onPrimaryContainer
             else -> MaterialTheme.colorScheme.onSecondaryContainer
         },
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessLow
-        ),
+        animationSpec = IceMotion.fastEffects(motionConfig),
         label = "rowCountdownFg_${contest.id}"
     )
 
@@ -780,10 +702,11 @@ private fun GroupedContestRow(
                 overflow = TextOverflow.Ellipsis
             )
 
+            val motionConfig = LocalIceMotionConfig.current
             AnimatedVisibility(
                 visible = item.isOutOfRange && showWarningDetails && item.warningMessage != null,
-                enter = fadeIn(IceMotion.ExpressiveSpring) + expandVertically(),
-                exit = fadeOut(IceMotion.ExpressiveSpring) + shrinkVertically()
+                enter = fadeIn(IceMotion.fastEffects(motionConfig)) + expandVertically(IceMotion.defaultSpatial(motionConfig)),
+                exit = fadeOut(IceMotion.fastEffects(motionConfig)) + shrinkVertically(IceMotion.fastEffects(motionConfig))
             ) {
                 WarningDetailBox(message = item.warningMessage.orEmpty())
             }
@@ -850,17 +773,17 @@ private fun MorphingBellButton(
     checkedContentOverride: Color? = null,
     onClick: () -> Unit
 ) {
-    val hapticsEnabled = LocalHapticsEnabled.current
-    val haptic = LocalHapticFeedback.current
+    val haptics = LocalIceHaptics.current
+    val motionConfig = LocalIceMotionConfig.current
 
     val cornerRadius by animateDpAsState(
         targetValue = if (checked) 14.dp else size / 2,
-        animationSpec = IceMotion.fastEffects(),
+        animationSpec = IceMotion.fastEffects(motionConfig),
         label = "bellCornerRadius"
     )
     val scale by animateFloatAsState(
         targetValue = if (checked) 1.04f else 1f,
-        animationSpec = IceMotion.ExpressiveSpring,
+        animationSpec = IceMotion.defaultSpatial(motionConfig),
         label = "bellScale"
     )
     val defaultUncheckedContainer = uncheckedContainerOverride ?: MaterialTheme.colorScheme.surfaceContainerHighest
@@ -874,10 +797,7 @@ private fun MorphingBellButton(
             checked -> defaultCheckedContainer
             else -> defaultUncheckedContainer
         },
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessLow
-        ),
+        animationSpec = IceMotion.fastEffects(motionConfig),
         label = "bellContainer"
     )
     val contentColor by animateColorAsState(
@@ -886,43 +806,42 @@ private fun MorphingBellButton(
             checked -> defaultCheckedContent
             else -> defaultUncheckedContent
         },
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessLow
-        ),
+        animationSpec = IceMotion.fastEffects(motionConfig),
         label = "bellContent"
     )
 
     val shape = RoundedCornerShape(cornerRadius.coerceAtLeast(0.dp))
-    Surface(
-        modifier = Modifier
-            .size(size)
-            .scale(scale)
-            .clip(shape)
-            .clickable(enabled = enabled) {
-                if (hapticsEnabled) {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                }
-                onClick()
-            },
-        shape = shape,
-        color = containerColor
+    androidx.compose.material3.IconButton(
+        onClick = {
+            haptics.tick()
+            onClick()
+        },
+        enabled = enabled,
+        modifier = Modifier.size(size.coerceAtLeast(48.dp))
     ) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(
-                imageVector = if (checked) {
-                    Icons.Filled.NotificationsActive
-                } else {
-                    Icons.Outlined.NotificationsNone
-                },
-                contentDescription = when {
-                    !enabled -> "Contest already started"
-                    checked -> "Cancel contest reminder"
-                    else -> "Schedule contest reminder"
-                },
-                tint = contentColor,
-                modifier = Modifier.size(if (size >= 48.dp) 22.dp else 19.dp)
-            )
+        Surface(
+            modifier = Modifier
+                .size(size)
+                .scale(scale),
+            shape = shape,
+            color = containerColor
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = if (checked) {
+                        Icons.Filled.NotificationsActive
+                    } else {
+                        Icons.Outlined.NotificationsNone
+                    },
+                    contentDescription = when {
+                        !enabled -> "Contest already started"
+                        checked -> "Cancel contest reminder"
+                        else -> "Schedule contest reminder"
+                    },
+                    tint = contentColor,
+                    modifier = Modifier.size(if (size >= 48.dp) 22.dp else 19.dp)
+                )
+            }
         }
     }
 }
@@ -939,8 +858,7 @@ private fun RegisterPillButton(
     disabledContainerOverride: Color? = null,
     disabledContentOverride: Color? = null
 ) {
-    val hapticsEnabled = LocalHapticsEnabled.current
-    val haptic = LocalHapticFeedback.current
+    val haptics = LocalIceHaptics.current
     val label = when {
         isRegistered -> "Registered"
         isLive -> "Open"
@@ -949,9 +867,7 @@ private fun RegisterPillButton(
 
     Button(
         onClick = {
-            if (hapticsEnabled) {
-                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-            }
+            haptics.click()
             onClick()
         },
         enabled = !isRegistered,

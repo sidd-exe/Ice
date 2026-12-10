@@ -342,8 +342,60 @@ class SettingsDataStore(private val context: Context) {
             prefs[Keys.SYNC_MODE] = restored.syncMode.name
             prefs[Keys.AUTO_SYNC_FREQUENCY_HOURS] = restored.autoSyncFrequency.hours
             prefs[Keys.SYNC_WIFI_ONLY] = restored.syncWifiOnly
+            // Motion & Haptics
+            prefs[IcePreferenceKeys.HAPTIC_INTENSITY] = restored.hapticIntensity.name
+            prefs[IcePreferenceKeys.EXPRESSIVE_ANIMATIONS_ENABLED] = restored.expressiveAnimationsEnabled
+            prefs[IcePreferenceKeys.ANIMATION_FEEL] = restored.animationFeel.name
+            // Practice Generator (Smart Mix)
+            prefs[IcePreferenceKeys.PRACTICE_QUESTION_COUNT] = restored.practiceQuestionCount
+            prefs[IcePreferenceKeys.PRACTICE_PLATFORM_SCOPE] = restored.practicePlatformScope.name
+            prefs[IcePreferenceKeys.PRACTICE_MIN_DIFFICULTY] = restored.practiceMinDifficulty
+            prefs[IcePreferenceKeys.PRACTICE_MAX_DIFFICULTY] = restored.practiceMaxDifficulty
+            prefs[IcePreferenceKeys.PRACTICE_AUTO_SCALE_TO_RATING] = restored.practiceAutoScaleToRating
+            prefs[IcePreferenceKeys.PRACTICE_SKIP_ATTEMPTED] = restored.practiceSkipAttempted
+            prefs[IcePreferenceKeys.PRACTICE_INCLUDED_TAGS] = restored.practiceIncludedTags
+            prefs[IcePreferenceKeys.PRACTICE_EXCLUDED_TAGS] = restored.practiceExcludedTags
+            // Revisit
+            prefs[IcePreferenceKeys.SHOW_REVISIT_SECTION] = restored.showRevisitSection
+            prefs[IcePreferenceKeys.REVISIT_COUNT] = restored.revisitCount
+            prefs[IcePreferenceKeys.REVISIT_MIN_DIFFICULTY] = restored.revisitMinDifficulty
+            prefs[IcePreferenceKeys.REVISIT_MAX_DIFFICULTY] = restored.revisitMaxDifficulty
+            prefs[IcePreferenceKeys.REVISIT_ORDER] = restored.revisitOrder.name
+            // Type 6 Practice Reminder
+            prefs[IcePreferenceKeys.PRACTICE_REMINDER_ENABLED] = restored.practiceReminderEnabled
+            prefs[IcePreferenceKeys.PRACTICE_REMINDER_HOUR] = restored.practiceReminderHour
+            prefs[IcePreferenceKeys.PRACTICE_REMINDER_MINUTE] = restored.practiceReminderMinute
+            prefs[IcePreferenceKeys.PRACTICE_REMINDER_DAYS] = restored.practiceReminderDays.map { it.toString() }.toSet()
+            // Contest Ladder
+            prefs[IcePreferenceKeys.PRACTICE_SOURCE_MODE] = restored.practiceSourceMode.name
+            prefs[IcePreferenceKeys.HAS_COMPLETED_CONTEST_PRACTICE_SETUP] = restored.hasCompletedContestPracticeSetup
+            prefs[IcePreferenceKeys.CONTEST_LADDER_CATEGORIES] = restored.contestLadderCategories.map { it.name }.toSet()
+            val activeCategory = restored.activeContestLadderCategory
+            if (activeCategory != null) {
+                prefs[IcePreferenceKeys.ACTIVE_CONTEST_LADDER_CATEGORY] = activeCategory.name
+            } else {
+                prefs.remove(IcePreferenceKeys.ACTIVE_CONTEST_LADDER_CATEGORY)
+            }
+            prefs[IcePreferenceKeys.CONTEST_LADDER_CURSORS_JSON] = encodeCategoryCursors(restored.contestCategoryCursors)
+            prefs[IcePreferenceKeys.PARTICIPATED_CONTEST_POLICY] = restored.participatedContestPolicy.name
+            prefs[IcePreferenceKeys.PARTIALLY_SOLVED_CONTEST_POLICY] = restored.partiallySolvedContestPolicy.name
+            prefs[IcePreferenceKeys.HIDE_SOLVED_IN_CONTEST_LADDER] = restored.hideSolvedInContestLadder
         }
         return restored
+    }
+
+    val cfParticipatedContestIdsFlow: Flow<Set<String>> = context.settingsDataStore.data.map { prefs ->
+        prefs[IcePreferenceKeys.CF_PARTICIPATED_CONTEST_IDS] ?: emptySet()
+    }
+
+    suspend fun setCfParticipatedContestIds(ids: Set<String>) {
+        context.settingsDataStore.edit { prefs ->
+            if (ids.isEmpty()) {
+                prefs.remove(IcePreferenceKeys.CF_PARTICIPATED_CONTEST_IDS)
+            } else {
+                prefs[IcePreferenceKeys.CF_PARTICIPATED_CONTEST_IDS] = ids
+            }
+        }
     }
 
     private fun parseCfCategoryOrder(raw: String?): List<CfCategory> {

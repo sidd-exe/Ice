@@ -67,7 +67,6 @@ class MainActivity : ComponentActivity() {
                 ) {
                     IceAppShell(
                         blurredNavBar = settings.blurredNavBar,
-                        hapticsEnabled = settings.hapticsEnabled,
                         linkOpenMode = settings.linkOpenMode,
                         timeFormatPreference = settings.timeFormatPreference,
                         deepLinkDestination = pendingDeepLink,

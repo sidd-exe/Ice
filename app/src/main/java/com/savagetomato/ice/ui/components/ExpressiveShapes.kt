@@ -129,8 +129,8 @@ fun ExpressivePullToRefreshBox(
 private fun ExpressivePullToRefreshIndicator(
     state: PullToRefreshState,
     isRefreshing: Boolean,
-    topOffset: Dp = 0.dp,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    topOffset: Dp = 0.dp
 ) {
     val haptics = LocalIceHaptics.current
     val visible = isRefreshing || state.distanceFraction > 0.02f

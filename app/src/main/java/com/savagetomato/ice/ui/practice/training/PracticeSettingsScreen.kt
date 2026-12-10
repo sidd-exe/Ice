@@ -79,6 +79,7 @@ import com.savagetomato.ice.ui.components.SubScreenTopBar
 import com.savagetomato.ice.ui.components.groupedCardShape
 import com.savagetomato.ice.ui.haptics.LocalIceHaptics
 import com.savagetomato.ice.ui.navigation.LocalBottomBarPadding
+import com.savagetomato.ice.ui.practice.problemset.ALL_CODEFORCES_TAGS
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -106,6 +107,7 @@ fun PracticeSettingsScreen(
     onSetPracticeReminderEnabled: (Boolean) -> Unit,
     onSetPracticeReminderTime: (Int, Int) -> Unit,
     onSetPracticeReminderDays: (Set<Int>) -> Unit,
+    modifier: Modifier = Modifier,
     onSetPracticeSourceMode: (PracticeSourceMode) -> Unit = {},
     onSetContestLadderCategories: (Set<ContestLadderCategory>) -> Unit = {},
     onSetContestCategoryCursor: (ContestLadderCategory, ContestCategoryCursor) -> Unit = { _, _ -> },
@@ -118,8 +120,7 @@ fun PracticeSettingsScreen(
         Map<ContestLadderCategory, ContestCategoryCursor>,
         ParticipatedContestPolicy,
         PartiallySolvedContestPolicy
-    ) -> Unit = { _, _, _, _ -> },
-    modifier: Modifier = Modifier
+    ) -> Unit = { _, _, _, _ -> }
 ) {
     val bottomBarPadding = LocalBottomBarPadding.current
     val haptics = LocalIceHaptics.current
@@ -462,7 +463,7 @@ fun PracticeSettingsScreen(
                         icon = Icons.AutoMirrored.Rounded.Label,
                         title = "Include Tags",
                         subtitle = if (gen.includedTags.isEmpty()) {
-                            "Any tag (tap to choose from ${ALL_CF_TAGS.size} tags)"
+                            "Any tag (tap to choose from ${ALL_CODEFORCES_TAGS.size} tags)"
                         } else {
                             "${gen.includedTags.size} selected: ${gen.includedTags.take(3).joinToString(", ")}"
                         },
@@ -897,7 +898,7 @@ private fun CfTagSelectorSheet(
 
     val filteredTags = remember(search) {
         val q = search.trim().lowercase()
-        if (q.isEmpty()) ALL_CF_TAGS else ALL_CF_TAGS.filter { it.lowercase().contains(q) }
+        if (q.isEmpty()) ALL_CODEFORCES_TAGS else ALL_CODEFORCES_TAGS.filter { it.lowercase().contains(q) }
     }
 
     IceModalBottomSheet(
@@ -938,7 +939,7 @@ private fun CfTagSelectorSheet(
                 onValueChange = { search = it },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                placeholder = { Text("Search ${ALL_CF_TAGS.size} Codeforces tags...") },
+                placeholder = { Text("Search ${ALL_CODEFORCES_TAGS.size} Codeforces tags...") },
                 leadingIcon = {
                     Icon(
                         imageVector = Icons.Rounded.Search,

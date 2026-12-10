@@ -29,10 +29,13 @@ import com.savagetomato.ice.di.AppContainer
 import com.savagetomato.ice.domain.model.Platform
 import com.savagetomato.ice.domain.model.PracticeProblem
 import com.savagetomato.ice.domain.practice.ContestProgressionResolver
+import com.savagetomato.ice.domain.util.runSuspendCatching
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -41,12 +44,17 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.Duration
 import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZonedDateTime
 import java.util.UUID
 
 sealed interface TrainingFeedbackEvent {
@@ -78,6 +86,7 @@ data class PracticeTrainingUiState(
     val acHandle: String = "",
     val cfRating: Int? = null,
     val acRating: Int? = null,
+    val currentStreakDays: Int = 0,
     val verifyingIds: Set<String> = emptySet(),
     val recentlyVerifiedIds: Set<String> = emptySet(),
     val isGeneratingQueue: Boolean = false,
@@ -85,9 +94,11 @@ data class PracticeTrainingUiState(
     val isRefreshing: Boolean = false
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class PracticeTrainingViewModel(
     private val container: AppContainer,
-    private val repository: IceRepository
+    private val repository: IceRepository,
+    private val clockDateProvider: () -> LocalDate = { LocalDate.now() }
 ) : ViewModel() {
 
     private val practiceQueueDao = container.database.practiceQueueDao()
@@ -103,7 +114,8 @@ class PracticeTrainingViewModel(
     private val codeforcesApi = container.codeforcesApi
     private val kenkooooApi = container.kenkooooApi
 
-    private val todayDate = LocalDate.now().toString()
+    private val dateController = ReactiveDateController(clockDateProvider)
+    private val currentDateFlow get() = dateController.currentDateFlow
     private val verifyingIds = MutableStateFlow<Set<String>>(emptySet())
     private val recentlyVerifiedIds = MutableStateFlow<Set<String>>(emptySet())
     private val isGeneratingQueue = MutableStateFlow(false)
@@ -115,27 +127,33 @@ class PracticeTrainingViewModel(
     val feedbackEvents: SharedFlow<TrainingFeedbackEvent> = _feedbackEvents.asSharedFlow()
 
     private val daoBundleFlow = combine(
-        practiceQueueDao.observeByDate(todayDate),
+        currentDateFlow,
+        currentDateFlow.flatMapLatest { date -> practiceQueueDao.observeByDate(date) },
         revisitProblemDao.observeActive(),
         practiceHistoryDao.observeAll(),
         profileDao.observeAll()
-    ) { queue, revisit, history, profiles ->
-        DaoBundle(queue, revisit, history, profiles)
+    ) { date, queue, revisit, history, profiles ->
+        DaoBundle(date, queue, revisit, history, profiles)
     }
 
     private val ladderCatalogBundleFlow = combine(
         catalogContestDao.observeAll(),
         catalogProblemDao.observeAll(),
         solvedProblemDao.observeAll(),
-        ratingPointDao.observeAll()
-    ) { contests, problems, solved, ratings ->
+        ratingPointDao.observeAll(),
+        settingsDataStore.cfParticipatedContestIdsFlow
+    ) { contests, problems, solved, ratings, cfParticipated ->
         val problemsByContest = problems.groupBy { it.contestId }
         val solvedIds = solved.mapTo(HashSet(solved.size)) { it.id }
-        val participatedIds = buildSet(ratings.size * 2) {
+        val participatedIds = buildSet(ratings.size * 2 + cfParticipated.size * 2) {
             ratings.forEach { point ->
                 add(point.contestId)
                 val prefix = if (point.platform == Platform.CODEFORCES.name) "cf_" else "ac_"
                 add("$prefix${point.contestId}")
+            }
+            cfParticipated.forEach { cid ->
+                add(cid)
+                add("cf_$cid")
             }
         }
         LadderCatalogBundle(
@@ -202,7 +220,7 @@ class PracticeTrainingViewModel(
         val contestQueueItems = progression?.visibleProblems?.mapIndexed { idx, problem ->
             PracticeQueueEntity(
                 id = "LADDER_${problem.id}",
-                assignedDate = todayDate,
+                assignedDate = daos.todayDate,
                 platform = problem.platform,
                 problemId = problem.id,
                 contestId = problem.rawContestId,
@@ -218,7 +236,7 @@ class PracticeTrainingViewModel(
         }.orEmpty()
 
         PracticeTrainingUiState(
-            todayDate = todayDate,
+            todayDate = daos.todayDate,
             queueItems = daos.queue,
             revisitItems = filteredRevisit,
             activeRevisitProblemIds = daos.revisit.mapTo(HashSet()) { it.problemId },
@@ -239,6 +257,10 @@ class PracticeTrainingViewModel(
             acHandle = settings.acHandle,
             cfRating = cfProfile?.rating,
             acRating = acProfile?.rating,
+            currentStreakDays = computeCurrentPracticeStreak(
+                history = daos.history,
+                today = LocalDate.parse(daos.todayDate)
+            ),
             verifyingIds = status.verifyingIds,
             recentlyVerifiedIds = status.recentlyVerifiedIds,
             isGeneratingQueue = status.isGeneratingQueue,
@@ -248,24 +270,43 @@ class PracticeTrainingViewModel(
     }.flowOn(Dispatchers.Default).stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(15_000L),
-        initialValue = PracticeTrainingUiState(todayDate = todayDate)
+        initialValue = PracticeTrainingUiState(todayDate = currentDateFlow.value)
     )
 
     init {
         viewModelScope.launch {
-            runCatching {
-                val cutoffDate = LocalDate.now().minusDays(14).toString()
+            runSuspendCatching {
+                val cutoffDate = clockDateProvider().minusDays(14).toString()
                 practiceQueueDao.deleteBeforeDate(cutoffDate)
             }
+            syncCurrentDate()
             ensureTodayQueueGenerated()
             autoVerifyRecentSubmissions(force = false)
         }
+        viewModelScope.launch {
+            while (isActive) {
+                val waitMillis = millisUntilNextMidnight(ZonedDateTime.now(ZoneId.systemDefault()))
+                delay(waitMillis + 250L)
+                if (dateController.refresh()) {
+                    ensureTodayQueueGenerated()
+                }
+            }
+        }
+    }
+
+    fun syncCurrentDate(): String {
+        dateController.refresh()
+        return dateController.currentDate
     }
 
     fun onResume() {
         viewModelScope.launch {
+            val dateChanged = dateController.refresh() || dateController.currentDate != uiState.value.todayDate
+            if (dateChanged) {
+                ensureTodayQueueGenerated()
+            }
             val nowMs = System.currentTimeMillis()
-            if (nowMs - lastAutoVerifyElapsedMs >= 20_000L) {
+            if (dateChanged || nowMs - lastAutoVerifyElapsedMs >= 20_000L) {
                 autoVerifyRecentSubmissions(force = false)
             }
         }
@@ -274,6 +315,7 @@ class PracticeTrainingViewModel(
     fun refreshPractice() {
         if (isRefreshingFlow.value) return
         viewModelScope.launch {
+            syncCurrentDate()
             isRefreshingFlow.value = true
             try {
                 val previousUnverifiedLadder = uiState.value.contestQueueItems.filter { !it.verified }
@@ -346,7 +388,8 @@ class PracticeTrainingViewModel(
     }
 
     suspend fun ensureTodayQueueGenerated() {
-        val existing = practiceQueueDao.getByDate(todayDate)
+        val liveDate = syncCurrentDate()
+        val existing = practiceQueueDao.getByDate(liveDate)
         if (existing.isNotEmpty()) return
         generateQueueProblems(replaceUnverified = false)
     }
@@ -361,14 +404,15 @@ class PracticeTrainingViewModel(
         if (isGeneratingQueue.value) return
         isGeneratingQueue.value = true
         try {
+            val liveDate = syncCurrentDate()
             val settings = settingsDataStore.getSettings()
             val prefs = settings.practiceGenerator
 
             ensureCatalogsLoaded(prefs.platformScope)
 
-            val existing = practiceQueueDao.getByDate(todayDate)
+            val existing = practiceQueueDao.getByDate(liveDate)
             val keptVerified = if (replaceUnverified) {
-                practiceQueueDao.deleteUnverifiedByDate(todayDate)
+                practiceQueueDao.deleteUnverifiedByDate(liveDate)
                 existing.filter { it.verified }
             } else {
                 existing
@@ -411,8 +455,8 @@ class PracticeTrainingViewModel(
             val startIndex = (keptVerified.maxOfOrNull { it.orderIndex } ?: -1) + 1
             val entities = picked.mapIndexed { offset, problem ->
                 PracticeQueueEntity(
-                    id = "${todayDate}_${problem.id}_${UUID.randomUUID().toString().take(6)}",
-                    assignedDate = todayDate,
+                    id = "${liveDate}_${problem.id}_${UUID.randomUUID().toString().take(6)}",
+                    assignedDate = liveDate,
                     platform = problem.platform,
                     problemId = problem.id,
                     contestId = problem.rawContestId,
@@ -496,13 +540,14 @@ class PracticeTrainingViewModel(
 
                 val isSolved = checkProblemSolvedOnJudge(platform, handle, item.problemId)
                 if (isSolved) {
+                    val liveDate = syncCurrentDate()
                     val now = System.currentTimeMillis()
                     if (!item.id.startsWith("LADDER_")) {
                         practiceQueueDao.updateVerified(item.id, true, now)
                     }
                     practiceHistoryDao.insert(
                         PracticeHistoryEntity(
-                            id = "DAILY_${item.problemId}_$todayDate",
+                            id = "DAILY_${item.problemId}_$liveDate",
                             problemId = item.problemId,
                             platform = item.platform,
                             title = item.title,
@@ -511,7 +556,7 @@ class PracticeTrainingViewModel(
                             url = item.url,
                             source = "DAILY_PRACTICE",
                             completedAtMillis = now,
-                            completedDate = todayDate
+                            completedDate = liveDate
                         )
                     )
                     recentlyVerifiedIds.update { it + item.id }
@@ -560,6 +605,7 @@ class PracticeTrainingViewModel(
 
                 val isSolved = checkProblemSolvedOnJudge(platform, handle, item.problemId)
                 if (isSolved) {
+                    val liveDate = syncCurrentDate()
                     val now = System.currentTimeMillis()
                     revisitProblemDao.updateMastered(item.problemId, true, now)
                     practiceHistoryDao.insert(
@@ -573,7 +619,7 @@ class PracticeTrainingViewModel(
                             url = item.url,
                             source = "REVISIT",
                             completedAtMillis = now,
-                            completedDate = todayDate
+                            completedDate = liveDate
                         )
                     )
                     recentlyVerifiedIds.update { it + item.problemId }
@@ -643,13 +689,13 @@ class PracticeTrainingViewModel(
                     coroutineScope {
                         val cfDeferred = if (needsCf) {
                             async<Set<String>> {
-                                runCatching { fetchRecentCfSolvedIds(cfHandle, count = if (forceFullCheck) 200 else 100) }
+                                runSuspendCatching { fetchRecentCfSolvedIds(cfHandle, count = if (forceFullCheck) 200 else 100) }
                                     .getOrDefault(emptySet())
                             }
                         } else null
                         val acDeferred = if (needsAc) {
                             async<Set<String>> {
-                                runCatching { fetchRecentAcSolvedIds(acHandle) }
+                                runSuspendCatching { fetchRecentAcSolvedIds(acHandle) }
                                     .getOrDefault(emptySet())
                             }
                         } else null
@@ -671,6 +717,7 @@ class PracticeTrainingViewModel(
             lastAutoVerifyElapsedMs = System.currentTimeMillis()
             if (solvedIds.isEmpty()) return 0
 
+            val completedDate = syncCurrentDate()
             val now = System.currentTimeMillis()
             val existingHistoryIds = practiceHistoryDao.observeAll().first().mapTo(HashSet()) { it.problemId }
             val result = PracticeQueueSelector.resolveQueueVerifications(
@@ -696,7 +743,7 @@ class PracticeTrainingViewModel(
                         url = item.url,
                         source = "DAILY_PRACTICE",
                         completedAtMillis = now,
-                        completedDate = todayDate
+                        completedDate = completedDate
                     )
                 )
                 recentlyVerifiedIds.update { it + item.id }
@@ -705,7 +752,7 @@ class PracticeTrainingViewModel(
             result.verifiedLadderItems.forEach { item ->
                 practiceHistoryDao.insert(
                     PracticeHistoryEntity(
-                        id = "DAILY_${item.problemId}_$todayDate",
+                        id = "DAILY_${item.problemId}_$completedDate",
                         problemId = item.problemId,
                         platform = item.platform,
                         title = item.title,
@@ -714,7 +761,7 @@ class PracticeTrainingViewModel(
                         url = item.url,
                         source = "DAILY_PRACTICE",
                         completedAtMillis = now,
-                        completedDate = todayDate
+                        completedDate = completedDate
                     )
                 )
                 recentlyVerifiedIds.update { it + item.id }
@@ -733,7 +780,7 @@ class PracticeTrainingViewModel(
                         url = item.url,
                         source = "REVISIT",
                         completedAtMillis = now,
-                        completedDate = todayDate
+                        completedDate = completedDate
                     )
                 )
                 recentlyVerifiedIds.update { it + item.problemId }
@@ -785,25 +832,12 @@ class PracticeTrainingViewModel(
             .toSet()
     }
 
-    private suspend fun fetchRecentAcSolvedIds(handle: String): Set<String> {
-        val thirtyDaysAgo = (System.currentTimeMillis() / 1000L) - 30L * 24L * 3600L
-        val all = mutableListOf<KenkooooSubmissionDto>()
-        var fromSecond = thirtyDaysAgo.coerceAtLeast(0L)
-        repeat(5) {
-            val batch = kenkooooApi.getUserSubmissions(user = handle, fromSecond = fromSecond)
-            if (batch.isEmpty()) return@repeat
-            all.addAll(batch)
-            if (batch.size < 500) return@repeat
-            val maxEpoch = batch.maxOf { it.epochSecond }
-            if (maxEpoch < fromSecond) return@repeat
-            fromSecond = maxEpoch + 1L
-        }
-        return all
-            .asSequence()
-            .filter { it.result == "AC" }
-            .map { "ac_${it.problemId}" }
-            .toSet()
-    }
+    private suspend fun fetchRecentAcSolvedIds(handle: String): Set<String> =
+        fetchRecentAcSolvedIdsFromBatches(
+            fetchBatch = { fromSecond ->
+                kenkooooApi.getUserSubmissions(user = handle, fromSecond = fromSecond)
+            }
+        )
 
     fun toggleBookmarkToRevisit(item: PracticeQueueEntity) {
         viewModelScope.launch {
@@ -1052,11 +1086,61 @@ class PracticeTrainingViewModel(
     }
 
     private data class DaoBundle(
+        val todayDate: String,
         val queue: List<PracticeQueueEntity>,
         val revisit: List<RevisitProblemEntity>,
         val history: List<PracticeHistoryEntity>,
         val profiles: List<ProfileEntity>
     )
+
+    companion object {
+        internal fun millisUntilNextMidnight(nowZoned: ZonedDateTime): Long {
+            val nextMidnight = nowZoned.toLocalDate().plusDays(1).atStartOfDay(nowZoned.zone)
+            return Duration.between(nowZoned, nextMidnight).toMillis().coerceAtLeast(1_000L)
+        }
+
+        internal fun computeCurrentPracticeStreak(
+            history: List<PracticeHistoryEntity>,
+            today: LocalDate = LocalDate.now()
+        ): Int {
+            if (history.isEmpty()) return 0
+            val completedDates = history.mapNotNull {
+                runCatching { LocalDate.parse(it.completedDate) }.getOrNull()
+            }.toSet()
+            if (completedDates.isEmpty()) return 0
+            var cursor = if (today in completedDates) today else today.minusDays(1)
+            var streak = 0
+            while (cursor in completedDates) {
+                streak++
+                cursor = cursor.minusDays(1)
+            }
+            return streak
+        }
+
+        internal suspend fun fetchRecentAcSolvedIdsFromBatches(
+            fetchBatch: suspend (Long) -> List<KenkooooSubmissionDto>,
+            nowEpochSeconds: Long = System.currentTimeMillis() / 1000L,
+            maxPages: Int = 5
+        ): Set<String> {
+            val thirtyDaysAgo = (nowEpochSeconds - 30L * 24L * 3600L).coerceAtLeast(0L)
+            val all = mutableListOf<KenkooooSubmissionDto>()
+            var fromSecond = thirtyDaysAgo
+            for (page in 0 until maxPages) {
+                val batch = fetchBatch(fromSecond)
+                if (batch.isEmpty()) break
+                all.addAll(batch)
+                if (batch.size < 500) break
+                val maxEpoch = batch.maxOf { it.epochSecond }
+                if (maxEpoch < fromSecond) break
+                fromSecond = maxEpoch + 1L
+            }
+            return all
+                .asSequence()
+                .filter { it.result == "AC" }
+                .map { "ac_${it.problemId}" }
+                .toSet()
+        }
+    }
 
     private data class LadderCatalogBundle(
         val contests: List<CatalogContestEntity>,
@@ -1080,6 +1164,25 @@ class PracticeTrainingViewModel(
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             return PracticeTrainingViewModel(container, repository) as T
+        }
+    }
+}
+
+internal class ReactiveDateController(
+    private val clockDateProvider: () -> LocalDate = { LocalDate.now() }
+) {
+    val currentDateFlow = MutableStateFlow(clockDateProvider().toString())
+
+    val currentDate: String
+        get() = currentDateFlow.value
+
+    fun refresh(): Boolean {
+        val liveDate = clockDateProvider().toString()
+        return if (currentDateFlow.value != liveDate) {
+            currentDateFlow.value = liveDate
+            true
+        } else {
+            false
         }
     }
 }

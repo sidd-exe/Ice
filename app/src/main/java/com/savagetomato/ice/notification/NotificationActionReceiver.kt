@@ -4,8 +4,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import com.savagetomato.ice.IceApplication
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 class NotificationActionReceiver : BroadcastReceiver() {
@@ -16,16 +14,16 @@ class NotificationActionReceiver : BroadcastReceiver() {
         val notificationId = intent.getIntExtra(EXTRA_NOTIFICATION_ID, 0)
         if (contestId.isBlank()) return
 
-        val pendingResult = goAsync()
         val app = context.applicationContext as? IceApplication
         val notifManager = IceNotificationManager(context.applicationContext)
         if (notificationId != 0) {
             notifManager.cancelNotification(notificationId)
         }
 
-        CoroutineScope(Dispatchers.IO).launch {
+        val container = app?.container ?: return
+        val pendingResult = goAsync()
+        container.appScope.launch {
             try {
-                val container = app?.container ?: return@launch
                 val repository = container.repository
                 repository.setContestReminder(contestId, true)
                 val contest = repository.getCachedContestById(contestId) ?: return@launch

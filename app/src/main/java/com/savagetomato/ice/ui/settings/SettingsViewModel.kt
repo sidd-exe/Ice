@@ -20,8 +20,9 @@ import com.savagetomato.ice.domain.model.SyncMode
 import com.savagetomato.ice.domain.model.ThemeMode
 import com.savagetomato.ice.domain.model.ThemePalette
 import com.savagetomato.ice.domain.model.TimeFormatPreference
+import com.savagetomato.ice.domain.util.runSuspendCatching
+import com.savagetomato.ice.notification.AutoSyncScheduler
 import com.savagetomato.ice.notification.ContestNotificationScheduler
-import com.savagetomato.ice.notifications.AutoSyncScheduler
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -419,7 +420,7 @@ class SettingsViewModel(
 
     fun exportBackupToUri(contentResolver: ContentResolver, uri: Uri) {
         viewModelScope.launch {
-            runCatching {
+            runSuspendCatching {
                 val json = repository.exportSettingsBackupJson()
                 withContext(Dispatchers.IO) {
                     val stream = contentResolver.openOutputStream(uri)
@@ -449,7 +450,7 @@ class SettingsViewModel(
 
     fun importBackupFromUri(contentResolver: ContentResolver, uri: Uri) {
         viewModelScope.launch {
-            val result = runCatching {
+            val result = runSuspendCatching {
                 val raw = withContext(Dispatchers.IO) {
                     val stream = contentResolver.openInputStream(uri)
                         ?: error("Unable to read selected file.")

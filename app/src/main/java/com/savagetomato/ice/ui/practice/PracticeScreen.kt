@@ -240,6 +240,7 @@ private fun PracticeScreen(
     onOpenSettings: () -> Unit
 ) {
     val context = LocalContext.current
+    val haptics = LocalIceHaptics.current
     val linkOpenMode = LocalLinkOpenMode.current
     val bottomBarPadding = LocalBottomBarPadding.current
     val snackbarHostState = LocalSnackbarHostState.current
@@ -366,12 +367,15 @@ private fun PracticeScreen(
                                                 contest = contest,
                                                 showDifficulty = filter.showDifficulty,
                                                 onContestTitleClick = {
+                                                    haptics.click()
                                                     openExternalUrl(context, contestPageUrl(contest), linkOpenMode)
                                                 },
                                                 onProblemClick = {
+                                                    haptics.click()
                                                     openExternalUrl(context, it.url, linkOpenMode)
                                                 },
                                                 onProblemLongPress = { problem ->
+                                                    haptics.longPress()
                                                     previewSelection = PreviewSelection(
                                                         problem = problem,
                                                         contestTitle = contest.title
@@ -394,9 +398,11 @@ private fun PracticeScreen(
                                                 item = item,
                                                 showDifficulty = filter.showDifficulty,
                                                 onClick = {
+                                                    haptics.click()
                                                     openExternalUrl(context, item.problem.url, linkOpenMode)
                                                 },
                                                 onLongPress = {
+                                                    haptics.longPress()
                                                     previewSelection = PreviewSelection(
                                                         problem = item.problem,
                                                         contestTitle = item.contestTitle
@@ -533,9 +539,10 @@ private fun PracticeProgressBanner(
     } else {
         0f
     }
+    val motionConfig = LocalIceMotionConfig.current
     val animatedFraction by animateFloatAsState(
         targetValue = targetFraction,
-        animationSpec = IceMotion.ExpressiveSpring,
+        animationSpec = IceMotion.defaultSpatial(motionConfig),
         label = "practiceCategoryProgress"
     )
 

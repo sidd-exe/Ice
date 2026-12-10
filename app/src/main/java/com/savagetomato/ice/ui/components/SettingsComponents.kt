@@ -2,21 +2,24 @@ package com.savagetomato.ice.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -26,24 +29,34 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.savagetomato.ice.ui.navigation.LocalHapticsEnabled
+import com.savagetomato.ice.ui.haptics.LocalIceHaptics
 import com.savagetomato.ice.ui.theme.IceMotion
+import com.savagetomato.ice.ui.theme.LocalIceMotionConfig
+import com.savagetomato.ice.ui.theme.expressivePress
 
 fun groupedCardShape(index: Int, count: Int): RoundedCornerShape {
     val top = if (index == 0) 24.dp else 4.dp
@@ -86,16 +99,19 @@ fun SettingsNavRow(
     },
     usePrimaryIconTint: Boolean = true
 ) {
-    val hapticsEnabled = LocalHapticsEnabled.current
-    val haptic = LocalHapticFeedback.current
+    val haptics = LocalIceHaptics.current
+    val interactionSource = remember { MutableInteractionSource() }
     Surface(
         modifier = modifier
             .fillMaxWidth()
+            .expressivePress(interactionSource = interactionSource, pressedScale = 0.985f)
             .clip(shape)
-            .clickable {
-                if (hapticsEnabled) {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                }
+            .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(),
+                role = Role.Button
+            ) {
+                haptics.click()
                 onClick()
             },
         shape = shape,
@@ -164,10 +180,22 @@ fun SettingsToggleRow(
     modifier: Modifier = Modifier,
     icon: ImageVector? = null
 ) {
-    val hapticsEnabled = LocalHapticsEnabled.current
-    val haptic = LocalHapticFeedback.current
+    val haptics = LocalIceHaptics.current
+    val interactionSource = remember { MutableInteractionSource() }
     Surface(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .toggleable(
+                value = checked,
+                interactionSource = interactionSource,
+                indication = ripple(),
+                role = Role.Switch,
+                onValueChange = { next ->
+                    haptics.tick()
+                    onCheckedChange(next)
+                }
+            ),
         shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainer
     ) {
@@ -213,12 +241,7 @@ fun SettingsToggleRow(
             Spacer(modifier = Modifier.width(12.dp))
             ExpressiveSwitch(
                 checked = checked,
-                onCheckedChange = { next ->
-                    if (hapticsEnabled) {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    }
-                    onCheckedChange(next)
-                }
+                onCheckedChange = null
             )
         }
     }
@@ -231,96 +254,120 @@ fun <T> ConnectedButtonGroup(
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
     showCheckIcon: Boolean = true,
+    compact: Boolean = false,
+    fillWidth: Boolean = !compact,
     leadingIconFor: ((T) -> ImageVector?)? = null
 ) {
-    val hapticsEnabled = LocalHapticsEnabled.current
-    val haptic = LocalHapticFeedback.current
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(2.dp)
-    ) {
-        options.forEachIndexed { index, (value, label) ->
-            val isSelected = value == selected
-            val shape = when (index) {
-                0 -> RoundedCornerShape(
-                    topStart = 20.dp,
-                    bottomStart = 20.dp,
-                    topEnd = 6.dp,
-                    bottomEnd = 6.dp
-                )
-                options.lastIndex -> RoundedCornerShape(
-                    topStart = 6.dp,
-                    bottomStart = 6.dp,
-                    topEnd = 20.dp,
-                    bottomEnd = 20.dp
-                )
-                else -> RoundedCornerShape(6.dp)
-            }
-            val bgColor by animateColorAsState(
-                targetValue = if (isSelected) {
-                    MaterialTheme.colorScheme.primaryContainer
-                } else {
-                    MaterialTheme.colorScheme.surfaceContainerHigh
-                },
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                    stiffness = Spring.StiffnessLow
-                ),
-                label = "connectedBtnBg_$index"
-            )
-            val fgColor by animateColorAsState(
-                targetValue = if (isSelected) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                    stiffness = Spring.StiffnessLow
-                ),
-                label = "connectedBtnFg_$index"
-            )
-            Surface(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(shape)
-                    .clickable {
-                        if (hapticsEnabled) {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        }
-                        onSelect(value)
+    val haptics = LocalIceHaptics.current
+    val motionConfig = LocalIceMotionConfig.current
+    val currentOnSelect by rememberUpdatedState(onSelect)
+
+    val rowModifier = if (fillWidth) {
+        modifier
+            .fillMaxWidth()
+            .selectableGroup()
+    } else {
+        modifier.selectableGroup()
+    }
+
+    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+        Row(
+            modifier = rowModifier,
+            horizontalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            options.forEachIndexed { index, (value, label) ->
+                val isSelected = value == selected
+                val interactionSource = remember(value) { MutableInteractionSource() }
+                val shape = when {
+                    options.size == 1 -> RoundedCornerShape(20.dp)
+                    index == 0 -> RoundedCornerShape(
+                        topStart = 20.dp,
+                        bottomStart = 20.dp,
+                        topEnd = 6.dp,
+                        bottomEnd = 6.dp
+                    )
+                    index == options.lastIndex -> RoundedCornerShape(
+                        topStart = 6.dp,
+                        bottomStart = 6.dp,
+                        topEnd = 20.dp,
+                        bottomEnd = 20.dp
+                    )
+                    else -> RoundedCornerShape(6.dp)
+                }
+                val bgColor by animateColorAsState(
+                    targetValue = if (isSelected) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHigh
                     },
-                shape = shape,
-                color = bgColor
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 11.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
-                    verticalAlignment = Alignment.CenterVertically
+                    animationSpec = IceMotion.fastEffects(motionConfig),
+                    label = "connectedBtnBg_$index"
+                )
+                val fgColor by animateColorAsState(
+                    targetValue = if (isSelected) {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    animationSpec = IceMotion.fastEffects(motionConfig),
+                    label = "connectedBtnFg_$index"
+                )
+                val itemModifier = if (fillWidth) Modifier.weight(1f) else Modifier
+                Surface(
+                    onClick = {
+                        haptics.tick()
+                        currentOnSelect(value)
+                    },
+                    interactionSource = interactionSource,
+                    modifier = itemModifier
+                        .expressivePress(interactionSource = interactionSource, pressedScale = 0.96f)
+                        .semantics {
+                            this.selected = isSelected
+                            this.role = Role.RadioButton
+                        },
+                    shape = shape,
+                    color = bgColor
                 ) {
-                    val customIcon = leadingIconFor?.invoke(value)
-                    if (customIcon != null) {
-                        Icon(
-                            imageVector = customIcon,
-                            contentDescription = null,
-                            tint = fgColor,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    } else if (showCheckIcon && isSelected) {
-                        Icon(
-                            imageVector = Icons.Rounded.Check,
-                            contentDescription = null,
-                            tint = fgColor,
-                            modifier = Modifier.size(14.dp)
+                    Row(
+                        modifier = if (compact) {
+                            Modifier
+                                .defaultMinSize(minWidth = 38.dp, minHeight = 36.dp)
+                                .padding(horizontal = 13.dp, vertical = 8.dp)
+                        } else {
+                            Modifier
+                                .defaultMinSize(minHeight = 42.dp)
+                                .padding(horizontal = 6.dp, vertical = 11.dp)
+                        },
+                        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        val customIcon = leadingIconFor?.invoke(value)
+                        if (customIcon != null) {
+                            Icon(
+                                imageVector = customIcon,
+                                contentDescription = null,
+                                tint = fgColor,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        } else if (showCheckIcon && isSelected) {
+                            Icon(
+                                imageVector = Icons.Rounded.Check,
+                                contentDescription = null,
+                                tint = fgColor,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontWeight = if (compact && isSelected) FontWeight.ExtraBold else FontWeight.SemiBold
+                            ),
+                            color = fgColor,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                        color = fgColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
                 }
             }
         }
@@ -330,7 +377,7 @@ fun <T> ConnectedButtonGroup(
 @Composable
 fun ExpressiveSwitch(
     checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
+    onCheckedChange: ((Boolean) -> Unit)?
 ) {
     Switch(
         checked = checked,
@@ -378,10 +425,11 @@ fun StatusBanner(
     isError: Boolean,
     onDismiss: () -> Unit
 ) {
+    val motionConfig = LocalIceMotionConfig.current
     AnimatedVisibility(
         visible = message != null,
-        enter = fadeIn(IceMotion.ExpressiveSpring),
-        exit = fadeOut(IceMotion.ExpressiveSpring)
+        enter = fadeIn(IceMotion.fastEffects(motionConfig)),
+        exit = fadeOut(IceMotion.fastEffects(motionConfig))
     ) {
         if (message != null) {
             val container = if (isError) {

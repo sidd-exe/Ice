@@ -50,7 +50,7 @@ Before making changes, skim our engineering docs so your code fits seamlessly:
 - Always reuse an existing attached graph via `runCatching { navController.graph }.getOrElse { navController.createGraph(...) }` and collect ViewModel `StateFlow`s *inside* each destination's `composable { ... }` lambda.
 
 ### Database & Schema Discipline
-- `IceDatabase` is at `version = 1` for `v0.0.1-alpha` with upgrade and downgrade destructive fallbacks.
+- `IceDatabase` is at `version = 1` for `v0.0.2-alpha` with upgrade and downgrade destructive fallbacks.
 - For post-alpha schema changes:
   1. Increment `@Database(version = ...)`.
   2. Add an explicit `Migration(oldVersion, newVersion)` in `IceDatabase.Companion`.

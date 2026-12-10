@@ -1,33 +1,51 @@
 package com.savagetomato.ice.notification
 
+import android.app.Notification
 import android.app.NotificationManager
 import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
-import android.os.Build
 import android.os.IBinder
 import androidx.core.app.ServiceCompat
 import com.savagetomato.ice.IceApplication
+import com.savagetomato.ice.domain.model.UserSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.util.concurrent.ConcurrentHashMap
 
 class LiveContestService : Service() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private var tickerJob: Job? = null
+    private val contestJobs = ConcurrentHashMap<String, Job>()
+    private val latestNotifications = ConcurrentHashMap<String, Notification>()
+    private val latestSettings = MutableStateFlow(UserSettings())
+    @Volatile
+    private var activeForegroundContestId: String? = null
+    private var settingsCollectorJob: Job? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    override fun onCreate() {
+        super.onCreate()
+        val settingsFlow = (applicationContext as? IceApplication)?.container?.settingsDataStore?.settingsFlow
+        if (settingsFlow != null) {
+            settingsCollectorJob = serviceScope.launch {
+                settingsFlow.collect { latestSettings.value = it }
+            }
+        }
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent == null) {
-            stopSelf()
+            if (contestJobs.isEmpty()) stopSelf()
             return START_NOT_STICKY
         }
 
@@ -36,11 +54,10 @@ class LiveContestService : Service() {
         if (intent.action == ACTION_CANCEL) {
             val contestId = intent.getStringExtra(EXTRA_CONTEST_ID).orEmpty()
             if (contestId.isNotBlank()) {
-                notifManager.cancelNotification(IceNotificationManager.liveNotificationId(contestId))
+                cancelSingleContest(contestId, notifManager)
+            } else {
+                contestJobs.keys.toList().forEach { cancelSingleContest(it, notifManager) }
             }
-            tickerJob?.cancel()
-            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
-            stopSelf()
             return START_NOT_STICKY
         }
 
@@ -57,7 +74,7 @@ class LiveContestService : Service() {
         val initialLiveUpdates = intent.getBooleanExtra(EXTRA_LIVE_UPDATES_ENABLED, true)
 
         if (!notifManager.hasPermission()) {
-            stopSelf()
+            if (contestJobs.isEmpty()) stopSelf()
             return START_NOT_STICKY
         }
 
@@ -82,46 +99,35 @@ class LiveContestService : Service() {
             remainingMillis = initialRemainingMillis,
             liveUpdatesEnabled = initialLiveUpdates
         )
-
-        ServiceCompat.startForeground(
-            this,
-            notifId,
-            initialNotification,
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
-            } else {
-                0
-            }
-        )
+        latestNotifications[resolvedContestId] = initialNotification
 
         val systemManager = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
-        tickerJob?.cancel()
-        tickerJob = serviceScope.launch {
+        if (activeForegroundContestId == null || activeForegroundContestId == resolvedContestId) {
+            activeForegroundContestId = resolvedContestId
+            ServiceCompat.startForeground(
+                this,
+                notifId,
+                initialNotification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+            )
+        } else {
+            runCatching { systemManager?.notify(notifId, initialNotification) }
+        }
+
+        contestJobs.remove(resolvedContestId)?.cancel()
+        val job = serviceScope.launch {
             var remainingMillis = initialRemainingMillis
             while (isActive) {
                 if (remainingMillis <= 0L) {
-                    val shouldPostStarted = isDebugTest || runCatching {
-                        (applicationContext as? IceApplication)
-                            ?.container
-                            ?.settingsDataStore
-                            ?.getSettings()
-                            ?.contestStartedAlertEnabled
-                            ?: true
-                    }.getOrDefault(true)
-
-                    ServiceCompat.stopForeground(
-                        this@LiveContestService,
-                        ServiceCompat.STOP_FOREGROUND_REMOVE
+                    val shouldPostStarted = isDebugTest || latestSettings.value.contestStartedAlertEnabled
+                    finishContestCountdown(
+                        contestId = resolvedContestId,
+                        notifManager = notifManager,
+                        postStarted = shouldPostStarted,
+                        platformName = platformName,
+                        contestName = contestName,
+                        contestPageUrl = contestPageUrl
                     )
-                    if (shouldPostStarted) {
-                        notifManager.postContestStartedAlert(
-                            contestId = resolvedContestId,
-                            platformName = platformName,
-                            contestName = contestName,
-                            contestPageUrl = contestPageUrl
-                        )
-                    }
-                    stopSelf()
                     break
                 }
 
@@ -140,15 +146,7 @@ class LiveContestService : Service() {
                     continue
                 }
 
-                val liveUpdatesEnabled = runCatching {
-                    (applicationContext as? IceApplication)
-                        ?.container
-                        ?.settingsDataStore
-                        ?.getSettings()
-                        ?.liveUpdatesEnabled
-                        ?: true
-                }.getOrDefault(true)
-
+                val liveUpdatesEnabled = latestSettings.value.liveUpdatesEnabled
                 val updatedNotification = notifManager.buildLiveCountdownNotification(
                     contestId = resolvedContestId,
                     platformName = platformName,
@@ -161,20 +159,86 @@ class LiveContestService : Service() {
                     remainingMillis = remainingMillis,
                     liveUpdatesEnabled = liveUpdatesEnabled
                 )
+                latestNotifications[resolvedContestId] = updatedNotification
 
                 try {
                     systemManager?.notify(notifId, updatedNotification)
                 } catch (_: SecurityException) {
+                    finishContestCountdown(
+                        contestId = resolvedContestId,
+                        notifManager = notifManager,
+                        postStarted = false,
+                        platformName = platformName,
+                        contestName = contestName,
+                        contestPageUrl = contestPageUrl
+                    )
                     break
                 }
             }
         }
+        contestJobs[resolvedContestId] = job
 
         return START_NOT_STICKY
     }
 
+    private fun cancelSingleContest(contestId: String, notifManager: IceNotificationManager) {
+        contestJobs.remove(contestId)?.cancel()
+        latestNotifications.remove(contestId)
+        notifManager.cancelNotification(IceNotificationManager.liveNotificationId(contestId))
+        reconcileForegroundOrStop()
+    }
+
+    private fun finishContestCountdown(
+        contestId: String,
+        notifManager: IceNotificationManager,
+        postStarted: Boolean,
+        platformName: String,
+        contestName: String,
+        contestPageUrl: String
+    ) {
+        contestJobs.remove(contestId)
+        latestNotifications.remove(contestId)
+        notifManager.cancelNotification(IceNotificationManager.liveNotificationId(contestId))
+        reconcileForegroundOrStop(contestIdJustEnded = contestId)
+        if (postStarted) {
+            notifManager.postContestStartedAlert(
+                contestId = contestId,
+                platformName = platformName,
+                contestName = contestName,
+                contestPageUrl = contestPageUrl
+            )
+        }
+    }
+
+    @Synchronized
+    private fun reconcileForegroundOrStop(contestIdJustEnded: String? = null) {
+        val nextId = contestJobs.keys.firstOrNull()
+        if (nextId == null) {
+            activeForegroundContestId = null
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+            stopSelf()
+            return
+        }
+        val currentFg = activeForegroundContestId
+        if (currentFg == null || currentFg == contestIdJustEnded || !contestJobs.containsKey(currentFg)) {
+            val nextNotification = latestNotifications[nextId]
+            if (nextNotification != null) {
+                activeForegroundContestId = nextId
+                ServiceCompat.startForeground(
+                    this,
+                    IceNotificationManager.liveNotificationId(nextId),
+                    nextNotification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+                )
+            }
+        }
+    }
+
     override fun onDestroy() {
-        tickerJob?.cancel()
+        settingsCollectorJob?.cancel()
+        contestJobs.values.forEach { it.cancel() }
+        contestJobs.clear()
+        latestNotifications.clear()
         serviceScope.cancel()
         super.onDestroy()
     }

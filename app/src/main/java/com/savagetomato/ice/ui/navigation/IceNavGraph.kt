@@ -1,5 +1,6 @@
 package com.savagetomato.ice.ui.navigation
 
+import androidx.annotation.StringRes
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -50,11 +51,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.savagetomato.ice.R
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -68,7 +69,6 @@ import com.savagetomato.ice.domain.model.Platform
 import com.savagetomato.ice.domain.model.TimeFormatPreference
 import com.savagetomato.ice.ui.components.LocalLinkOpenMode
 import com.savagetomato.ice.ui.components.LocalTimeFormatPreference
-import com.savagetomato.ice.ui.haptics.IceHaptics
 import com.savagetomato.ice.ui.haptics.LocalIceHaptics
 import com.savagetomato.ice.ui.theme.IceMotion
 import com.savagetomato.ice.ui.theme.LocalIceMotionConfig
@@ -78,43 +78,37 @@ import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.hazeSource
 
 val LocalBottomBarPadding = compositionLocalOf { 0.dp }
-val LocalHapticsEnabled = compositionLocalOf { true }
 val LocalSnackbarHostState = compositionLocalOf<SnackbarHostState> {
     error("LocalSnackbarHostState not provided")
 }
 
-@Composable
-fun rememberPlatformCardSharedModifier(
-    @Suppress("UNUSED_PARAMETER") platform: Platform
-): Modifier = Modifier
-
 enum class IceDestination(
     val rootRoute: String,
-    val label: String,
+    @param:StringRes val labelRes: Int,
     val icon: ImageVector,
     val selectedIcon: ImageVector
 ) {
     Dashboard(
         rootRoute = IceRoutes.DASHBOARD_ROOT,
-        label = "Dashboard",
+        labelRes = R.string.nav_dashboard,
         icon = Icons.Outlined.Dashboard,
         selectedIcon = Icons.Filled.Dashboard
     ),
     Practice(
         rootRoute = IceRoutes.PRACTICE_ROOT,
-        label = "Practice",
+        labelRes = R.string.nav_practice,
         icon = Icons.Outlined.Code,
         selectedIcon = Icons.Filled.Code
     ),
     Contests(
         rootRoute = IceRoutes.CONTESTS_ROOT,
-        label = "Contests",
+        labelRes = R.string.nav_contests,
         icon = Icons.Outlined.EmojiEvents,
         selectedIcon = Icons.Filled.EmojiEvents
     ),
     Settings(
         rootRoute = IceRoutes.SETTINGS_ROOT,
-        label = "Settings",
+        labelRes = R.string.nav_settings,
         icon = Icons.Outlined.Settings,
         selectedIcon = Icons.Filled.Settings
     );
@@ -123,7 +117,6 @@ enum class IceDestination(
 @Composable
 fun IceAppShell(
     blurredNavBar: Boolean = true,
-    hapticsEnabled: Boolean = true,
     linkOpenMode: LinkOpenMode = LinkOpenMode.IN_APP_TAB,
     timeFormatPreference: TimeFormatPreference = TimeFormatPreference.SYSTEM,
     deepLinkDestination: IceDestination? = null,
@@ -145,7 +138,6 @@ fun IceAppShell(
     val saveableStateHolder = rememberSaveableStateHolder()
 
     val hazeState = remember { HazeState() }
-    val haptic = LocalHapticFeedback.current
     val iceHaptics = LocalIceHaptics.current
     val motionConfig = LocalIceMotionConfig.current
     val currentMotionConfig by rememberUpdatedState(motionConfig)
@@ -272,27 +264,22 @@ fun IceAppShell(
                     ) {
                         IceDestination.entries.forEach { destination ->
                             val selected = selectedTab == destination
+                            val label = stringResource(destination.labelRes)
                             NavigationBarItem(
                                 selected = selected,
                                 onClick = {
-                                    if (hapticsEnabled) {
-                                        if (iceHaptics !== IceHaptics.NoOp) {
-                                            iceHaptics.click()
-                                        } else {
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        }
-                                    }
+                                    iceHaptics.click()
                                     navigateToDestination(destination)
                                 },
                                 icon = {
                                     Icon(
                                         imageVector = if (selected) destination.selectedIcon else destination.icon,
-                                        contentDescription = destination.label
+                                        contentDescription = label
                                     )
                                 },
                                 label = {
                                     Text(
-                                        text = destination.label,
+                                        text = label,
                                         style = MaterialTheme.typography.labelMedium
                                     )
                                 },
@@ -322,7 +309,6 @@ fun IceAppShell(
             }
             CompositionLocalProvider(
                 LocalBottomBarPadding provides bottomOverlayPadding,
-                LocalHapticsEnabled provides hapticsEnabled,
                 LocalLinkOpenMode provides linkOpenMode,
                 LocalTimeFormatPreference provides timeFormatPreference,
                 LocalSnackbarHostState provides snackbarHostState
@@ -395,16 +381,13 @@ fun IceAppShell(
         val navBarHeightDp = with(density) { navBarHeightPx.toDp() }
         val systemNavBottomDp = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val imeBottomDp = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
-        val isPracticeRootVisible = selectedTab == IceDestination.Practice &&
-            activeBackStackEntry?.destination?.route == IceRoutes.PRACTICE_ROOT
-        val fabClearance = if (showBottomBar && isPracticeRootVisible) 16.dp else 0.dp
         val baseBottomOffset = if (showBottomBar) {
             val effectiveNavBarHeight = if (navBarHeightDp > 0.dp) {
                 navBarHeightDp
             } else {
                 80.dp + systemNavBottomDp
             }
-            effectiveNavBarHeight + 12.dp + fabClearance
+            effectiveNavBarHeight + 12.dp
         } else {
             systemNavBottomDp + 12.dp
         }

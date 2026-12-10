@@ -10,49 +10,6 @@ import com.savagetomato.ice.data.preferences.RevisitPreferences
 import com.savagetomato.ice.domain.model.Platform
 import kotlin.random.Random
 
-/**
- * Full 37-tag Codeforces problemset tag catalog.
- */
-val ALL_CF_TAGS: List<String> = listOf(
-    "2-sat",
-    "binary search",
-    "bitmasks",
-    "brute force",
-    "chinese remainder theorem",
-    "combinatorics",
-    "constructive algorithms",
-    "data structures",
-    "dfs and similar",
-    "divide and conquer",
-    "dp",
-    "dsu",
-    "expression parsing",
-    "fft",
-    "flows",
-    "games",
-    "geometry",
-    "graph matchings",
-    "graphs",
-    "greedy",
-    "hashing",
-    "implementation",
-    "interactive",
-    "math",
-    "matrices",
-    "meet-in-the-middle",
-    "number theory",
-    "probabilities",
-    "schedules",
-    "shortest paths",
-    "sortings",
-    "string suffix structures",
-    "strings",
-    "ternary search",
-    "trees",
-    "two pointers",
-    "*special"
-)
-
 object PracticeQueueSelector {
 
     /**

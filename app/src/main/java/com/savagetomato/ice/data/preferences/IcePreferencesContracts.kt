@@ -225,4 +225,5 @@ object IcePreferenceKeys {
     val PARTICIPATED_CONTEST_POLICY = stringPreferencesKey("participated_contest_policy")
     val PARTIALLY_SOLVED_CONTEST_POLICY = stringPreferencesKey("partially_solved_contest_policy")
     val HIDE_SOLVED_IN_CONTEST_LADDER = booleanPreferencesKey("hide_solved_in_contest_ladder")
+    val CF_PARTICIPATED_CONTEST_IDS = stringSetPreferencesKey("cf_participated_contest_ids")
 }

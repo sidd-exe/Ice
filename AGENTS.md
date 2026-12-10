@@ -1,6 +1,6 @@
 # AGENTS.md — Canonical Engineering Guide for Ice
 
-> **Repository:** `ice` (`com.savagetomato.ice`) — `v0.0.1-alpha` (`versionCode = 1`)  
+> **Repository:** `ice` (`com.savagetomato.ice`) — `v0.0.2-alpha` (`versionCode = 2`)  
 > **Scope:** Authoritative architectural reference, conventions, and non-negotiable guardrails for AI coding agents and engineers working inside this repository.
 
 ---
@@ -57,7 +57,7 @@ $env:JAVA_HOME = "$env:LOCALAPPDATA\Programs\Android Studio\jbr"
 - **`domain/`**
   - `domain/model/` — `Platform.kt` (including all 12 `ThemePalette` values), `Contest.kt`, `PracticeModels.kt`, `UserSettings.kt`, `UserStats.kt`, `SettingsBackup.kt`, `AppLinks.kt`.
   - `domain/practice/ContestProgressionResolver.kt` — Deterministic sequential **Contest Ladder** engine evaluating category order, direction, live participation, out-of-contest solve hiding, and partially solved contest policies.
-- **`notification/` & `notifications/`**
+- **`notification/`**
   - `IceNotificationManager.kt`, `ContestNotificationScheduler.kt`, `DailyDigestWorker.kt` (Type 1/2/3/4/5), `PracticeReminderWorker.kt` (Type 6), `LiveContestService.kt`, `NotificationActionReceiver.kt`.
   - `AutoSyncWorker.kt` & `AutoSyncScheduler` — Periodic background sync under optional Wi-Fi constraints.
 - **`ui/theme/` & `ui/haptics/`**

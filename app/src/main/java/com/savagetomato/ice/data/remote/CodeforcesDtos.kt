@@ -32,11 +32,17 @@ data class CfRatingChangeDto(
 )
 
 @Serializable
+data class CfPartyDto(
+    val participantType: String? = null
+)
+
+@Serializable
 data class CfSubmissionDto(
     val id: Long,
     val contestId: Int? = null,
     val creationTimeSeconds: Long,
     val problem: CfProblemDto,
+    val author: CfPartyDto? = null,
     val verdict: String? = null
 )
 
