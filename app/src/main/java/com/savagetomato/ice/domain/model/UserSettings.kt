@@ -30,6 +30,7 @@ data class UserSettings(
     val dailyDigestHour: Int = 8,
     val dailyDigestMinute: Int = 0,
     val contestStartedAlertEnabled: Boolean = true,
+    val autoBellRegisteredContests: Boolean = true,
     val hapticsEnabled: Boolean = true,
     val hapticIntensity: HapticIntensity = HapticIntensity.STANDARD,
     val expressiveAnimationsEnabled: Boolean = true,

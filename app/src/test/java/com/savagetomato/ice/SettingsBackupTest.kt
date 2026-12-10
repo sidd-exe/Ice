@@ -53,6 +53,7 @@ class SettingsBackupTest {
             dailyDigestHour = 7,
             dailyDigestMinute = 45,
             contestStartedAlertEnabled = false,
+            autoBellRegisteredContests = false,
             hapticsEnabled = false,
             blurredNavBar = false,
             rememberPracticeFilters = true,
@@ -119,6 +120,7 @@ class SettingsBackupTest {
         assertEquals(original.dailyDigestHour, restored.dailyDigestHour)
         assertEquals(original.dailyDigestMinute, restored.dailyDigestMinute)
         assertEquals(original.contestStartedAlertEnabled, restored.contestStartedAlertEnabled)
+        assertEquals(original.autoBellRegisteredContests, restored.autoBellRegisteredContests)
         assertEquals(original.hapticsEnabled, restored.hapticsEnabled)
         assertEquals(original.blurredNavBar, restored.blurredNavBar)
         assertEquals(original.rememberPracticeFilters, restored.rememberPracticeFilters)
