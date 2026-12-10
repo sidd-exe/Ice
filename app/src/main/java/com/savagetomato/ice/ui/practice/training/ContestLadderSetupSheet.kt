@@ -254,7 +254,9 @@ fun ContestLadderSetupSheet(
                                             put(cat, cursor.copy(direction = dir, currentContestId = null))
                                         }
                                     },
-                                    showCheckIcon = false
+                                    showCheckIcon = false,
+                                    unselectedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                    unselectedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f)
                                 )
 
                                 OutlinedButton(

@@ -45,6 +45,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -257,7 +258,9 @@ fun <T> ConnectedButtonGroup(
     showCheckIcon: Boolean = true,
     compact: Boolean = false,
     fillWidth: Boolean = !compact,
-    leadingIconFor: ((T) -> ImageVector?)? = null
+    leadingIconFor: ((T) -> ImageVector?)? = null,
+    unselectedContainerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    unselectedBorderColor: Color? = null
 ) {
     val haptics = LocalIceHaptics.current
     val motionConfig = LocalIceMotionConfig.current
@@ -296,10 +299,10 @@ fun <T> ConnectedButtonGroup(
                     else -> RoundedCornerShape(6.dp)
                 }
                 val bgColor by animateColorAsState(
-                    targetValue = when {
-                        isSelected -> MaterialTheme.colorScheme.primaryContainer
-                        compact -> MaterialTheme.colorScheme.surfaceContainerHigh
-                        else -> MaterialTheme.colorScheme.surfaceContainerHighest
+                    targetValue = if (isSelected) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        unselectedContainerColor
                     },
                     animationSpec = IceMotion.fastEffects(motionConfig),
                     label = "connectedBtnBg_$index"
@@ -313,15 +316,11 @@ fun <T> ConnectedButtonGroup(
                     animationSpec = IceMotion.fastEffects(motionConfig),
                     label = "connectedBtnFg_$index"
                 )
-                val borderColor by animateColorAsState(
-                    targetValue = if (isSelected) {
-                        MaterialTheme.colorScheme.primaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f)
-                    },
-                    animationSpec = IceMotion.fastEffects(motionConfig),
-                    label = "connectedBtnBorder_$index"
-                )
+                val segmentBorder = if (!isSelected && unselectedBorderColor != null) {
+                    BorderStroke(1.dp, unselectedBorderColor)
+                } else {
+                    null
+                }
                 val itemModifier = if (fillWidth) Modifier.weight(1f) else Modifier
                 Surface(
                     onClick = {
@@ -337,7 +336,7 @@ fun <T> ConnectedButtonGroup(
                         },
                     shape = shape,
                     color = bgColor,
-                    border = if (isSelected) null else BorderStroke(1.dp, borderColor)
+                    border = segmentBorder
                 ) {
                     Row(
                         modifier = if (compact) {
