@@ -61,7 +61,7 @@ Your competitive programming edge in one clean space — track rating arcs, grin
       <h3>📊 Dashboard & Insights</h3>
       <ul>
         <li><b>Unified Profile Cards:</b> Live ratings, rank tiers, recent-form sparklines, and next-tier progress for Codeforces & AtCoder with quick <code>All | C | A</code> filtering.</li>
-        <li><b>365-Day Heatmaps & Charts:</b> Activity heatmap, rating progression timeline, peak daily difficulty heatmap, and problems solved by rating tier.</li>
+        <li><b>365-Day Heatmaps & Charts:</b> Activity heatmap, rating progression timeline and peak daily difficulty heatmap.</li>
         <li><b>Platform Deep Dive:</b> Tap any rating card for <code>1W | 1M | 6M | 1Y | All</code> stats, estimated global percentile, consistency streaks, best contest rank, and tag breakdown.</li>
       </ul>
     </td>

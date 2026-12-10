@@ -25,7 +25,6 @@ import com.savagetomato.ice.data.remote.KenkooooApi
 import com.savagetomato.ice.data.remote.KenkooooSubmissionDto
 import com.savagetomato.ice.domain.util.runSuspendCatching
 import com.savagetomato.ice.domain.model.AcCategory
-import com.savagetomato.ice.domain.model.ActivityDay
 import com.savagetomato.ice.domain.model.AutoSyncFrequency
 import com.savagetomato.ice.domain.model.CfCategory
 import com.savagetomato.ice.domain.model.Contest
@@ -63,7 +62,6 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
 import java.time.Instant
-import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.util.concurrent.ConcurrentHashMap
@@ -90,7 +88,6 @@ class IceRepository(
         private const val CACHE_TTL_MILLIS = 15L * 60L * 1000L
         private const val PROBLEM_MODELS_TTL_MILLIS = 24L * 60L * 60L * 1000L
         private const val PRACTICE_CATALOG_TTL_MILLIS = 24L * 60L * 60L * 1000L
-        private const val ACTIVITY_DAYS_COUNT = 365
 
         fun extractCodeforcesParticipatedContestIds(submissions: List<CfSubmissionDto>): Set<String> {
             return submissions
@@ -122,18 +119,12 @@ class IceRepository(
         ratingPointDao.observeAll(),
         solvedProblemDao.observeAll()
     ) { settings, profileEntities, ratingEntities, solvedEntities ->
-        val profiles = profileEntities.map { it.toDomain() }
-        val ratingHistory = ratingEntities.map { it.toDomain() }
-        val solvedProblems = solvedEntities.map { it.toDomain() }
-
-        DashboardData(
+        dashboardDataForHandles(
             cfHandle = settings.cfHandle,
             acHandle = settings.acHandle,
-            cfProfile = profiles.find { it.platform == Platform.CODEFORCES },
-            acProfile = profiles.find { it.platform == Platform.ATCODER },
-            ratingHistory = ratingHistory,
-            solvedProblems = solvedProblems,
-            activityDays = computeActivityDays(solvedProblems, ratingHistory),
+            profiles = profileEntities.map { it.toDomain() },
+            ratingHistory = ratingEntities.map { it.toDomain() },
+            solvedProblems = solvedEntities.map { it.toDomain() },
             lastSyncedMillis = settings.lastSyncedMillis
         )
     }
@@ -725,7 +716,6 @@ class IceRepository(
             solvedCount = solvedProblems.size
         )
 
-        profileDao.upsert(ProfileEntity.fromDomain(profile))
         ratingPointDao.replaceForPlatform(
             Platform.CODEFORCES.name,
             ratingPoints.map { RatingPointEntity.fromDomain(it) }
@@ -738,6 +728,7 @@ class IceRepository(
             Platform.CODEFORCES.name,
             cfAttemptedEntities
         )
+        profileDao.upsert(ProfileEntity.fromDomain(profile))
         val participatedContestIds = if (statusResponse.status == "OK" && statusResponse.result != null) {
             extractCodeforcesParticipatedContestIds(statusResponse.result)
         } else {
@@ -814,7 +805,6 @@ class IceRepository(
             .map { AttemptedProblemEntity(id = it, platform = Platform.ATCODER.name) }
             .toList()
 
-        profileDao.upsert(ProfileEntity.fromDomain(profile))
         ratingPointDao.replaceForPlatform(
             Platform.ATCODER.name,
             ratingPoints.map { RatingPointEntity.fromDomain(it) }
@@ -827,6 +817,7 @@ class IceRepository(
             Platform.ATCODER.name,
             acAttemptedEntities
         )
+        profileDao.upsert(ProfileEntity.fromDomain(profile))
     }
 
     private suspend fun fetchAllAtCoderSubmissions(handle: String): List<KenkooooSubmissionDto> {
@@ -890,40 +881,6 @@ class IceRepository(
                     isReminderScheduled = false
                 )
             }
-    }
-
-    private fun computeActivityDays(
-        solvedProblems: List<SolvedProblem>,
-        ratingHistory: List<RatingPoint>
-    ): List<ActivityDay> {
-        val zone = ZoneId.systemDefault()
-        val today = LocalDate.now(zone)
-        val startDate = today.minusDays((ACTIVITY_DAYS_COUNT - 1).toLong())
-
-        val solvedByDay = solvedProblems.groupBy { problem ->
-            Instant.ofEpochSecond(problem.solvedAtSeconds).atZone(zone).toLocalDate()
-        }
-        val contestDays = ratingHistory.map { point ->
-            Instant.ofEpochSecond(point.timestampSeconds).atZone(zone).toLocalDate()
-        }.toSet()
-
-        return (0 until ACTIVITY_DAYS_COUNT).map { offset ->
-            val date = startDate.plusDays(offset.toLong())
-            val daySolved = solvedByDay[date].orEmpty()
-            val participated = date in contestDays
-            var weight = daySolved.sumOf { problem ->
-                (1.0f + ((problem.rating ?: 800) / 800f)).toDouble()
-            }.toFloat()
-            if (participated) {
-                weight += 3.0f
-            }
-            ActivityDay(
-                date = date,
-                solvedCount = daySolved.size,
-                weightedScore = weight,
-                participatedInContest = participated
-            )
-        }
     }
 
     private fun chooseEnglishAtCoderTitle(

@@ -39,6 +39,27 @@
         <receiver
             android:name=".notification.NotificationActionReceiver"
             android:exported="false" />
+        <receiver android:name=".widget.NextContestReceiver" android:label="@string/widget_next_contest" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_next_contest" />
+        </receiver>
+        <receiver android:name=".widget.RatingsSummaryReceiver" android:label="@string/widget_ratings_summary" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_ratings_summary" />
+        </receiver>
+        <receiver android:name=".widget.ActivityHeatmapReceiver" android:label="@string/widget_activity_heatmap" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_activity_heatmap" />
+        </receiver>
+        <receiver android:name=".widget.RatingsChartReceiver" android:label="@string/widget_ratings_chart" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_ratings_chart" />
+        </receiver>
+        <receiver android:name=".widget.RatingHeatmapReceiver" android:label="@string/widget_rating_heatmap" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_rating_heatmap" />
+        </receiver>
+
     </application>
 
 </manifest>

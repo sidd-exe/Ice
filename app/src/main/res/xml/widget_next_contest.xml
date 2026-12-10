@@ -1,0 +1,5 @@
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="250dp" android:minHeight="272dp" android:minResizeWidth="170dp"
+    android:minResizeHeight="160dp" android:resizeMode="horizontal|vertical"
+    android:widgetCategory="home_screen" android:description="@string/widget_next_contest"
+    android:initialLayout="@layout/widget_preview" android:previewLayout="@layout/widget_preview" />

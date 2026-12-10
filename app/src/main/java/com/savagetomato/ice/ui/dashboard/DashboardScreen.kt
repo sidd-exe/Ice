@@ -100,7 +100,9 @@ fun DashboardRoute(
     repository: IceRepository,
     onNavigateToSettings: () -> Unit,
     onNavigateToContests: () -> Unit = {},
-    onOpenPlatformInsights: (Platform) -> Unit = {}
+    onOpenPlatformInsights: (Platform) -> Unit = {},
+    widgetCard: String? = null,
+    onWidgetCardConsumed: () -> Unit = {}
 ) {
     val viewModel: DashboardViewModel = viewModel(
         factory = DashboardViewModel.Factory(repository)
@@ -120,7 +122,9 @@ fun DashboardRoute(
         onDismissContestBanner = viewModel::dismissContestBanner,
         onNavigateToSettings = onNavigateToSettings,
         onNavigateToContests = onNavigateToContests,
-        onOpenPlatformInsights = onOpenPlatformInsights
+        onOpenPlatformInsights = onOpenPlatformInsights,
+        widgetCard = widgetCard,
+        onWidgetCardConsumed = onWidgetCardConsumed
     )
 }
 
@@ -138,7 +142,9 @@ fun DashboardScreen(
     onDismissContestBanner: (String) -> Unit,
     onNavigateToSettings: () -> Unit,
     onNavigateToContests: () -> Unit,
-    onOpenPlatformInsights: (Platform) -> Unit = {}
+    onOpenPlatformInsights: (Platform) -> Unit = {},
+    widgetCard: String? = null,
+    onWidgetCardConsumed: () -> Unit = {}
 ) {
     val data = uiState.dashboardData
     val hasNoHandles = data != null && data.cfHandle.isBlank() && data.acHandle.isBlank()
@@ -152,6 +158,24 @@ fun DashboardScreen(
     }
 
     val listState = rememberLazyListState()
+    val bannerContest = uiState.highlightedContest
+    val showBanner = bannerContest != null &&
+        bannerContest.id != uiState.dismissedBannerContestId &&
+        nowSeconds < bannerContest.startTimeSeconds + bannerContest.durationSeconds
+    LaunchedEffect(widgetCard, data != null, hasNoHandles, showBanner) {
+        if (widgetCard == null || data == null) return@LaunchedEffect
+        onWidgetCardConsumed()
+        if (hasNoHandles) return@LaunchedEffect
+        when (widgetCard) {
+            Platform.CODEFORCES.name -> onOpenPlatformInsights(Platform.CODEFORCES)
+            Platform.ATCODER.name -> onOpenPlatformInsights(Platform.ATCODER)
+            else -> {
+                val chartIndex = listOf("activity_heatmap", "rating_progression", "rating_heatmap")
+                    .indexOf(widgetCard)
+                if (chartIndex >= 0) listState.requestScrollToItem(3 + (if (showBanner) 1 else 0) + chartIndex)
+            }
+        }
+    }
 
     ExpressivePullToRefreshBox(
         isRefreshing = uiState.isRefreshing,
@@ -201,10 +225,6 @@ fun DashboardScreen(
                     )
                 }
 
-                val bannerContest = uiState.highlightedContest
-                val showBanner = bannerContest != null &&
-                    bannerContest.id != uiState.dismissedBannerContestId &&
-                    (nowSeconds < bannerContest.startTimeSeconds + bannerContest.durationSeconds)
                 if (showBanner) {
                     item(key = "contest_banner") {
                         UpcomingContestBanner(
@@ -244,14 +264,6 @@ fun DashboardScreen(
                     )
                 }
 
-                item(key = "solved_breakdown") {
-                    SolvedBreakdownCard(
-                        cfBuckets = uiState.cfRatingBuckets,
-                        acBuckets = uiState.acRatingBuckets,
-                        solvedProblems = uiState.filteredSolvedProblems,
-                        selectedFilter = uiState.selectedFilter
-                    )
-                }
             }
         }
     }
@@ -373,7 +385,7 @@ private fun EmptyHandlesHeroCard(
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = "Connect your Codeforces and AtCoder handles to visualize your rating progression, daily practice heatmap, and solved problem breakdown.",
+                    text = "Connect your Codeforces and AtCoder handles to visualize your rating progression, and daily practice heatmaps.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -891,14 +903,14 @@ private fun MiniRatingSparkline(
     }
 }
 
-private data class TierProgress(
+internal data class TierProgress(
     val fraction: Float,
     val pointsRemaining: Int,
     val nextTierShortName: String,
     val isPeak: Boolean = false
 )
 
-private fun nextTierProgress(platform: Platform, rating: Int): TierProgress {
+internal fun nextTierProgress(platform: Platform, rating: Int): TierProgress {
     val tiers = when (platform) {
         Platform.CODEFORCES -> listOf(
             0 to "Newbie",

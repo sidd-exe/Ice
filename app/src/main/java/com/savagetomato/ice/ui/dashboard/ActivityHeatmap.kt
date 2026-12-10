@@ -404,7 +404,7 @@ private fun SelectedDayBanner(
     }
 }
 
-private fun intensityLevel(weightedScore: Float): Int = when {
+internal fun intensityLevel(weightedScore: Float): Int = when {
     weightedScore <= 0f -> 0
     weightedScore <= 3.0f -> 1
     weightedScore <= 7.0f -> 2

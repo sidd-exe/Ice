@@ -11,6 +11,7 @@ import com.savagetomato.ice.domain.model.ReminderLeadTime
 import com.savagetomato.ice.domain.model.UserSettings
 import com.savagetomato.ice.domain.model.resolveRatingRange
 import com.savagetomato.ice.notification.ContestNotificationScheduler
+import com.savagetomato.ice.notification.setContestReminder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -161,13 +162,7 @@ class ContestsViewModel(
 
     fun toggleReminder(contest: Contest) {
         viewModelScope.launch {
-            if (contest.isReminderScheduled) {
-                scheduler.cancelBelledContest(contest.id)
-                repository.setContestReminder(contest.id, false)
-            } else {
-                scheduler.scheduleBelledContest(contest, latestSettings)
-                repository.setContestReminder(contest.id, true)
-            }
+            scheduler.setContestReminder(repository, contest, latestSettings, !contest.isReminderScheduled)
         }
     }
 

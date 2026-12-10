@@ -37,13 +37,6 @@ data class ActivityDay(
     val participatedInContest: Boolean
 )
 
-data class RatingBucket(
-    val label: String,
-    val minRating: Int,
-    val maxRating: Int,
-    val count: Int
-)
-
 data class DashboardData(
     val cfHandle: String = "",
     val acHandle: String = "",

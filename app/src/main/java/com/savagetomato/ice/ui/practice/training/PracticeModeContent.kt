@@ -1,14 +1,12 @@
 package com.savagetomato.ice.ui.practice.training
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,7 +20,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
@@ -30,6 +28,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,7 +38,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.savagetomato.ice.data.local.PracticeQueueEntity
 import com.savagetomato.ice.data.local.RevisitProblemEntity
@@ -53,8 +51,6 @@ import com.savagetomato.ice.ui.components.LocalLinkOpenMode
 import com.savagetomato.ice.ui.components.openExternalUrl
 import com.savagetomato.ice.ui.haptics.LocalIceHaptics
 import com.savagetomato.ice.ui.navigation.LocalBottomBarPadding
-import com.savagetomato.ice.ui.theme.IceMotion
-import com.savagetomato.ice.ui.theme.LocalIceMotionConfig
 import com.savagetomato.ice.ui.theme.expressivePress
 
 @Composable
@@ -330,131 +326,60 @@ private fun ContestContextRibbon(
     onCycleCategory: () -> Unit,
     onNextContest: () -> Unit
 ) {
-    val motionConfig = LocalIceMotionConfig.current
     val nextInteraction = remember { MutableInteractionSource() }
-
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(22.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            if (activeCategory != null) {
-                Surface(
-                    onClick = { if (hasMultipleCategories) onCycleCategory() },
-                    enabled = hasMultipleCategories,
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.secondaryContainer
-                ) {
-                    AnimatedContent(
-                        targetState = activeCategory.label,
-                        transitionSpec = {
-                            fadeIn(IceMotion.fastEffects(motionConfig)) togetherWith
-                                fadeOut(IceMotion.fastEffects(motionConfig))
-                        },
-                        label = "ribbonCategory"
-                    ) { label ->
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            maxLines = 1,
-                            softWrap = false,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                        )
-                    }
-                }
-            }
-
-            AnimatedContent(
-                targetState = contestTitle ?: "No remaining contests",
-                transitionSpec = {
-                    fadeIn(IceMotion.fastEffects(motionConfig)) togetherWith
-                        fadeOut(IceMotion.fastEffects(motionConfig))
-                },
-                label = "ribbonContestTitle",
-                modifier = Modifier.weight(1f)
-            ) { title ->
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-                    if (totalProblemsCount > 0) {
-                        Text(
-                            text = "$solvedCount/$totalProblemsCount",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontFeatureSettings = "tnum"
-                            ),
-                            color = MaterialTheme.colorScheme.primary,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
-                }
-            }
-
-            Surface(
-                onClick = onNextContest,
-                enabled = hasNextContest,
-                interactionSource = nextInteraction,
-                shape = CircleShape,
-                color = if (hasNextContest) {
-                    MaterialTheme.colorScheme.primaryContainer
-                } else {
-                    MaterialTheme.colorScheme.surfaceContainerHighest
-                },
-                modifier = Modifier.expressivePress(
-                    interactionSource = nextInteraction,
-                    enabled = hasNextContest,
-                    pressedScale = 0.94f
-                )
+            Text(
+                text = contestTitle ?: "No remaining contests",
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.fillMaxWidth()
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                itemVerticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(3.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.SkipNext,
-                        contentDescription = null,
-                        tint = if (hasNextContest) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                        },
-                        modifier = Modifier.size(15.dp)
-                    )
+                if (activeCategory != null) {
+                    Surface(
+                        onClick = onCycleCategory,
+                        enabled = hasMultipleCategories,
+                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.secondaryContainer
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(activeCategory.label, Modifier.padding(horizontal = 12.dp))
+                        }
+                    }
+                }
+                if (totalProblemsCount > 0) {
                     Text(
-                        text = "Next",
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                        color = if (hasNextContest) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                        },
-                        maxLines = 1,
-                        softWrap = false
+                        text = "$solvedCount/$totalProblemsCount",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary
                     )
+                }
+                TextButton(
+                    onClick = onNextContest,
+                    enabled = hasNextContest,
+                    interactionSource = nextInteraction,
+                    modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                        .expressivePress(interactionSource = nextInteraction)
+                ) {
+                    Text("Next")
                 }
             }
         }
     }
 }
+
 
 @Composable
 private fun EmptyContestLadderCard(onOpenSetup: () -> Unit) {

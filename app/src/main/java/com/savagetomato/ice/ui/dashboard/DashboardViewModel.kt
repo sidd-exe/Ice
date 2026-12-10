@@ -9,7 +9,6 @@ import com.savagetomato.ice.domain.model.Contest
 import com.savagetomato.ice.domain.model.DashboardData
 import com.savagetomato.ice.domain.model.Platform
 import com.savagetomato.ice.domain.model.PlatformFilter
-import com.savagetomato.ice.domain.model.RatingBucket
 import com.savagetomato.ice.domain.model.RatingPoint
 import com.savagetomato.ice.domain.model.SolvedProblem
 import com.savagetomato.ice.domain.model.SyncMode
@@ -44,8 +43,6 @@ data class DashboardUiState(
     val filteredActivityDays: List<ActivityDay> = emptyList(),
     val highestRatingByDate: Map<LocalDate, Int> = emptyMap(),
     val solvedProblemsByDate: Map<LocalDate, List<SolvedProblem>> = emptyMap(),
-    val cfRatingBuckets: List<RatingBucket> = emptyList(),
-    val acRatingBuckets: List<RatingBucket> = emptyList(),
     val totalSolvedCount: Int = 0,
     val solvedThisMonthCount: Int = 0,
     val activeDaysCount: Int = 0,
@@ -284,8 +281,6 @@ class DashboardViewModel(
         val acProblems = if (filter == PlatformFilter.CODEFORCES) emptyList()
         else solvedProblems.filter { it.platform == Platform.ATCODER }
 
-        val cfBuckets = if (cfProblems.isEmpty()) emptyList() else buildCodeforcesBuckets(cfProblems)
-        val acBuckets = if (acProblems.isEmpty()) emptyList() else buildAtCoderBuckets(acProblems)
 
         val totalSolved = when (filter) {
             PlatformFilter.ALL -> {
@@ -332,8 +327,6 @@ class DashboardViewModel(
             filteredActivityDays = activityDays,
             highestRatingByDate = highestByDate,
             solvedProblemsByDate = solvedByDate,
-            cfRatingBuckets = cfBuckets,
-            acRatingBuckets = acBuckets,
             totalSolvedCount = totalSolved,
             solvedThisMonthCount = solvedThisMonthCount,
             activeDaysCount = activeDaysCount,
@@ -379,54 +372,6 @@ class DashboardViewModel(
         }
     }
 
-    private fun buildCodeforcesBuckets(problems: List<SolvedProblem>): List<RatingBucket> {
-        val specs = listOf(
-            Triple("800", 0, 999),
-            Triple("1000", 1000, 1199),
-            Triple("1200", 1200, 1399),
-            Triple("1400", 1400, 1599),
-            Triple("1600", 1600, 1799),
-            Triple("1800", 1800, 1999),
-            Triple("2000", 2000, 2199),
-            Triple("2200", 2200, 2399),
-            Triple("2400+", 2400, Int.MAX_VALUE)
-        )
-        return specs.map { (label, min, max) ->
-            RatingBucket(
-                label = label,
-                minRating = min,
-                maxRating = max,
-                count = problems.count { p ->
-                    val r = p.rating ?: return@count false
-                    r in min..max
-                }
-            )
-        }
-    }
-
-    private fun buildAtCoderBuckets(problems: List<SolvedProblem>): List<RatingBucket> {
-        val specs = listOf(
-            Triple("Gray", Int.MIN_VALUE, 399),
-            Triple("Brown", 400, 799),
-            Triple("Green", 800, 1199),
-            Triple("Cyan", 1200, 1599),
-            Triple("Blue", 1600, 1999),
-            Triple("Yellow", 2000, 2399),
-            Triple("Orange", 2400, 2799),
-            Triple("Red", 2800, Int.MAX_VALUE)
-        )
-        return specs.map { (label, min, max) ->
-            RatingBucket(
-                label = label,
-                minRating = min,
-                maxRating = max,
-                count = problems.count { p ->
-                    val r = p.rating ?: return@count false
-                    r in min..max
-                }
-            )
-        }
-    }
 
     private data class SelectionBundle(
         val selectedDayDate: LocalDate?,

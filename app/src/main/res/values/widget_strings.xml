@@ -1,0 +1,7 @@
+<resources>
+    <string name="widget_next_contest">Next Up Contest</string>
+    <string name="widget_ratings_summary">Ratings Summary</string>
+    <string name="widget_activity_heatmap">Activity</string>
+    <string name="widget_ratings_chart">Ratings</string>
+    <string name="widget_rating_heatmap">Rating Heatmap</string>
+</resources>

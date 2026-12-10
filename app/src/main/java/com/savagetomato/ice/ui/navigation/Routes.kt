@@ -29,6 +29,8 @@ object IceRoutes {
 
     // Deep-link extras
     const val EXTRA_NAV_DESTINATION = "extra_nav_destination"
+    const val DEST_DASHBOARD = "dashboard"
+    const val EXTRA_DASHBOARD_CARD = "dashboard_card"
     const val DEST_PRACTICE = "practice"
     const val DEST_CONTESTS = "contests"
 }

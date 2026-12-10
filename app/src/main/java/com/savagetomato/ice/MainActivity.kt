@@ -32,6 +32,8 @@ class MainActivity : ComponentActivity() {
 
     private var pendingDeepLink by mutableStateOf<IceDestination?>(null)
 
+    private var pendingDashboardCard by mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
@@ -76,7 +78,9 @@ class MainActivity : ComponentActivity() {
                                 repository = repository,
                                 onNavigateToSettings = { onNavigateToTab(IceDestination.Settings) },
                                 onNavigateToContests = { onNavigateToTab(IceDestination.Contests) },
-                                onOpenPlatformInsights = onOpenPlatformInsights
+                                onOpenPlatformInsights = onOpenPlatformInsights,
+                                widgetCard = pendingDashboardCard,
+                                onWidgetCardConsumed = { pendingDashboardCard = null }
                             )
                         },
                         platformInsightsContent = { platform, onBack ->
@@ -118,6 +122,10 @@ class MainActivity : ComponentActivity() {
         val dest = intent?.getStringExtra(IceRoutes.EXTRA_NAV_DESTINATION)
             ?: intent?.getStringExtra(IceNotificationManager.EXTRA_NAV_DESTINATION)
         when (dest) {
+            IceRoutes.DEST_DASHBOARD -> {
+                pendingDashboardCard = intent?.getStringExtra(IceRoutes.EXTRA_DASHBOARD_CARD)
+                pendingDeepLink = IceDestination.Dashboard
+            }
             IceRoutes.DEST_PRACTICE -> pendingDeepLink = IceDestination.Practice
             IceRoutes.DEST_CONTESTS,
             IceNotificationManager.NAV_CONTESTS -> pendingDeepLink = IceDestination.Contests
