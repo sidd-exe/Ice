@@ -416,7 +416,7 @@ private fun InsightsHeroHeaderCard(
 @Preview(showBackground = true, widthDp = 412, heightDp = 860)
 @Composable
 private fun PlatformInsightsScreenPreview() {
-    IceTheme(themeMode = ThemeMode.DARK) {
+    IceTheme(themeMode = ThemeMode.LIGHT) {
         PlatformInsightsScreen(
             uiState = PlatformInsightsUiState(platform = Platform.CODEFORCES),
             onSelectTimeframe = {},

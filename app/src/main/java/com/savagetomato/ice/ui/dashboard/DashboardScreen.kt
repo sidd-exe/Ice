@@ -949,7 +949,7 @@ internal fun nextTierProgress(platform: Platform, rating: Int): TierProgress {
         )
     }
     val prevFloor = tiers[nextIdx - 1].first
-    val (nextThreshold, nextName) = tiers[nextIdx]
+    val [nextThreshold, nextName] = tiers[nextIdx]
     val span = (nextThreshold - prevFloor).coerceAtLeast(1)
     val fraction = ((rating - prevFloor).toFloat() / span.toFloat()).coerceIn(0f, 1f)
     val ptsLeft = (nextThreshold - rating).coerceAtLeast(1)
