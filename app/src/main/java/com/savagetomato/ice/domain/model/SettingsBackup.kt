@@ -1,17 +1,12 @@
 package com.savagetomato.ice.domain.model
 
 import com.savagetomato.ice.data.preferences.AnimationFeel
-import com.savagetomato.ice.data.preferences.ContestCategoryCursor
-import com.savagetomato.ice.data.preferences.ContestLadderCategory
 import com.savagetomato.ice.data.preferences.HapticIntensity
-import com.savagetomato.ice.data.preferences.PartiallySolvedContestPolicy
-import com.savagetomato.ice.data.preferences.ParticipatedContestPolicy
 import com.savagetomato.ice.data.preferences.PracticePlatformScope
 import com.savagetomato.ice.data.preferences.PracticeReminderPreferences
-import com.savagetomato.ice.data.preferences.PracticeSourceMode
 import com.savagetomato.ice.data.preferences.RevisitOrder
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 @Serializable
@@ -66,15 +61,7 @@ data class SettingsBackup(
     val practiceReminderHour: Int = 19,
     val practiceReminderMinute: Int = 0,
     val practiceReminderDays: List<Int> = PracticeReminderPreferences.DEFAULT_DAYS.sorted(),
-    // Contest Ladder
-    val practiceSourceMode: String = PracticeSourceMode.CONTEST_ORDER.name,
-    val hasCompletedContestPracticeSetup: Boolean = false,
-    val contestLadderCategories: List<String> = emptyList(),
-    val activeContestLadderCategory: String? = null,
-    val contestCategoryCursors: Map<String, ContestCategoryCursor> = emptyMap(),
-    val participatedContestPolicy: String = ParticipatedContestPolicy.UNSOLVED_ONLY.name,
-    val partiallySolvedContestPolicy: String = PartiallySolvedContestPolicy.UNSOLVED_ONLY.name,
-    val hideSolvedInContestLadder: Boolean = true
+
 ) {
     companion object {
         const val CURRENT_SCHEMA_VERSION = 1
@@ -127,16 +114,6 @@ data class SettingsBackup(
             practiceReminderHour = settings.practiceReminderHour,
             practiceReminderMinute = settings.practiceReminderMinute,
             practiceReminderDays = settings.practiceReminderDays.sorted(),
-            practiceSourceMode = settings.practiceSourceMode.name,
-            hasCompletedContestPracticeSetup = settings.hasCompletedContestPracticeSetup,
-            contestLadderCategories = settings.contestLadderCategories.map { it.name },
-            activeContestLadderCategory = settings.activeContestLadderCategory?.name,
-            contestCategoryCursors = settings.contestCategoryCursors.entries.associate { (cat, cursor) ->
-                cat.name to cursor
-            },
-            participatedContestPolicy = settings.participatedContestPolicy.name,
-            partiallySolvedContestPolicy = settings.partiallySolvedContestPolicy.name,
-            hideSolvedInContestLadder = settings.hideSolvedInContestLadder
         )
     }
 
@@ -150,15 +127,6 @@ data class SettingsBackup(
             .mapNotNull { name -> runCatching { AcCategory.valueOf(name) }.getOrNull() }
             .distinct()
             .let { parsed -> parsed + AcCategory.entries.filter { it !in parsed } }
-        val parsedLadderCategories = contestLadderCategories
-            .mapNotNull { ContestLadderCategory.fromName(it) }
-            .toSet()
-        val parsedActiveLadder = ContestLadderCategory.fromName(activeContestLadderCategory)
-            ?.takeIf { parsedLadderCategories.isEmpty() || it in parsedLadderCategories }
-            ?: parsedLadderCategories.firstOrNull()
-        val parsedCursors = contestCategoryCursors.entries.mapNotNull { (key, value) ->
-            ContestLadderCategory.fromName(key)?.let { it to value }
-        }.toMap()
         val parsedReminderDays = practiceReminderDays
             .filter { it in 1..7 }
             .toSet()
@@ -216,14 +184,6 @@ data class SettingsBackup(
             practiceReminderHour = practiceReminderHour.coerceIn(0, 23),
             practiceReminderMinute = practiceReminderMinute.coerceIn(0, 59),
             practiceReminderDays = parsedReminderDays,
-            practiceSourceMode = PracticeSourceMode.fromName(practiceSourceMode),
-            hasCompletedContestPracticeSetup = hasCompletedContestPracticeSetup,
-            contestLadderCategories = parsedLadderCategories,
-            activeContestLadderCategory = parsedActiveLadder,
-            contestCategoryCursors = parsedCursors,
-            participatedContestPolicy = ParticipatedContestPolicy.fromName(participatedContestPolicy),
-            partiallySolvedContestPolicy = PartiallySolvedContestPolicy.fromName(partiallySolvedContestPolicy),
-            hideSolvedInContestLadder = hideSolvedInContestLadder
         )
     }
 }

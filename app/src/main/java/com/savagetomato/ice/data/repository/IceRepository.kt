@@ -20,7 +20,6 @@ import com.savagetomato.ice.data.local.SolvedProblemEntity
 import com.savagetomato.ice.data.remote.AtCoderApi
 import com.savagetomato.ice.data.remote.AtCoderContestScraper
 import com.savagetomato.ice.data.remote.CodeforcesApi
-import com.savagetomato.ice.data.remote.CfSubmissionDto
 import com.savagetomato.ice.data.remote.KenkooooApi
 import com.savagetomato.ice.data.remote.KenkooooSubmissionDto
 import com.savagetomato.ice.domain.util.runSuspendCatching
@@ -63,7 +62,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
 import java.time.Instant
 import java.time.OffsetDateTime
-import java.time.ZoneId
 import java.util.concurrent.ConcurrentHashMap
 
 class IceRepository(
@@ -89,18 +87,6 @@ class IceRepository(
         private const val PROBLEM_MODELS_TTL_MILLIS = 24L * 60L * 60L * 1000L
         private const val PRACTICE_CATALOG_TTL_MILLIS = 24L * 60L * 60L * 1000L
 
-        fun extractCodeforcesParticipatedContestIds(submissions: List<CfSubmissionDto>): Set<String> {
-            return submissions
-                .asSequence()
-                .filter { sub ->
-                    val type = sub.author?.participantType
-                    type == "CONTESTANT" || type == "OUT_OF_COMPETITION"
-                }
-                .mapNotNull { sub ->
-                    (sub.problem.contestId ?: sub.contestId)?.toString()
-                }
-                .toSet()
-        }
     }
 
     val settingsFlow: Flow<UserSettings> = settingsDataStore.settingsFlow
@@ -425,7 +411,7 @@ class IceRepository(
         problemDifficultyDao.deleteAll()
         catalogContestDao.deleteAll()
         catalogProblemDao.deleteAll()
-        settingsDataStore.setCfParticipatedContestIds(emptySet())
+
         settingsDataStore.setLastSyncedMillis(null)
         settingsDataStore.setContestsSyncedMillis(null)
         settingsDataStore.setProblemModelsSyncedMillis(null)
@@ -630,7 +616,7 @@ class IceRepository(
         solvedProblemDao.deleteByPlatform(platform.name)
         attemptedProblemDao.deleteByPlatform(platform.name)
         if (platform == Platform.CODEFORCES) {
-            settingsDataStore.setCfParticipatedContestIds(emptySet())
+
         }
     }
 
@@ -729,12 +715,6 @@ class IceRepository(
             cfAttemptedEntities
         )
         profileDao.upsert(ProfileEntity.fromDomain(profile))
-        val participatedContestIds = if (statusResponse.status == "OK" && statusResponse.result != null) {
-            extractCodeforcesParticipatedContestIds(statusResponse.result)
-        } else {
-            emptySet()
-        }
-        settingsDataStore.setCfParticipatedContestIds(participatedContestIds)
     }
 
     private suspend fun syncAtCoderUser(handle: String) = coroutineScope {

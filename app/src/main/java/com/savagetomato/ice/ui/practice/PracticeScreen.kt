@@ -27,15 +27,22 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -44,10 +51,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -78,6 +89,9 @@ import com.savagetomato.ice.ui.practice.components.PracticeFilterSheet
 import com.savagetomato.ice.ui.practice.components.PracticeProblemListItemRow
 import com.savagetomato.ice.ui.practice.components.PracticeTopBar
 import com.savagetomato.ice.ui.practice.components.PracticeTopMode
+import com.savagetomato.ice.data.local.RevisitProblemEntity
+import com.savagetomato.ice.data.preferences.RevisitViewOptions
+import com.savagetomato.ice.ui.practice.revisit.RevisitScreen
 import com.savagetomato.ice.ui.practice.components.ProblemPreviewSheet
 import com.savagetomato.ice.ui.practice.components.contestPageUrl
 import com.savagetomato.ice.ui.practice.training.PracticeModeContent
@@ -94,10 +108,24 @@ private data class PreviewSelection(
     val contestTitle: String
 )
 
+private class PracticeHostControls(
+    val showReminderTarget: Boolean,
+    val onDismissReminderTarget: () -> Unit,
+    val isSearchExpanded: Boolean,
+    val onSearchExpandedChange: (Boolean) -> Unit,
+)
+
+private val LocalPracticeHostControls = staticCompositionLocalOf<PracticeHostControls> {
+    error("PracticeTabHost is required")
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun PracticeTabHost(
     navController: NavHostController,
-    repository: IceRepository
+    repository: IceRepository,
+    showReminderTarget: Boolean,
+    onDismissReminderTarget: () -> Unit,
 ) {
     val context = LocalContext.current
     val container = remember(context) {
@@ -113,6 +141,10 @@ fun PracticeTabHost(
 
     val haptics = LocalIceHaptics.current
     val snackbarHostState = LocalSnackbarHostState.current
+    var isSearchExpanded by remember { mutableStateOf(false) }
+    DisposableEffect(problemsetViewModel) {
+        onDispose { problemsetViewModel.onEvent(PracticeEvent.UpdateSearchQuery("")) }
+    }
     val lifecycleOwner = LocalLifecycleOwner.current
     val motionConfig = LocalIceMotionConfig.current
 
@@ -149,7 +181,21 @@ fun PracticeTabHost(
                 composable(IceRoutes.PRACTICE_ROOT) {
                     val uiState by problemsetViewModel.uiState.collectAsStateWithLifecycle()
                     val trainingUiState by trainingViewModel.uiState.collectAsStateWithLifecycle()
+                    val controls = LocalPracticeHostControls.current
+                    val showProblemset by trainingViewModel.showProblemset.collectAsStateWithLifecycle(initialValue = null)
+                    val saved by trainingViewModel.savedRevisit.collectAsStateWithLifecycle(emptyList())
                     PracticeScreen(
+                        showProblemset = if (controls.showReminderTarget) false else showProblemset,
+                        onModeChanged = {
+                            controls.onDismissReminderTarget()
+                            trainingViewModel.setShowProblemset(it)
+                        },
+                        isSearchExpanded = controls.isSearchExpanded,
+                        onSearchExpandedChange = controls.onSearchExpandedChange,
+                        savedRevisitIds = saved.mapTo(hashSetOf()) { it.problemId },
+                        onOpenRevisit = {
+                            navController.navigate(IceRoutes.PRACTICE_REVISIT) { launchSingleTop = true }
+                        },
                         uiState = uiState,
                         trainingUiState = trainingUiState,
                         onEvent = problemsetViewModel::onEvent,
@@ -166,33 +212,43 @@ fun PracticeTabHost(
                         }
                     )
                 }
+                composable(IceRoutes.PRACTICE_REVISIT) {
+                    val saved: List<RevisitProblemEntity>? by trainingViewModel.savedRevisit.collectAsStateWithLifecycle(null)
+                    val contests by trainingViewModel.revisitContests.collectAsStateWithLifecycle(emptyList())
+                    val options by trainingViewModel.revisitView.collectAsStateWithLifecycle(RevisitViewOptions())
+                    val trainingUiState by trainingViewModel.uiState.collectAsStateWithLifecycle()
+                    MaterialTheme(motionScheme = MotionScheme.expressive()) {
+                        RevisitScreen(
+                            saved = saved,
+                            contests = contests,
+                            options = options,
+                            onApplyOptions = trainingViewModel::setRevisitView,
+                            onRemove = trainingViewModel::removeRevisitForUndo,
+                            onRestore = trainingViewModel::restoreRevisit,
+                            onVerifyOrToggleMastery = trainingViewModel::verifyOrToggleRevisit,
+                            onBack = { navController.popBackStack() },
+                            solvedIds = trainingUiState.solvedProblemIds,
+                            attemptedIds = trainingUiState.attemptedProblemIds,
+                            verifyingIds = trainingUiState.verifyingIds,
+                            isRefreshing = trainingUiState.isRefreshing,
+                            onRefresh = trainingViewModel::refreshPractice,
+                            snackbarHostState = snackbarHostState,
+                        )
+                    }
+                }
                 composable(IceRoutes.PRACTICE_SETTINGS) {
                     val trainingUiState by trainingViewModel.uiState.collectAsStateWithLifecycle()
                     PracticeSettingsScreen(
                         uiState = trainingUiState,
                         onBack = { navController.popBackStack() },
-                        onSetQuestionCount = trainingViewModel::setQuestionCount,
-                        onSetPlatformScope = trainingViewModel::setPlatformScope,
-                        onSetDifficultyRange = trainingViewModel::setDifficultyRange,
-                        onSetAutoScaleToRating = trainingViewModel::setAutoScaleToRating,
-                        onSetSkipAttempted = trainingViewModel::setSkipAttempted,
-                        onSetIncludedTags = trainingViewModel::setIncludedTags,
-                        onSetExcludedTags = trainingViewModel::setExcludedTags,
-                        onSetShowRevisitSection = trainingViewModel::setShowRevisitSection,
-                        onSetRevisitCount = trainingViewModel::setRevisitCount,
-                        onSetRevisitDifficultyRange = trainingViewModel::setRevisitDifficultyRange,
-                        onSetRevisitOrder = trainingViewModel::setRevisitOrder,
+                        onApplyFilters = { updated ->
+                            trainingViewModel.applyPracticeFilters(updated) {
+                                navController.popBackStack()
+                            }
+                        },
                         onSetPracticeReminderEnabled = trainingViewModel::setPracticeReminderEnabled,
                         onSetPracticeReminderTime = trainingViewModel::setPracticeReminderTime,
                         onSetPracticeReminderDays = trainingViewModel::setPracticeReminderDays,
-                        onSetPracticeSourceMode = trainingViewModel::setPracticeSourceMode,
-                        onSetContestLadderCategories = trainingViewModel::setContestLadderCategories,
-                        onSetContestCategoryCursor = trainingViewModel::setContestCategoryCursor,
-                        onSetParticipatedContestPolicy = trainingViewModel::setParticipatedContestPolicy,
-                        onSetPartiallySolvedContestPolicy = trainingViewModel::setPartiallySolvedContestPolicy,
-                        onSetHideSolvedInContestLadder = trainingViewModel::setHideSolvedInContestLadder,
-                        onResetContestLadderProgress = trainingViewModel::resetContestLadderProgress,
-                        onSaveContestLadderSetup = trainingViewModel::saveContestLadderSetup
                     )
                 }
                 composable(IceRoutes.PRACTICE_REPORT) {
@@ -206,32 +262,44 @@ fun PracticeTabHost(
         }
     }
 
-    NavHost(
-        navController = navController,
-        graph = practiceGraph,
-        modifier = Modifier.fillMaxSize(),
-        enterTransition = {
-            fadeIn(IceMotion.fastEffects(motionConfig)) +
-                slideInHorizontally(IceMotion.defaultSpatial(motionConfig)) { it / 6 }
-        },
-        exitTransition = {
-            fadeOut(IceMotion.fastEffects(motionConfig)) +
-                slideOutHorizontally(IceMotion.fastEffects(motionConfig)) { -it / 8 }
-        },
-        popEnterTransition = {
-            fadeIn(IceMotion.fastEffects(motionConfig)) +
-                slideInHorizontally(IceMotion.defaultSpatial(motionConfig)) { -it / 6 }
-        },
-        popExitTransition = {
-            fadeOut(IceMotion.fastEffects(motionConfig)) +
-                slideOutHorizontally(IceMotion.fastEffects(motionConfig)) { it / 6 }
-        }
-    )
+    CompositionLocalProvider(
+        LocalPracticeHostControls provides PracticeHostControls(
+            showReminderTarget, onDismissReminderTarget, isSearchExpanded, { isSearchExpanded = it }
+        )
+    ) {
+        NavHost(
+            navController = navController,
+            graph = practiceGraph,
+            modifier = Modifier.fillMaxSize(),
+            enterTransition = {
+                fadeIn(IceMotion.fastEffects(motionConfig)) +
+                    slideInHorizontally(IceMotion.defaultSpatial(motionConfig)) { it / 6 }
+            },
+            exitTransition = {
+                fadeOut(IceMotion.fastEffects(motionConfig)) +
+                    slideOutHorizontally(IceMotion.fastEffects(motionConfig)) { -it / 8 }
+            },
+            popEnterTransition = {
+                fadeIn(IceMotion.fastEffects(motionConfig)) +
+                    slideInHorizontally(IceMotion.defaultSpatial(motionConfig)) { -it / 6 }
+            },
+            popExitTransition = {
+                fadeOut(IceMotion.fastEffects(motionConfig)) +
+                    slideOutHorizontally(IceMotion.fastEffects(motionConfig)) { it / 6 }
+            }
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PracticeScreen(
+    showProblemset: Boolean?,
+    onModeChanged: (Boolean) -> Unit,
+    isSearchExpanded: Boolean,
+    onSearchExpandedChange: (Boolean) -> Unit,
+    savedRevisitIds: Set<String>,
+    onOpenRevisit: () -> Unit,
     uiState: PracticeUiState,
     trainingUiState: PracticeTrainingUiState,
     onEvent: (PracticeEvent) -> Unit,
@@ -247,17 +315,10 @@ private fun PracticeScreen(
     val motionConfig = LocalIceMotionConfig.current
     val listState = rememberLazyListState()
 
-    var topMode by rememberSaveable { mutableStateOf(PracticeTopMode.PRACTICE) }
+    if (showProblemset == null) return
+    val topMode = if (showProblemset) PracticeTopMode.PROBLEMSET else PracticeTopMode.PRACTICE
     var showFilterSheet by remember { mutableStateOf(false) }
-    var isSearchExpanded by remember { mutableStateOf(false) }
     var previewSelection by remember { mutableStateOf<PreviewSelection?>(null) }
-
-    DisposableEffect(Unit) {
-        onDispose {
-            isSearchExpanded = false
-            onEvent(PracticeEvent.UpdateSearchQuery(""))
-        }
-    }
 
     LaunchedEffect(uiState.errorMessage) {
         val error = uiState.errorMessage ?: return@LaunchedEffect
@@ -276,18 +337,19 @@ private fun PracticeScreen(
             PracticeTopBar(
                 mode = topMode,
                 onModeChange = { next ->
-                    topMode = next
+                    onModeChanged(next == PracticeTopMode.PROBLEMSET)
                     if (next == PracticeTopMode.PRACTICE) {
-                        isSearchExpanded = false
+                        onSearchExpandedChange(false)
                         onEvent(PracticeEvent.UpdateSearchQuery(""))
                     }
                 },
+                onOpenRevisit = onOpenRevisit,
                 onOpenReport = onOpenReport,
                 onOpenSettings = onOpenSettings,
                 platform = filter.platform,
                 searchQuery = filter.searchQuery,
                 isSearchExpanded = isSearchExpanded,
-                onSearchExpandedChange = { isSearchExpanded = it },
+                onSearchExpandedChange = onSearchExpandedChange,
                 onSearchQueryChange = { onEvent(PracticeEvent.UpdateSearchQuery(it)) },
                 onSelectPlatform = { onEvent(PracticeEvent.SelectPlatform(it)) }
             )
@@ -311,12 +373,7 @@ private fun PracticeScreen(
                             onRerollUnsolved = trainingViewModel::rerollUnsolved,
                             onVerifyQueueItem = trainingViewModel::verifyQueueProblem,
                             onToggleBookmark = trainingViewModel::toggleBookmarkToRevisit,
-                            onVerifyRevisitItem = trainingViewModel::verifyRevisitProblem,
-                            onRemoveRevisitItem = trainingViewModel::removeRevisitProblem,
                             onOpenSettings = onOpenSettings,
-                            onCycleContestCategory = trainingViewModel::cycleActiveContestCategory,
-                            onAdvanceToNextContest = trainingViewModel::advanceToNextContest,
-                            onSaveContestSetup = trainingViewModel::saveContestLadderSetup
                         )
                     }
 
@@ -420,27 +477,59 @@ private fun PracticeScreen(
         }
 
         if (topMode == PracticeTopMode.PROBLEMSET) {
-            FloatingActionButton(
-                onClick = { showFilterSheet = true },
+            val showScrollToTop by remember {
+                derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 200 }
+            }
+            val scope = rememberCoroutineScope()
+
+            Column(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(end = 16.dp, bottom = bottomBarPadding + 16.dp),
-                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                BadgedBox(
-                    badge = {
-                        if (filter.activeFilterCount > 0) {
-                            Badge {
-                                Text(filter.activeFilterCount.toString())
+                AnimatedVisibility(
+                    visible = showScrollToTop,
+                    enter = scaleIn(IceMotion.fastSpatial(motionConfig)) + fadeIn(IceMotion.fastEffects(motionConfig)),
+                    exit = scaleOut(IceMotion.fastSpatial(motionConfig)) + fadeOut(IceMotion.fastEffects(motionConfig))
+                ) {
+                    SmallFloatingActionButton(
+                        onClick = {
+                            haptics.click()
+                            scope.launch {
+                                listState.animateScrollToItem(0)
+                            }
+                        },
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.KeyboardArrowUp,
+                            contentDescription = "Scroll to top"
+                        )
+                    }
+                }
+
+                FloatingActionButton(
+                    onClick = { showFilterSheet = true },
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                ) {
+                    BadgedBox(
+                        badge = {
+                            if (filter.activeFilterCount > 0) {
+                                Badge {
+                                    Text(filter.activeFilterCount.toString())
+                                }
                             }
                         }
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Tune,
+                            contentDescription = "Filters, view & sort"
+                        )
                     }
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Tune,
-                        contentDescription = "Filters, view & sort"
-                    )
                 }
             }
         }
@@ -457,7 +546,7 @@ private fun PracticeScreen(
     }
 
     previewSelection?.let { selection ->
-        val isInRevisit = selection.problem.id in trainingUiState.activeRevisitProblemIds
+        val isInRevisit = selection.problem.id in savedRevisitIds
         ProblemPreviewSheet(
             problem = selection.problem,
             contestTitle = selection.contestTitle,

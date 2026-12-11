@@ -1,10 +1,6 @@
 package com.savagetomato.ice
 
-import com.savagetomato.ice.data.remote.CfPartyDto
-import com.savagetomato.ice.data.remote.CfProblemDto
-import com.savagetomato.ice.data.remote.CfSubmissionDto
 import com.savagetomato.ice.data.remote.KenkooooSubmissionDto
-import com.savagetomato.ice.data.repository.IceRepository
 import com.savagetomato.ice.domain.util.runSuspendCatching
 import com.savagetomato.ice.ui.practice.training.PracticeTrainingViewModel
 import com.savagetomato.ice.ui.practice.training.ReactiveDateController
@@ -88,44 +84,4 @@ class AuditPhase1FixesTest {
         assertEquals("network failure", result.exceptionOrNull()?.message)
     }
 
-    @Test
-    fun extractCodeforcesParticipatedContestIdsIncludesContestantAndOutOfCompOnly() {
-        val submissions = listOf(
-            CfSubmissionDto(
-                id = 1L,
-                contestId = 1950,
-                creationTimeSeconds = 1_700_000_000L,
-                problem = CfProblemDto(contestId = 1950, index = "A", name = "A"),
-                author = CfPartyDto(participantType = "CONTESTANT"),
-                verdict = "OK"
-            ),
-            CfSubmissionDto(
-                id = 2L,
-                contestId = 1951,
-                creationTimeSeconds = 1_700_000_000L,
-                problem = CfProblemDto(contestId = 1951, index = "B", name = "B"),
-                author = CfPartyDto(participantType = "OUT_OF_COMPETITION"),
-                verdict = "WRONG_ANSWER"
-            ),
-            CfSubmissionDto(
-                id = 3L,
-                contestId = 1952,
-                creationTimeSeconds = 1_700_000_000L,
-                problem = CfProblemDto(contestId = 1952, index = "C", name = "C"),
-                author = CfPartyDto(participantType = "PRACTICE"),
-                verdict = "OK"
-            ),
-            CfSubmissionDto(
-                id = 4L,
-                contestId = 1953,
-                creationTimeSeconds = 1_700_000_000L,
-                problem = CfProblemDto(contestId = 1953, index = "A", name = "A"),
-                author = CfPartyDto(participantType = "VIRTUAL"),
-                verdict = "OK"
-            )
-        )
-
-        val ids = IceRepository.extractCodeforcesParticipatedContestIds(submissions)
-        assertEquals(setOf("1950", "1951"), ids)
-    }
 }

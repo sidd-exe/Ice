@@ -9,6 +9,7 @@ object IceRoutes {
     fun platformInsights(platform: Platform): String = "dashboard/insights/${platform.name}"
 
     // Practice Tab Stack
+    const val PRACTICE_REVISIT = "practice/revisit"
     const val PRACTICE_ROOT = "practice/root"
     const val PRACTICE_SETTINGS = "practice/settings"
     const val PRACTICE_REPORT = "practice/report"

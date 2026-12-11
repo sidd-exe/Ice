@@ -33,7 +33,6 @@ import androidx.compose.material.icons.rounded.BookmarkBorder
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -44,17 +43,21 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asComposePath
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
+import com.savagetomato.ice.domain.model.ThemeMode
+import com.savagetomato.ice.ui.theme.IceTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.graphics.shapes.CornerRounding
@@ -65,6 +68,7 @@ import androidx.graphics.shapes.star
 import androidx.graphics.shapes.toPath
 import com.savagetomato.ice.data.local.PracticeQueueEntity
 import com.savagetomato.ice.domain.model.Platform
+import com.savagetomato.ice.ui.components.ExpressiveCloverActionTile
 import com.savagetomato.ice.ui.components.groupedCardShape
 import com.savagetomato.ice.ui.practice.components.DifficultyDot
 import com.savagetomato.ice.ui.practice.components.ratingColorFor
@@ -79,28 +83,12 @@ internal fun DailyGoalBentoHeader(
     completedCount: Int,
     totalCount: Int,
     streakDays: Int,
-    isContestLadder: Boolean,
     isGenerating: Boolean,
     isAutoVerifying: Boolean,
     shuffleEnabled: Boolean,
     onShuffle: () -> Unit
 ) {
     val motionConfig = LocalIceMotionConfig.current
-    val scope = rememberCoroutineScope()
-    val shuffleRotation = remember { Animatable(0f) }
-    val shuffleInteraction = remember { MutableInteractionSource() }
-
-    val cloverPolygon = remember {
-        RoundedPolygon.star(
-            numVerticesPerRadius = 4,
-            innerRadius = 0.72f,
-            rounding = CornerRounding(0.45f),
-            innerRounding = CornerRounding(0.32f)
-        ).normalized()
-    }
-    val androidPath = remember { android.graphics.Path() }
-    val matrix = remember { Matrix() }
-    val rectF = remember { RectF() }
 
     Row(
         modifier = Modifier
@@ -151,7 +139,6 @@ internal fun DailyGoalBentoHeader(
                         Text(
                             text = when {
                                 isAutoVerifying -> "checking…"
-                                isContestLadder -> "solved in contest"
                                 else -> "solved today"
                             },
                             style = MaterialTheme.typography.labelMedium,
@@ -248,85 +235,17 @@ internal fun DailyGoalBentoHeader(
             }
         }
 
-        // Right Tile (~28%): Sculptural Shuffle Tile
-        val tileBg = MaterialTheme.colorScheme.tertiaryContainer
-        val tileFg = MaterialTheme.colorScheme.onTertiaryContainer
-
-        Surface(
-            onClick = {
-                if (!isGenerating && shuffleEnabled) {
-                    scope.launch {
-                        shuffleRotation.snapTo(0f)
-                        shuffleRotation.animateTo(
-                            targetValue = 360f,
-                            animationSpec = IceMotion.defaultSpatial(motionConfig)
-                        )
-                    }
-                    onShuffle()
-                }
-            },
+        ExpressiveCloverActionTile(
+            icon = Icons.Rounded.Shuffle,
+            label = "Shuffle",
+            contentDescription = "Shuffle practice problems",
             enabled = !isGenerating && shuffleEnabled,
-            interactionSource = shuffleInteraction,
-            shape = RoundedCornerShape(28.dp),
-            color = Color.Transparent,
+            onClick = onShuffle,
+            spinTargetDegrees = 360f,
             modifier = Modifier
                 .weight(0.28f)
-                .fillMaxHeight()
-                .expressivePress(
-                    interactionSource = shuffleInteraction,
-                    enabled = !isGenerating && shuffleEnabled,
-                    pressedScale = 0.94f
-                )
-        ) {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
-            ) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    androidPath.reset()
-                    cloverPolygon.toPath(androidPath)
-                    androidPath.computeBounds(rectF, true)
-                    matrix.reset()
-                    val targetSize = size.minDimension * 0.96f
-                    val scaleX = if (rectF.width() > 0f) targetSize / rectF.width() else 1f
-                    val scaleY = if (rectF.height() > 0f) targetSize / rectF.height() else 1f
-                    matrix.postTranslate(-rectF.centerX(), -rectF.centerY())
-                    matrix.postScale(scaleX, scaleY)
-                    matrix.postTranslate(size.width / 2f, size.height / 2f)
-                    androidPath.transform(matrix)
-                    drawPath(
-                        path = androidPath.asComposePath(),
-                        color = if (shuffleEnabled) tileBg else tileBg.copy(alpha = 0.55f)
-                    )
-                }
-
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(3.dp),
-                    modifier = Modifier.padding(8.dp)
-                ) {
-                    Icon(
-                        imageVector = if (isContestLadder) Icons.Rounded.SkipNext else Icons.Rounded.Shuffle,
-                        contentDescription = if (isContestLadder) "Next contest" else "Shuffle practice problems",
-                        tint = if (shuffleEnabled) tileFg else tileFg.copy(alpha = 0.5f),
-                        modifier = Modifier
-                            .size(22.dp)
-                            .graphicsLayer {
-                                if (!isContestLadder) {
-                                    rotationZ = shuffleRotation.value
-                                }
-                            }
-                    )
-                    Text(
-                        text = if (isContestLadder) "Next" else "Shuffle",
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                        color = if (shuffleEnabled) tileFg else tileFg.copy(alpha = 0.5f),
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
-            }
-        }
+                .fillMaxHeight(),
+        )
     }
 }
 
@@ -624,5 +543,34 @@ private fun MorphingQueueBadge(
                 softWrap = false
             )
         }
+    }
+}
+
+@Preview(showBackground = true, widthDp = 412)
+@Composable
+private fun PracticeQueueSegmentedRowPreview() {
+    IceTheme(themeMode = ThemeMode.DARK) {
+        PracticeQueueSegmentedRow(
+            index = 0,
+            totalCount = 3,
+            item = PracticeQueueEntity(
+                id = "1",
+                assignedDate = "2026-02-01",
+                platform = "CODEFORCES",
+                problemId = "cf_1950_A",
+                contestId = "1950",
+                problemIndex = "A",
+                title = "Stair, Peak, or Neither?",
+                difficulty = 800,
+                tagsCsv = "dp, implementation",
+                url = "https://codeforces.com/contest/1950/problem/A"
+            ),
+            showDifficulty = true,
+            isVerifying = false,
+            isBookmarked = true,
+            onOpen = {},
+            onVerify = {},
+            onToggleBookmark = {}
+        )
     }
 }

@@ -1,6 +1,6 @@
 # Architecture & Engineering Deep Dive
 
-This document explains how **Ice** is structured under the hood—covering its **Unidirectional Data Flow (UDF)** layers, **per-tab multi-backstack navigation**, **startup & RAM caching pipeline**, **Contest Ladder progression resolver**, and **6-tier notification engine**.
+This document explains how **Ice** is structured under the hood—covering its **Unidirectional Data Flow (UDF)** layers, **per-tab multi-backstack navigation**, **startup & RAM caching pipeline**, **Smart Mix and Revisit**, and **6-tier notification engine**.
 
 ---
 
@@ -70,31 +70,16 @@ Ice eliminates blank loading flashes and main-thread jank through four coordinat
    - `settingsFlow`, `dashboardDataFlow`, `upcomingContestsFlow`, and `observePracticeContests(platform)` are backed by `shareIn(appScope, SharingStarted.WhileSubscribed(..., replayExpirationMillis = Long.MAX_VALUE), replay = 1)` on `Dispatchers.Default`.
 4. **Heavy Computation Off-Main:**
    - Room operates in `WRITE_AHEAD_LOGGING` mode alongside a **20 MB OkHttp HTTP disk cache**.
-   - `PracticeTrainingViewModel` pre-groups the 15,000+ catalog problems inside `ladderCatalogBundleFlow` (`Dispatchers.Default`) rather than re-grouping on UI clicks.
    - `PlatformInsightsViewModel` and `ContestsViewModel` run analytics and rating-range projections on `Dispatchers.Default`.
 
 ---
 
-## 4. Contest Ladder & Verification Engine
+## 4. Smart Mix and Revisit
 
-In **Contest Ladder** mode, [`ContestProgressionResolver`](../app/src/main/java/com/savagetomato/ice/domain/practice/ContestProgressionResolver.kt) walks contests in chronological or reverse-chronological order from the user's per-category cursor (`Div. 1–4`, `Educational`, `Global`, `ABC`, `ARC`, `AGC`, `AHC`):
-
-```mermaid
-flowchart TD
-    C["Candidate Contest in Category"] -->|"0 problems or 100% solved"| NEXT["Advance to Next Contest"]
-    C -->|"User Participated Live?"| P{"ParticipatedContestPolicy"}
-    P -->|SKIP_CONTEST| NEXT
-    P -->|UNSOLVED_ONLY| F1["Show Unsolved Problems in Contest"]
-    P -->|SHOW_ALL| F2["Show All Contest Problems"]
-    C -->|"Not Participated Live"| PS{"Solved >= 1 problem?"}
-    PS -->|Yes & SKIP_CONTEST| NEXT
-    PS -->|"Otherwise"| HS{"hideSolvedInContestLadder?"}
-    HS -->|ON| F1
-    HS -->|OFF| F2
-```
-
-- **Full-Contest Scope:** Always serves **all** qualifying problems of the active contest (`questionCount` only applies to **Smart Mix**).
-- **Pull-to-Refresh & Auto-Verify:** Refreshing Practice fetches fresh judge submissions + profiles + catalogs in parallel, then evaluates all pending **Smart Mix**, **Contest Ladder**, and **Revisit Deck** items via `PracticeQueueSelector.resolveQueueVerifications(...)`, logging verified completions into `PracticeHistoryEntity`.
+- Smart Mix creates the daily practice queue from the cached catalog using platform, difficulty, and topic preferences.
+- Practice refresh syncs profiles, catalog data and submissions, verifies queued and bookmarked problems, then fills an empty daily queue. Accepted completions go into practice history.
+- Problemset and Practice share the Room Revisit collection. The Revisit page organizes saved questions using local contest metadata and stores its view preferences separately in DataStore.
+- The Practice and Problemset toggle survives relaunch. A reminder temporarily opens Practice while preserving that preference.
 
 ---
 

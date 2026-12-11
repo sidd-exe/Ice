@@ -16,15 +16,29 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import com.savagetomato.ice.ui.theme.IceMotion
+import com.savagetomato.ice.ui.theme.LocalIceMotionConfig
+import com.savagetomato.ice.ui.theme.expressivePress
+import kotlinx.coroutines.launch
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -318,7 +332,7 @@ fun ExpressivePagerIndicator(
     }
 }
 
-private fun buildCenteredPath(
+internal fun buildCenteredPath(
     morph: Morph,
     progress: Float,
     shapeSize: Float,
@@ -330,6 +344,31 @@ private fun buildCenteredPath(
 ): Path {
     androidPath.reset()
     morph.toPath(progress = progress, path = androidPath)
+    return transformBoundsToCenter(shapeSize, centerX, centerY, androidPath, matrix, rectF)
+}
+
+internal fun buildCenteredPolygonPath(
+    polygon: RoundedPolygon,
+    shapeSize: Float,
+    centerX: Float,
+    centerY: Float,
+    androidPath: android.graphics.Path,
+    matrix: Matrix,
+    rectF: RectF
+): Path {
+    androidPath.reset()
+    polygon.toPath(androidPath)
+    return transformBoundsToCenter(shapeSize, centerX, centerY, androidPath, matrix, rectF)
+}
+
+private fun transformBoundsToCenter(
+    shapeSize: Float,
+    centerX: Float,
+    centerY: Float,
+    androidPath: android.graphics.Path,
+    matrix: Matrix,
+    rectF: RectF
+): Path {
     androidPath.computeBounds(rectF, true)
     val maxDim = maxOf(rectF.width(), rectF.height()).coerceAtLeast(1e-4f)
     val scaleFactor = shapeSize / maxDim
@@ -339,4 +378,103 @@ private fun buildCenteredPath(
     matrix.postTranslate(centerX, centerY)
     androidPath.transform(matrix)
     return androidPath.asComposePath()
+}
+
+private val ExpressiveCloverPolygon: RoundedPolygon = RoundedPolygon.star(
+    numVerticesPerRadius = 4,
+    innerRadius = 0.72f,
+    rounding = CornerRounding(0.45f),
+    innerRounding = CornerRounding(0.32f)
+).normalized()
+
+@Composable
+internal fun ExpressiveCloverActionTile(
+    icon: ImageVector,
+    label: String,
+    contentDescription: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    spinTargetDegrees: Float = 180f,
+) {
+    val colors = MaterialTheme.colorScheme
+    val motionConfig = LocalIceMotionConfig.current
+    val scope = rememberCoroutineScope()
+    val spinRotation = remember { Animatable(0f) }
+    val interactionSource = remember { MutableInteractionSource() }
+    val androidPath = remember { android.graphics.Path() }
+    val matrix = remember { Matrix() }
+    val rectF = remember { RectF() }
+
+    val tileBg = if (enabled) colors.tertiaryContainer else colors.surfaceContainerHigh
+    val tileFg = if (enabled) colors.onTertiaryContainer else colors.onSurfaceVariant
+
+    Surface(
+        onClick = {
+            if (enabled) {
+                if (!motionConfig.isReducedMotion) {
+                    scope.launch {
+                        spinRotation.snapTo(0f)
+                        spinRotation.animateTo(
+                            targetValue = spinTargetDegrees,
+                            animationSpec = IceMotion.defaultSpatial(motionConfig),
+                        )
+                    }
+                }
+                onClick()
+            }
+        },
+        enabled = enabled,
+        interactionSource = interactionSource,
+        shape = RoundedCornerShape(28.dp),
+        color = Color.Transparent,
+        modifier = modifier.expressivePress(
+            interactionSource = interactionSource,
+            enabled = enabled,
+            pressedScale = 0.94f,
+        ),
+    ) {
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center,
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val composePath = buildCenteredPolygonPath(
+                    polygon = ExpressiveCloverPolygon,
+                    shapeSize = size.minDimension * 0.96f,
+                    centerX = center.x,
+                    centerY = center.y,
+                    androidPath = androidPath,
+                    matrix = matrix,
+                    rectF = rectF,
+                )
+                drawPath(
+                    path = composePath,
+                    color = if (enabled) tileBg else tileBg.copy(alpha = 0.6f),
+                )
+            }
+
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+                modifier = Modifier.padding(8.dp),
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = contentDescription,
+                    tint = if (enabled) tileFg else tileFg.copy(alpha = 0.55f),
+                    modifier = Modifier
+                        .size(22.dp)
+                        .graphicsLayer { rotationZ = spinRotation.value },
+                )
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                    color = if (enabled) tileFg else tileFg.copy(alpha = 0.55f),
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
+        }
+    }
 }

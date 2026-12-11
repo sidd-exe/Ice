@@ -104,14 +104,6 @@ fun PracticeProblemListItemRow(
                     }
                 }
             },
-            headlineContent = {
-                Text(
-                    text = problem.title,
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            },
             supportingContent = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
@@ -179,7 +171,14 @@ fun PracticeProblemListItemRow(
                         ProblemStatus.UNSOLVED -> Unit
                     }
                 }
-            }
-        )
+            },
+        ) {
+            Text(
+                text = problem.title,
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }

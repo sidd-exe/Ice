@@ -142,15 +142,11 @@ class PracticeQueueSelectorTest {
     }
 
     @Test
-    fun resolveQueueVerificationsChecksSmartMixLadderAndRevisitAcrossFullRefresh() {
+    fun resolveQueueVerificationsChecksSmartMixAndRevisitAcrossFullRefresh() {
         val now = 1_700_000_000_000L
         val smartQueue = listOf(
             PracticeQueueEntity("q1", "2026-12-09", Platform.CODEFORCES.name, "cf_1900_A", "1900", "A", "A", 800, "", "", verified = false),
             PracticeQueueEntity("q2", "2026-12-09", Platform.ATCODER.name, "ac_abc350_a", "abc350", "A", "A", 400, "", "", verified = false)
-        )
-        val ladderQueue = listOf(
-            PracticeQueueEntity("LADDER_cf_950_A", "2026-12-09", Platform.CODEFORCES.name, "cf_950_A", "950", "A", "A", 800, "", "", verified = false),
-            PracticeQueueEntity("LADDER_cf_950_B", "2026-12-09", Platform.CODEFORCES.name, "cf_950_B", "950", "B", "B", 1100, "", "", verified = false)
         )
         val revisit = listOf(
             RevisitProblemEntity("cf_900_C", Platform.CODEFORCES.name, "900", "C", "C", 1500, "", "", addedAtMillis = now - 1_000L, mastered = false)
@@ -158,17 +154,14 @@ class PracticeQueueSelectorTest {
 
         val result = PracticeQueueSelector.resolveQueueVerifications(
             unverifiedQueue = smartQueue,
-            unverifiedLadderItems = ladderQueue,
             activeRevisit = revisit,
             solvedIds = setOf("cf_1900_A", "cf_950_A", "cf_950_B", "cf_900_C"),
-            existingHistoryProblemIds = setOf("cf_950_B"), // already logged previously
             nowMillis = now,
             forceFullCheck = true
         )
 
         assertEquals(listOf("cf_1900_A"), result.verifiedQueueItems.map { it.problemId })
-        assertEquals(listOf("cf_950_A"), result.verifiedLadderItems.map { it.problemId })
         assertEquals(listOf("cf_900_C"), result.masteredRevisitItems.map { it.problemId })
-        assertEquals(3, result.totalVerifiedCount)
+        assertEquals(2, result.totalVerifiedCount)
     }
 }

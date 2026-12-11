@@ -24,7 +24,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,6 +39,7 @@ import com.savagetomato.ice.domain.model.Platform
 import com.savagetomato.ice.domain.model.TimeFormatPreference
 import com.savagetomato.ice.ui.components.ConnectedButtonGroup
 import com.savagetomato.ice.ui.components.IceModalBottomSheet
+import com.savagetomato.ice.ui.components.rememberIceSheetState
 import com.savagetomato.ice.ui.components.SettingsNavRow
 import com.savagetomato.ice.ui.components.SettingsSectionHeader
 import com.savagetomato.ice.ui.components.SettingsToggleRow
@@ -187,7 +187,7 @@ internal fun PracticeContestsSubScreen(
     }
 
     if (showReorderSheet) {
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val sheetState = rememberIceSheetState()
         var activePlatform by remember { mutableStateOf(Platform.CODEFORCES) }
 
         IceModalBottomSheet(

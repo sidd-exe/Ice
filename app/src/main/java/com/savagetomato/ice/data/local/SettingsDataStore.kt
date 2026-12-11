@@ -1,6 +1,7 @@
 package com.savagetomato.ice.data.local
 
 import android.content.Context
+import androidx.datastore.core.DataMigration
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -10,16 +11,13 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.savagetomato.ice.data.preferences.AnimationFeel
-import com.savagetomato.ice.data.preferences.ContestCategoryCursor
-import com.savagetomato.ice.data.preferences.ContestLadderCategory
 import com.savagetomato.ice.data.preferences.HapticIntensity
 import com.savagetomato.ice.data.preferences.IcePreferenceKeys
-import com.savagetomato.ice.data.preferences.PartiallySolvedContestPolicy
-import com.savagetomato.ice.data.preferences.ParticipatedContestPolicy
+import com.savagetomato.ice.data.preferences.PracticeGeneratorPreferences
 import com.savagetomato.ice.data.preferences.PracticePlatformScope
 import com.savagetomato.ice.data.preferences.PracticeReminderPreferences
-import com.savagetomato.ice.data.preferences.PracticeSourceMode
 import com.savagetomato.ice.data.preferences.RevisitOrder
+import com.savagetomato.ice.data.preferences.RevisitViewOptions
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import com.savagetomato.ice.domain.model.AcCategory
@@ -37,11 +35,40 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
-private val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(name = "ice_settings")
+private val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(
+    name = "ice_settings",
+    produceMigrations = { listOf(RemoveRetiredPracticePreferences) }
+)
+
+private object RemoveRetiredPracticePreferences : DataMigration<Preferences> {
+    private val retiredKeys = setOf(
+        "practice_source_mode",
+        "has_completed_contest_practice_setup",
+        "contest_ladder_categories",
+        "active_contest_ladder_category",
+        "contest_ladder_cursors_json",
+        "participated_contest_policy",
+        "partially_solved_contest_policy",
+        "hide_solved_in_contest_ladder",
+        "cf_participated_contest_ids",
+    )
+
+    override suspend fun shouldMigrate(currentData: Preferences): Boolean =
+        currentData.asMap().keys.any { it.name in retiredKeys }
+
+    override suspend fun migrate(currentData: Preferences): Preferences =
+        currentData.toMutablePreferences().apply {
+            currentData.asMap().keys.filter { it.name in retiredKeys }.forEach { remove(it) }
+        }
+
+    override suspend fun cleanUp() = Unit
+}
 
 class SettingsDataStore(private val context: Context) {
 
     private object Keys {
+        val SHOW_PROBLEMSET = booleanPreferencesKey("show_problemset")
+        val REVISIT_VIEW = stringPreferencesKey("revisit_view")
         val CF_HANDLE = stringPreferencesKey("cf_handle")
         val AC_HANDLE = stringPreferencesKey("ac_handle")
         val THEME_MODE = stringPreferencesKey("theme_mode")
@@ -74,6 +101,22 @@ class SettingsDataStore(private val context: Context) {
         val CF_CATALOG_SYNCED_MILLIS = longPreferencesKey("cf_catalog_synced_millis")
         val AC_CATALOG_SYNCED_MILLIS = longPreferencesKey("ac_catalog_synced_millis")
         val PROBLEMSET_LANG_VERSION = intPreferencesKey("problemset_lang_version")
+    }
+
+    val showProblemsetFlow = context.settingsDataStore.data.map { it[Keys.SHOW_PROBLEMSET] ?: false }
+
+    val revisitViewFlow = context.settingsDataStore.data.map { prefs ->
+        prefs[Keys.REVISIT_VIEW]?.let { raw ->
+            runCatching { Json.decodeFromString<RevisitViewOptions>(raw) }.getOrNull()
+        } ?: RevisitViewOptions()
+    }
+
+    suspend fun setShowProblemset(value: Boolean) {
+        context.settingsDataStore.edit { it[Keys.SHOW_PROBLEMSET] = value }
+    }
+
+    suspend fun setRevisitView(options: RevisitViewOptions) {
+        context.settingsDataStore.edit { it[Keys.REVISIT_VIEW] = Json.encodeToString(options) }
     }
 
     val settingsFlow: Flow<UserSettings> = context.settingsDataStore.data.map { prefs ->
@@ -139,23 +182,6 @@ class SettingsDataStore(private val context: Context) {
                 ?.toSet()
                 ?.takeIf { it.isNotEmpty() }
                 ?: PracticeReminderPreferences.DEFAULT_DAYS,
-            practiceSourceMode = PracticeSourceMode.fromName(prefs[IcePreferenceKeys.PRACTICE_SOURCE_MODE]),
-            hasCompletedContestPracticeSetup = prefs[IcePreferenceKeys.HAS_COMPLETED_CONTEST_PRACTICE_SETUP] ?: false,
-            contestLadderCategories = prefs[IcePreferenceKeys.CONTEST_LADDER_CATEGORIES]
-                ?.mapNotNull { ContestLadderCategory.fromName(it) }
-                ?.toSet()
-                ?: emptySet(),
-            activeContestLadderCategory = ContestLadderCategory.fromName(
-                prefs[IcePreferenceKeys.ACTIVE_CONTEST_LADDER_CATEGORY]
-            ),
-            contestCategoryCursors = parseCategoryCursors(prefs[IcePreferenceKeys.CONTEST_LADDER_CURSORS_JSON]),
-            participatedContestPolicy = ParticipatedContestPolicy.fromName(
-                prefs[IcePreferenceKeys.PARTICIPATED_CONTEST_POLICY]
-            ),
-            partiallySolvedContestPolicy = PartiallySolvedContestPolicy.fromName(
-                prefs[IcePreferenceKeys.PARTIALLY_SOLVED_CONTEST_POLICY]
-            ),
-            hideSolvedInContestLadder = prefs[IcePreferenceKeys.HIDE_SOLVED_IN_CONTEST_LADDER] ?: true
         )
     }
 
@@ -366,36 +392,9 @@ class SettingsDataStore(private val context: Context) {
             prefs[IcePreferenceKeys.PRACTICE_REMINDER_HOUR] = restored.practiceReminderHour
             prefs[IcePreferenceKeys.PRACTICE_REMINDER_MINUTE] = restored.practiceReminderMinute
             prefs[IcePreferenceKeys.PRACTICE_REMINDER_DAYS] = restored.practiceReminderDays.map { it.toString() }.toSet()
-            // Contest Ladder
-            prefs[IcePreferenceKeys.PRACTICE_SOURCE_MODE] = restored.practiceSourceMode.name
-            prefs[IcePreferenceKeys.HAS_COMPLETED_CONTEST_PRACTICE_SETUP] = restored.hasCompletedContestPracticeSetup
-            prefs[IcePreferenceKeys.CONTEST_LADDER_CATEGORIES] = restored.contestLadderCategories.map { it.name }.toSet()
-            val activeCategory = restored.activeContestLadderCategory
-            if (activeCategory != null) {
-                prefs[IcePreferenceKeys.ACTIVE_CONTEST_LADDER_CATEGORY] = activeCategory.name
-            } else {
-                prefs.remove(IcePreferenceKeys.ACTIVE_CONTEST_LADDER_CATEGORY)
-            }
-            prefs[IcePreferenceKeys.CONTEST_LADDER_CURSORS_JSON] = encodeCategoryCursors(restored.contestCategoryCursors)
-            prefs[IcePreferenceKeys.PARTICIPATED_CONTEST_POLICY] = restored.participatedContestPolicy.name
-            prefs[IcePreferenceKeys.PARTIALLY_SOLVED_CONTEST_POLICY] = restored.partiallySolvedContestPolicy.name
-            prefs[IcePreferenceKeys.HIDE_SOLVED_IN_CONTEST_LADDER] = restored.hideSolvedInContestLadder
+
         }
         return restored
-    }
-
-    val cfParticipatedContestIdsFlow: Flow<Set<String>> = context.settingsDataStore.data.map { prefs ->
-        prefs[IcePreferenceKeys.CF_PARTICIPATED_CONTEST_IDS] ?: emptySet()
-    }
-
-    suspend fun setCfParticipatedContestIds(ids: Set<String>) {
-        context.settingsDataStore.edit { prefs ->
-            if (ids.isEmpty()) {
-                prefs.remove(IcePreferenceKeys.CF_PARTICIPATED_CONTEST_IDS)
-            } else {
-                prefs[IcePreferenceKeys.CF_PARTICIPATED_CONTEST_IDS] = ids
-            }
-        }
     }
 
     private fun parseCfCategoryOrder(raw: String?): List<CfCategory> {
@@ -504,6 +503,21 @@ class SettingsDataStore(private val context: Context) {
     }
 
     // Practice Generator Settings
+    suspend fun updatePracticeGeneratorPreferences(generator: PracticeGeneratorPreferences) {
+        val low = minOf(generator.minDifficulty, generator.maxDifficulty)
+        val high = maxOf(generator.minDifficulty, generator.maxDifficulty)
+        context.settingsDataStore.edit { prefs ->
+            prefs[IcePreferenceKeys.PRACTICE_QUESTION_COUNT] = generator.questionCount.coerceIn(1, 10)
+            prefs[IcePreferenceKeys.PRACTICE_PLATFORM_SCOPE] = generator.platformScope.name
+            prefs[IcePreferenceKeys.PRACTICE_MIN_DIFFICULTY] = low
+            prefs[IcePreferenceKeys.PRACTICE_MAX_DIFFICULTY] = high
+            prefs[IcePreferenceKeys.PRACTICE_AUTO_SCALE_TO_RATING] = generator.autoScaleToRating
+            prefs[IcePreferenceKeys.PRACTICE_SKIP_ATTEMPTED] = generator.skipAttempted
+            prefs[IcePreferenceKeys.PRACTICE_INCLUDED_TAGS] = generator.includedTags
+            prefs[IcePreferenceKeys.PRACTICE_EXCLUDED_TAGS] = generator.excludedTags
+        }
+    }
+
     suspend fun setPracticeQuestionCount(count: Int) {
         context.settingsDataStore.edit { prefs ->
             prefs[IcePreferenceKeys.PRACTICE_QUESTION_COUNT] = count.coerceIn(1, 10)
@@ -608,126 +622,7 @@ class SettingsDataStore(private val context: Context) {
         }
     }
 
-    // Contest Order Practice Ladder
-    suspend fun setPracticeSourceMode(mode: PracticeSourceMode) {
-        context.settingsDataStore.edit { prefs ->
-            prefs[IcePreferenceKeys.PRACTICE_SOURCE_MODE] = mode.name
-        }
-    }
-
-    suspend fun setContestPracticeSetupCompleted(completed: Boolean) {
-        context.settingsDataStore.edit { prefs ->
-            prefs[IcePreferenceKeys.HAS_COMPLETED_CONTEST_PRACTICE_SETUP] = completed
-        }
-    }
-
-    suspend fun setContestLadderCategories(categories: Set<ContestLadderCategory>) {
-        context.settingsDataStore.edit { prefs ->
-            prefs[IcePreferenceKeys.CONTEST_LADDER_CATEGORIES] = categories.map { it.name }.toSet()
-            val active = ContestLadderCategory.fromName(prefs[IcePreferenceKeys.ACTIVE_CONTEST_LADDER_CATEGORY])
-            if (active == null || active !in categories) {
-                val nextActive = categories.firstOrNull()
-                if (nextActive != null) {
-                    prefs[IcePreferenceKeys.ACTIVE_CONTEST_LADDER_CATEGORY] = nextActive.name
-                } else {
-                    prefs.remove(IcePreferenceKeys.ACTIVE_CONTEST_LADDER_CATEGORY)
-                }
-            }
-        }
-    }
-
-    suspend fun setActiveContestLadderCategory(category: ContestLadderCategory?) {
-        context.settingsDataStore.edit { prefs ->
-            if (category == null) {
-                prefs.remove(IcePreferenceKeys.ACTIVE_CONTEST_LADDER_CATEGORY)
-            } else {
-                prefs[IcePreferenceKeys.ACTIVE_CONTEST_LADDER_CATEGORY] = category.name
-            }
-        }
-    }
-
-    suspend fun setContestCategoryCursor(
-        category: ContestLadderCategory,
-        cursor: ContestCategoryCursor
-    ) {
-        context.settingsDataStore.edit { prefs ->
-            val current = parseCategoryCursors(prefs[IcePreferenceKeys.CONTEST_LADDER_CURSORS_JSON]).toMutableMap()
-            current[category] = cursor
-            prefs[IcePreferenceKeys.CONTEST_LADDER_CURSORS_JSON] = encodeCategoryCursors(current)
-        }
-    }
-
-    suspend fun saveContestLadderSetup(
-        categories: Set<ContestLadderCategory>,
-        cursors: Map<ContestLadderCategory, ContestCategoryCursor>,
-        participatedPolicy: ParticipatedContestPolicy,
-        partiallySolvedPolicy: PartiallySolvedContestPolicy
-    ) {
-        context.settingsDataStore.edit { prefs ->
-            prefs[IcePreferenceKeys.HAS_COMPLETED_CONTEST_PRACTICE_SETUP] = true
-            prefs[IcePreferenceKeys.PRACTICE_SOURCE_MODE] = PracticeSourceMode.CONTEST_ORDER.name
-            prefs[IcePreferenceKeys.CONTEST_LADDER_CATEGORIES] = categories.map { it.name }.toSet()
-            val currentActive = ContestLadderCategory.fromName(prefs[IcePreferenceKeys.ACTIVE_CONTEST_LADDER_CATEGORY])
-            val nextActive = if (currentActive != null && currentActive in categories) {
-                currentActive
-            } else {
-                categories.firstOrNull()
-            }
-            if (nextActive != null) {
-                prefs[IcePreferenceKeys.ACTIVE_CONTEST_LADDER_CATEGORY] = nextActive.name
-            } else {
-                prefs.remove(IcePreferenceKeys.ACTIVE_CONTEST_LADDER_CATEGORY)
-            }
-            val merged = parseCategoryCursors(prefs[IcePreferenceKeys.CONTEST_LADDER_CURSORS_JSON]).toMutableMap()
-            merged.putAll(cursors)
-            prefs[IcePreferenceKeys.CONTEST_LADDER_CURSORS_JSON] = encodeCategoryCursors(merged)
-            prefs[IcePreferenceKeys.PARTICIPATED_CONTEST_POLICY] = participatedPolicy.name
-            prefs[IcePreferenceKeys.PARTIALLY_SOLVED_CONTEST_POLICY] = partiallySolvedPolicy.name
-        }
-    }
-
-    suspend fun setParticipatedContestPolicy(policy: ParticipatedContestPolicy) {
-        context.settingsDataStore.edit { prefs ->
-            prefs[IcePreferenceKeys.PARTICIPATED_CONTEST_POLICY] = policy.name
-        }
-    }
-
-    suspend fun setPartiallySolvedContestPolicy(policy: PartiallySolvedContestPolicy) {
-        context.settingsDataStore.edit { prefs ->
-            prefs[IcePreferenceKeys.PARTIALLY_SOLVED_CONTEST_POLICY] = policy.name
-        }
-    }
-
-    suspend fun setHideSolvedInContestLadder(hide: Boolean) {
-        context.settingsDataStore.edit { prefs ->
-            prefs[IcePreferenceKeys.HIDE_SOLVED_IN_CONTEST_LADDER] = hide
-        }
-    }
-
-    suspend fun resetContestLadderProgress() {
-        context.settingsDataStore.edit { prefs ->
-            prefs.remove(IcePreferenceKeys.CONTEST_LADDER_CURSORS_JSON)
-            prefs.remove(IcePreferenceKeys.HAS_COMPLETED_CONTEST_PRACTICE_SETUP)
-        }
-    }
-
-    private fun parseCategoryCursors(raw: String?): Map<ContestLadderCategory, ContestCategoryCursor> {
-        if (raw.isNullOrBlank()) return emptyMap()
-        return runCatching {
-            val decoded = cursorJson.decodeFromString<Map<String, ContestCategoryCursor>>(raw)
-            decoded.mapNotNull { (key, value) ->
-                ContestLadderCategory.fromName(key)?.let { it to value }
-            }.toMap()
-        }.getOrDefault(emptyMap())
-    }
-
-    private fun encodeCategoryCursors(cursors: Map<ContestLadderCategory, ContestCategoryCursor>): String {
-        val stringMap = cursors.entries.associate { (k, v) -> k.name to v }
-        return cursorJson.encodeToString(stringMap)
-    }
-
     companion object {
         const val CURRENT_PROBLEMSET_LANG_VERSION = 1
-        private val cursorJson = Json { ignoreUnknownKeys = true }
     }
 }

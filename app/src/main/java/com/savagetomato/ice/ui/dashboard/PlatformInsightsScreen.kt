@@ -38,11 +38,14 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.savagetomato.ice.data.repository.IceRepository
+import com.savagetomato.ice.domain.model.ThemeMode
+import com.savagetomato.ice.ui.theme.IceTheme
 import com.savagetomato.ice.domain.model.Platform
 import com.savagetomato.ice.ui.components.LocalLinkOpenMode
 import com.savagetomato.ice.ui.components.openExternalUrl
@@ -407,5 +410,18 @@ private fun InsightsHeroHeaderCard(
                 )
             }
         }
+    }
+}
+
+@Preview(showBackground = true, widthDp = 412, heightDp = 860)
+@Composable
+private fun PlatformInsightsScreenPreview() {
+    IceTheme(themeMode = ThemeMode.DARK) {
+        PlatformInsightsScreen(
+            uiState = PlatformInsightsUiState(platform = Platform.CODEFORCES),
+            onSelectTimeframe = {},
+            onSyncTagCatalog = {},
+            onBack = {}
+        )
     }
 }

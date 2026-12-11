@@ -64,6 +64,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -73,6 +74,8 @@ import com.savagetomato.ice.data.repository.IceRepository
 import com.savagetomato.ice.domain.model.Contest
 import com.savagetomato.ice.domain.model.Platform
 import com.savagetomato.ice.domain.model.PlatformFilter
+import com.savagetomato.ice.domain.model.ThemeMode
+import com.savagetomato.ice.ui.theme.IceTheme
 import com.savagetomato.ice.domain.model.contestPageUrl
 import com.savagetomato.ice.notification.ContestNotificationScheduler
 import com.savagetomato.ice.ui.components.ConnectedButtonGroup
@@ -1080,5 +1083,35 @@ private fun formatCompactCountdown(remainingSeconds: Long): String {
         String.format(Locale.US, "%dd %02dh %02dm", days, hours, minutes)
     } else {
         String.format(Locale.US, "%02d:%02d:%02d", hours, minutes, seconds)
+    }
+}
+
+@Preview(showBackground = true, widthDp = 412)
+@Composable
+private fun HeroSpotlightContestCardPreview() {
+    IceTheme(themeMode = ThemeMode.DARK) {
+        val contest = Contest(
+            id = "cf_1950",
+            platform = Platform.CODEFORCES,
+            name = "Codeforces Round 950 (Div. 2)",
+            startTimeSeconds = System.currentTimeMillis() / 1000L + 7200L,
+            durationSeconds = 7200L,
+            registerUrl = "https://codeforces.com/contestRegistration/1950",
+            ratedRange = "Div. 2",
+            isReminderScheduled = true
+        )
+        val palette = selectDistinctSpotlightPalette(MaterialTheme.colorScheme.primary, 0)
+        HeroSpotlightContestCard(
+            item = ContestItemUiModel(
+                contest = contest,
+                ratingRangeLabel = "0 – 2100",
+                isOutOfRange = false,
+                warningMessage = null
+            ),
+            nowSeconds = System.currentTimeMillis() / 1000L,
+            tokens = palette.dark,
+            onRegisterClick = {},
+            onToggleReminder = {}
+        )
     }
 }

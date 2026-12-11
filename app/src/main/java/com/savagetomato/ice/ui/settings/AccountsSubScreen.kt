@@ -26,7 +26,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -41,6 +40,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.savagetomato.ice.domain.model.Platform
 import com.savagetomato.ice.ui.components.IceModalBottomSheet
+import com.savagetomato.ice.ui.components.rememberIceSheetState
 import com.savagetomato.ice.ui.components.SettingsNavRow
 import com.savagetomato.ice.ui.components.SettingsSectionHeader
 import com.savagetomato.ice.ui.components.SubScreenTopBar
@@ -119,7 +119,7 @@ internal fun AccountsSubScreen(
 
     val editingPlatform = showHandleDialogPlatform
     if (editingPlatform != null && uiState.editingPlatform == editingPlatform) {
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val sheetState = rememberIceSheetState()
         val scope = rememberCoroutineScope()
         val platformName = if (editingPlatform == Platform.CODEFORCES) "Codeforces" else "AtCoder"
         val placeholder = if (editingPlatform == Platform.CODEFORCES) "e.g. tourist" else "e.g. rng_58"

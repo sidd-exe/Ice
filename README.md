@@ -10,10 +10,10 @@
 
 **Stay cool. Climb faster. Own Codeforces & AtCoder.**
 
-Your competitive programming edge in one clean space — track rating arcs, grind full contest ladders, verify live judge ACs in a tap, and never sleep through another rated round.
+Your competitive programming edge in one clean space — track rating arcs, build daily practice sets, verify live judge ACs in a tap, and never sleep through another rated round.
 
 <p>
-  <img src="https://img.shields.io/badge/Version-0.0.2--alpha-006493?style=for-the-badge&logo=android&logoColor=white" alt="Version 0.0.2-alpha" />
+  <img src="https://img.shields.io/badge/Version-0.0.3--alpha-006493?style=for-the-badge&logo=android&logoColor=white" alt="Version 0.0.3-alpha" />
   <img src="https://img.shields.io/badge/Android-16%2B%20(API%2036)-006B5A?style=for-the-badge&logo=android&logoColor=white" alt="Android 16+" />
   <img src="https://img.shields.io/badge/Kotlin-2.2.10-6750A4?style=for-the-badge&logo=kotlin&logoColor=white" alt="Kotlin 2.2.10" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-9C3D58?style=for-the-badge&logo=gnu&logoColor=white" alt="License GPL-3.0" /></a>
@@ -38,13 +38,13 @@ Your competitive programming edge in one clean space — track rating arcs, grin
 <table>
   <tr>
     <td align="center"><b>Dashboard</b></td>
-    <td align="center"><b>Practice & Contest Ladder</b></td>
+    <td align="center"><b>Practice</b></td>
     <td align="center"><b>Contests & Spotlight</b></td>
     <td align="center"><b>Settings</b></td>
   </tr>
   <tr>
     <td align="center"><img src="docs/screenshots/dashboard.png" alt="Ice Dashboard showing Codeforces rating, sparkline, Bento stats, 365-day activity heatmap, and rating graph" width="210" /></td>
-    <td align="center"><img src="docs/screenshots/practice.png" alt="Ice Practice mode showing Contest Context Ribbon, goal progress header, and grouped Contest Ladder queue" width="210" /></td>
+    <td align="center"><img src="docs/screenshots/practice.png" alt="Ice Practice screenshot" width="210" /></td>
     <td align="center"><img src="docs/screenshots/contests.png" alt="Ice Contests screen with countdown spotlight, Out-of-Range pill, and upcoming timeline" width="210" /></td>
     <td align="center"><img src="docs/screenshots/settings.png" alt="Ice Settings hub" width="210" /></td>
   </tr>
@@ -66,10 +66,8 @@ Your competitive programming edge in one clean space — track rating arcs, grin
       </ul>
     </td>
     <td width="50%" valign="top">
-      <h3>🪜 Contest Ladder & Practice</h3>
+      <h3>🎯 Daily Practice</h3>
       <ul>
-        <li><b>Sequential Contest Ladder:</b> Work through every qualifying problem in order across <code>Div. 1–4</code>, <code>Educational</code>, <code>Global</code>, <code>ABC</code>, <code>ARC</code>, <code>AGC</code>, and <code>AHC</code> from any starting round.</li>
-        <li><b>Smart Skip Rules:</b> Automatically handles rounds you joined live, problems already solved out-of-contest, or partially completed contests.</li>
         <li><b>Smart Mix & Revisit Deck:</b> Build tailored daily sets by difficulty & topic tags, bookmark tough problems into flashcards, and verify live ACs in one tap or via pull-to-refresh.</li>
       </ul>
     </td>
@@ -80,7 +78,7 @@ Your competitive programming edge in one clean space — track rating arcs, grin
       <ul>
         <li><b>Complete Archives:</b> Browse synced Codeforces & AtCoder problem catalogs in English out of the box.</li>
         <li><b>Independent Filters:</b> Isolated Codeforces (37+ tags with inline search) and AtCoder category filters, fast instant search, and Table or List layouts.</li>
-        <li><b>Quick Actions:</b> Long-press any problem to inspect details, open in-app, or bookmark to your Revisit Deck.</li>
+        <li><b>Quick Actions:</b> Long-press any problem to inspect details or save it to Revisit. Browse saved problems by contest, rating, or tag.</li>
       </ul>
     </td>
     <td width="50%" valign="top">
@@ -127,7 +125,7 @@ Personalize **ice** across **12 curated Light & Dark palettes** plus optional An
 <summary><b>Tech Stack & Developer Documentation</b></summary>
 
 - **Stack:** Kotlin `2.2.10` • Jetpack Compose (Material 3) • Navigation Compose • Room • DataStore • WorkManager • Retrofit / OkHttp • Kotlinx Serialization • Jsoup • Haze
-- **[Architecture Guide](docs/ARCHITECTURE.md)** — Layering, per-tab backstacks, caching, Contest Ladder resolver, and notification pipeline
+- **[Architecture Guide](docs/ARCHITECTURE.md)** — Layering, per-tab backstacks, caching and notification pipeline
 - **[Contributing Guide](CONTRIBUTING.md)** — Setup, coding standards, PR checklist, and commit conventions
 - **[Engineering & Agent Guide](AGENTS.md)** — Full package map and design contracts
 

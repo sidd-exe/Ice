@@ -128,7 +128,7 @@ fun IceAppShell(
         onOpenPlatformInsights: (Platform) -> Unit
     ) -> Unit,
     platformInsightsContent: @Composable (platform: Platform, onBack: () -> Unit) -> Unit,
-    practiceTabContent: @Composable (NavHostController) -> Unit,
+    practiceTabContent: @Composable (NavHostController, Boolean, () -> Unit) -> Unit,
     contestsRootContent: @Composable () -> Unit,
     settingsTabContent: @Composable (NavHostController) -> Unit
 ) {
@@ -171,11 +171,15 @@ fun IceAppShell(
         settingsNavController.enableOnBackPressed(selectedTab == IceDestination.Settings)
     }
 
+    var showPracticeReminderTarget by rememberSaveable { mutableStateOf(false) }
+
     BackHandler(enabled = !canPopActiveTab && selectedTab != IceDestination.Dashboard) {
+        showPracticeReminderTarget = false
         selectedTab = IceDestination.Dashboard
     }
 
     val navigateToDestination: (IceDestination) -> Unit = { destination ->
+        showPracticeReminderTarget = false
         if (destination == selectedTab) {
             val controller = when (destination) {
                 IceDestination.Dashboard -> dashboardNavController
@@ -191,6 +195,7 @@ fun IceAppShell(
 
     LaunchedEffect(deepLinkDestination) {
         if (deepLinkDestination != null) {
+            showPracticeReminderTarget = deepLinkDestination == IceDestination.Practice
             selectedTab = deepLinkDestination
             val controller = when (deepLinkDestination) {
                 IceDestination.Dashboard -> dashboardNavController
@@ -366,7 +371,9 @@ fun IceAppShell(
                                 }
 
                                 IceDestination.Practice -> {
-                                    latestPracticeTab(practiceNavController)
+                                    latestPracticeTab(practiceNavController, showPracticeReminderTarget) {
+                                        showPracticeReminderTarget = false
+                                    }
                                 }
 
                                 IceDestination.Contests -> {

@@ -1,17 +1,11 @@
 package com.savagetomato.ice.domain.model
 
 import com.savagetomato.ice.data.preferences.AnimationFeel
-import com.savagetomato.ice.data.preferences.ContestCategoryCursor
-import com.savagetomato.ice.data.preferences.ContestLadderCategory
-import com.savagetomato.ice.data.preferences.ContestLadderPreferences
 import com.savagetomato.ice.data.preferences.HapticIntensity
 import com.savagetomato.ice.data.preferences.MotionHapticsPreferences
-import com.savagetomato.ice.data.preferences.PartiallySolvedContestPolicy
-import com.savagetomato.ice.data.preferences.ParticipatedContestPolicy
 import com.savagetomato.ice.data.preferences.PracticeGeneratorPreferences
 import com.savagetomato.ice.data.preferences.PracticePlatformScope
 import com.savagetomato.ice.data.preferences.PracticeReminderPreferences
-import com.savagetomato.ice.data.preferences.PracticeSourceMode
 import com.savagetomato.ice.data.preferences.RevisitOrder
 import com.savagetomato.ice.data.preferences.RevisitPreferences
 
@@ -66,15 +60,7 @@ data class UserSettings(
     val practiceReminderHour: Int = 19,
     val practiceReminderMinute: Int = 0,
     val practiceReminderDays: Set<Int> = PracticeReminderPreferences.DEFAULT_DAYS,
-    // Contest Order Practice Ladder
-    val practiceSourceMode: PracticeSourceMode = PracticeSourceMode.CONTEST_ORDER,
-    val hasCompletedContestPracticeSetup: Boolean = false,
-    val contestLadderCategories: Set<ContestLadderCategory> = emptySet(),
-    val activeContestLadderCategory: ContestLadderCategory? = null,
-    val contestCategoryCursors: Map<ContestLadderCategory, ContestCategoryCursor> = emptyMap(),
-    val participatedContestPolicy: ParticipatedContestPolicy = ParticipatedContestPolicy.UNSOLVED_ONLY,
-    val partiallySolvedContestPolicy: PartiallySolvedContestPolicy = PartiallySolvedContestPolicy.UNSOLVED_ONLY,
-    val hideSolvedInContestLadder: Boolean = true
+
 ) {
     val practiceGenerator: PracticeGeneratorPreferences
         get() = PracticeGeneratorPreferences(
@@ -113,15 +99,4 @@ data class UserSettings(
             hapticIntensity = hapticIntensity
         )
 
-    val contestLadder: ContestLadderPreferences
-        get() = ContestLadderPreferences(
-            sourceMode = practiceSourceMode,
-            hasCompletedSetup = hasCompletedContestPracticeSetup,
-            selectedCategories = contestLadderCategories,
-            activeCategory = activeContestLadderCategory,
-            categoryCursors = contestCategoryCursors,
-            participatedPolicy = participatedContestPolicy,
-            partiallySolvedPolicy = partiallySolvedContestPolicy,
-            hideSolvedInContestLadder = hideSolvedInContestLadder
-        )
 }

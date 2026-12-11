@@ -1,6 +1,12 @@
 package com.savagetomato.ice.ui.practice.training
 
+import android.content.res.Configuration
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -30,24 +36,27 @@ import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RangeSlider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,22 +65,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.savagetomato.ice.data.preferences.ContestCategoryCursor
-import com.savagetomato.ice.data.preferences.ContestLadderCategory
-import com.savagetomato.ice.data.preferences.ContestStartDirection
-import com.savagetomato.ice.data.preferences.PartiallySolvedContestPolicy
-import com.savagetomato.ice.data.preferences.ParticipatedContestPolicy
+import com.savagetomato.ice.data.preferences.PracticeGeneratorPreferences
 import com.savagetomato.ice.data.preferences.PracticePlatformScope
-import com.savagetomato.ice.data.preferences.PracticeSourceMode
-import com.savagetomato.ice.data.preferences.RevisitOrder
-import com.savagetomato.ice.domain.practice.ContestProgressionResolver
 import com.savagetomato.ice.data.repository.IceRepository
 import com.savagetomato.ice.di.AppContainer
+import com.savagetomato.ice.domain.model.ThemeMode
+import com.savagetomato.ice.ui.theme.IceTheme
 import com.savagetomato.ice.ui.components.ConnectedButtonGroup
 import com.savagetomato.ice.ui.components.IceModalBottomSheet
+import com.savagetomato.ice.ui.components.rememberIceSheetState
+import com.savagetomato.ice.ui.components.rememberControlledRangeSliderState
 import com.savagetomato.ice.ui.components.SettingsNavRow
 import com.savagetomato.ice.ui.components.SettingsSectionHeader
 import com.savagetomato.ice.ui.components.SettingsToggleRow
@@ -93,58 +100,35 @@ private enum class TagSheetMode(val title: String) {
 fun PracticeSettingsScreen(
     uiState: PracticeTrainingUiState,
     onBack: () -> Unit,
-    onSetQuestionCount: (Int) -> Unit,
-    onSetPlatformScope: (PracticePlatformScope) -> Unit,
-    onSetDifficultyRange: (Int, Int) -> Unit,
-    onSetAutoScaleToRating: (Boolean) -> Unit,
-    onSetSkipAttempted: (Boolean) -> Unit,
-    onSetIncludedTags: (Set<String>) -> Unit,
-    onSetExcludedTags: (Set<String>) -> Unit,
-    onSetShowRevisitSection: (Boolean) -> Unit,
-    onSetRevisitCount: (Int) -> Unit,
-    onSetRevisitDifficultyRange: (Int, Int) -> Unit,
-    onSetRevisitOrder: (RevisitOrder) -> Unit,
-    onSetPracticeReminderEnabled: (Boolean) -> Unit,
-    onSetPracticeReminderTime: (Int, Int) -> Unit,
-    onSetPracticeReminderDays: (Set<Int>) -> Unit,
+    onApplyFilters: ((PracticeGeneratorPreferences) -> Unit)? = null,
+    onSetQuestionCount: (Int) -> Unit = {},
+    onSetPlatformScope: (PracticePlatformScope) -> Unit = {},
+    onSetDifficultyRange: (Int, Int) -> Unit = { _, _ -> },
+    onSetAutoScaleToRating: (Boolean) -> Unit = {},
+    onSetSkipAttempted: (Boolean) -> Unit = {},
+    onSetIncludedTags: (Set<String>) -> Unit = {},
+    onSetExcludedTags: (Set<String>) -> Unit = {},
+    onSetPracticeReminderEnabled: (Boolean) -> Unit = {},
+    onSetPracticeReminderTime: (Int, Int) -> Unit = { _, _ -> },
+    onSetPracticeReminderDays: (Set<Int>) -> Unit = {},
     modifier: Modifier = Modifier,
-    onSetPracticeSourceMode: (PracticeSourceMode) -> Unit = {},
-    onSetContestLadderCategories: (Set<ContestLadderCategory>) -> Unit = {},
-    onSetContestCategoryCursor: (ContestLadderCategory, ContestCategoryCursor) -> Unit = { _, _ -> },
-    onSetParticipatedContestPolicy: (ParticipatedContestPolicy) -> Unit = {},
-    onSetPartiallySolvedContestPolicy: (PartiallySolvedContestPolicy) -> Unit = {},
-    onSetHideSolvedInContestLadder: (Boolean) -> Unit = {},
-    onResetContestLadderProgress: () -> Unit = {},
-    onSaveContestLadderSetup: (
-        Set<ContestLadderCategory>,
-        Map<ContestLadderCategory, ContestCategoryCursor>,
-        ParticipatedContestPolicy,
-        PartiallySolvedContestPolicy
-    ) -> Unit = { _, _, _, _ -> }
 ) {
     val bottomBarPadding = LocalBottomBarPadding.current
     val haptics = LocalIceHaptics.current
 
     val gen = uiState.generatorPrefs
-    val rev = uiState.revisitPrefs
     val rem = uiState.reminderPrefs
 
+    var draftGen by remember(uiState.generatorPrefs) { mutableStateOf(uiState.generatorPrefs) }
+    var showApplyConfirmDialog by remember { mutableStateOf(false) }
     var activeTagSheet by remember { mutableStateOf<TagSheetMode?>(null) }
     var showTimePicker by remember { mutableStateOf(false) }
-    var showLadderSetupSheet by remember { mutableStateOf(false) }
-    var pickerCategory by remember { mutableStateOf<ContestLadderCategory?>(null) }
 
-    val minBound = if (gen.platformScope == PracticePlatformScope.AC) 0f else 800f
-    val maxBound = if (gen.platformScope == PracticePlatformScope.AC) 3200f else 3500f
-    var genSliderRange by remember(gen.minDifficulty, gen.maxDifficulty, gen.platformScope) {
-        val start = gen.minDifficulty.toFloat().coerceIn(minBound, maxBound)
-        val end = gen.maxDifficulty.toFloat().coerceIn(start, maxBound)
-        mutableStateOf(start..end)
-    }
-
-    var revisitSliderRange by remember(rev.revisitMinDifficulty, rev.revisitMaxDifficulty) {
-        val start = rev.revisitMinDifficulty.toFloat().coerceIn(0f, 3500f)
-        val end = rev.revisitMaxDifficulty.toFloat().coerceIn(start, 3500f)
+    val minBound = if (draftGen.platformScope == PracticePlatformScope.AC) 0f else 800f
+    val maxBound = if (draftGen.platformScope == PracticePlatformScope.AC) 3200f else 3500f
+    var genSliderRange by remember(draftGen.minDifficulty, draftGen.maxDifficulty, draftGen.platformScope) {
+        val start = draftGen.minDifficulty.toFloat().coerceIn(minBound, maxBound)
+        val end = draftGen.maxDifficulty.toFloat().coerceIn(start, maxBound)
         mutableStateOf(start..end)
     }
 
@@ -169,177 +153,27 @@ fun PracticeSettingsScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            item(key = "header_contest_ladder") {
-                SettingsSectionHeader(title = "Contest Ladder")
-            }
-
-            item(key = "contest_ladder_cards") {
-                val ladder = uiState.contestLadderPrefs
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = groupedCardShape(0, 6),
-                        color = MaterialTheme.colorScheme.surfaceContainer
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(18.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Text(
-                                text = "Practice Source Mode",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            ConnectedButtonGroup(
-                                options = PracticeSourceMode.entries.map { it to it.label },
-                                selected = ladder.sourceMode,
-                                onSelect = {
-                                    haptics.tick()
-                                    onSetPracticeSourceMode(it)
-                                },
-                                showCheckIcon = false
-                            )
-                        }
-                    }
-
-                    SettingsNavRow(
-                        icon = Icons.Rounded.Schedule,
-                        title = "Categories & Starting Contests",
-                        subtitle = if (ladder.selectedCategories.isEmpty()) {
-                            "Tap to select contest categories"
-                        } else {
-                            ladder.selectedCategories.joinToString(", ") { it.displayName }
-                        },
-                        shape = groupedCardShape(1, 6),
-                        onClick = {
-                            haptics.click()
-                            showLadderSetupSheet = true
-                        }
-                    )
-
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = groupedCardShape(2, 6),
-                        color = MaterialTheme.colorScheme.surfaceContainer
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(18.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Text(
-                                text = "Participated Contests",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            ConnectedButtonGroup(
-                                options = ParticipatedContestPolicy.entries.map { it to it.label },
-                                selected = ladder.participatedPolicy,
-                                onSelect = {
-                                    haptics.tick()
-                                    onSetParticipatedContestPolicy(it)
-                                },
-                                showCheckIcon = false
-                            )
-                        }
-                    }
-
-                    SettingsToggleRow(
-                        title = "Hide Already Solved Problems",
-                        subtitle = "Exclude problems solved outside the contest",
-                        checked = ladder.hideSolvedInContestLadder,
-                        onCheckedChange = onSetHideSolvedInContestLadder,
-                        shape = groupedCardShape(3, 6)
-                    )
-
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = groupedCardShape(4, 6),
-                        color = MaterialTheme.colorScheme.surfaceContainer
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(18.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Text(
-                                text = "Partially Solved Contests",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            ConnectedButtonGroup(
-                                options = listOf(
-                                    PartiallySolvedContestPolicy.UNSOLVED_ONLY,
-                                    PartiallySolvedContestPolicy.SKIP_CONTEST
-                                ).map { it to it.label },
-                                selected = if (ladder.partiallySolvedPolicy == PartiallySolvedContestPolicy.SKIP_CONTEST) {
-                                    PartiallySolvedContestPolicy.SKIP_CONTEST
-                                } else {
-                                    PartiallySolvedContestPolicy.UNSOLVED_ONLY
-                                },
-                                onSelect = {
-                                    haptics.tick()
-                                    onSetPartiallySolvedContestPolicy(it)
-                                },
-                                showCheckIcon = false
-                            )
-                        }
-                    }
-
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = groupedCardShape(5, 6),
-                        color = MaterialTheme.colorScheme.surfaceContainer
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    haptics.click()
-                                    onResetContestLadderProgress()
-                                }
-                                .padding(horizontal = 18.dp, vertical = 14.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(
-                                    text = "Reset Contest Ladder Progress",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.error
-                                )
-                                Text(
-                                    text = "Clears per-category starting cursors",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
             item(key = "header_queue") {
                 SettingsSectionHeader(title = "Smart Mix Filters")
             }
 
             item(key = "queue_cards") {
-                val isSmartMix = uiState.contestLadderPrefs.sourceMode == PracticeSourceMode.RANDOM_UNSOLVED
-                val queueCardCount = if (isSmartMix) 5 else 4
+                val queueCardCount = 5
                 var cardIdx = 0
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    if (isSmartMix) {
-                        StepperRowCard(
-                            title = "Number of Questions",
-                            subtitle = "Problems generated per day",
-                            value = gen.questionCount,
-                            min = 1,
-                            max = 10,
-                            shape = groupedCardShape(cardIdx++, queueCardCount),
-                            onValueChange = {
-                                haptics.tick()
-                                onSetQuestionCount(it)
-                            }
-                        )
-                    }
+                    StepperRowCard(
+                        title = "Number of Questions",
+                        subtitle = "Problems generated per day",
+                        value = draftGen.questionCount,
+                        min = 1,
+                        max = 10,
+                        shape = groupedCardShape(cardIdx++, queueCardCount),
+                        onValueChange = { count ->
+                            haptics.tick()
+                            draftGen = draftGen.copy(questionCount = count)
+                            onSetQuestionCount(count)
+                        }
+                    )
 
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
@@ -363,10 +197,11 @@ fun PracticeSettingsScreen(
                                     PracticePlatformScope.CF to "CF",
                                     PracticePlatformScope.AC to "AC"
                                 ),
-                                selected = gen.platformScope,
-                                onSelect = {
+                                selected = draftGen.platformScope,
+                                onSelect = { scope ->
                                     haptics.click()
-                                    onSetPlatformScope(it)
+                                    draftGen = draftGen.copy(platformScope = scope)
+                                    onSetPlatformScope(scope)
                                 }
                             )
                         }
@@ -386,8 +221,11 @@ fun PracticeSettingsScreen(
                                 append(")")
                             }
                         },
-                        checked = gen.autoScaleToRating,
-                        onCheckedChange = onSetAutoScaleToRating,
+                        checked = draftGen.autoScaleToRating,
+                        onCheckedChange = { autoScale ->
+                            draftGen = draftGen.copy(autoScaleToRating = autoScale)
+                            onSetAutoScaleToRating(autoScale)
+                        },
                         shape = groupedCardShape(cardIdx++, queueCardCount)
                     )
 
@@ -422,7 +260,7 @@ fun PracticeSettingsScreen(
                                 )
                             }
                             RangeSlider(
-                                value = genSliderRange,
+                                state = rememberControlledRangeSliderState(genSliderRange, minBound..maxBound),
                                 onValueChange = { range ->
                                     val snappedStart = ((range.start / 100f).roundToInt() * 100f)
                                         .coerceIn(minBound, maxBound)
@@ -431,13 +269,12 @@ fun PracticeSettingsScreen(
                                     genSliderRange = snappedStart..snappedEnd
                                 },
                                 onValueChangeFinished = {
-                                    onSetDifficultyRange(
-                                        genSliderRange.start.roundToInt(),
-                                        genSliderRange.endInclusive.roundToInt()
-                                    )
+                                    val minD = genSliderRange.start.roundToInt()
+                                    val maxD = genSliderRange.endInclusive.roundToInt()
+                                    draftGen = draftGen.copy(minDifficulty = minD, maxDifficulty = maxD)
+                                    onSetDifficultyRange(minD, maxD)
                                 },
-                                valueRange = minBound..maxBound,
-                                enabled = !gen.autoScaleToRating
+                                enabled = !draftGen.autoScaleToRating
                             )
                         }
                     }
@@ -445,8 +282,11 @@ fun PracticeSettingsScreen(
                     SettingsToggleRow(
                         title = "Skip Attempted",
                         subtitle = "Exclude problems with failed attempts",
-                        checked = gen.skipAttempted,
-                        onCheckedChange = onSetSkipAttempted,
+                        checked = draftGen.skipAttempted,
+                        onCheckedChange = { skip ->
+                            draftGen = draftGen.copy(skipAttempted = skip)
+                            onSetSkipAttempted(skip)
+                        },
                         shape = groupedCardShape(cardIdx, queueCardCount)
                     )
                 }
@@ -462,10 +302,10 @@ fun PracticeSettingsScreen(
                     SettingsNavRow(
                         icon = Icons.AutoMirrored.Rounded.Label,
                         title = "Include Tags",
-                        subtitle = if (gen.includedTags.isEmpty()) {
+                        subtitle = if (draftGen.includedTags.isEmpty()) {
                             "Any tag (tap to choose from ${ALL_CODEFORCES_TAGS.size} tags)"
                         } else {
-                            "${gen.includedTags.size} selected: ${gen.includedTags.take(3).joinToString(", ")}"
+                            "${draftGen.includedTags.size} selected: ${draftGen.includedTags.take(3).joinToString(", ")}"
                         },
                         shape = groupedCardShape(0, 2),
                         onClick = { activeTagSheet = TagSheetMode.INCLUDE }
@@ -473,10 +313,10 @@ fun PracticeSettingsScreen(
                     SettingsNavRow(
                         icon = Icons.Rounded.Block,
                         title = "Exclude Tags",
-                        subtitle = if (gen.excludedTags.isEmpty()) {
+                        subtitle = if (draftGen.excludedTags.isEmpty()) {
                             "None excluded"
                         } else {
-                            "${gen.excludedTags.size} excluded: ${gen.excludedTags.take(3).joinToString(", ")}"
+                            "${draftGen.excludedTags.size} excluded: ${draftGen.excludedTags.take(3).joinToString(", ")}"
                         },
                         shape = groupedCardShape(1, 2),
                         onClick = { activeTagSheet = TagSheetMode.EXCLUDE }
@@ -484,112 +324,38 @@ fun PracticeSettingsScreen(
                 }
             }
 
-            item(key = "header_revisit") {
-                Spacer(modifier = Modifier.height(4.dp))
-                SettingsSectionHeader(title = "Revisit Queue")
-            }
-
-            item(key = "revisit_cards") {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    SettingsToggleRow(
-                        title = "Show Revisit Section",
-                        subtitle = "Display bookmarked revisit problems on Practice",
-                        checked = rev.showRevisitSection,
-                        onCheckedChange = onSetShowRevisitSection,
-                        shape = groupedCardShape(0, 4)
-                    )
-
-                    StepperRowCard(
-                        title = "Revisit Display Count",
-                        subtitle = "Maximum active revisit cards shown",
-                        value = rev.revisitCount,
-                        min = 1,
-                        max = 10,
-                        shape = groupedCardShape(1, 4),
-                        onValueChange = {
-                            haptics.tick()
-                            onSetRevisitCount(it)
-                        }
-                    )
-
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = groupedCardShape(2, 4),
-                        color = MaterialTheme.colorScheme.surfaceContainer
+            item(key = "apply_button_card") {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 18.dp, vertical = 14.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "Revisit Difficulty Range",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = "${revisitSliderRange.start.roundToInt()} – ${revisitSliderRange.endInclusive.roundToInt()}",
-                                    style = MaterialTheme.typography.labelLarge.copy(
-                                        fontWeight = FontWeight.Bold,
-                                        fontFeatureSettings = "tnum"
-                                    ),
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                            RangeSlider(
-                                value = revisitSliderRange,
-                                onValueChange = { range ->
-                                    val snappedStart = ((range.start / 100f).roundToInt() * 100f)
-                                        .coerceIn(0f, 3500f)
-                                    val snappedEnd = ((range.endInclusive / 100f).roundToInt() * 100f)
-                                        .coerceIn(snappedStart, 3500f)
-                                    revisitSliderRange = snappedStart..snappedEnd
-                                },
-                                onValueChangeFinished = {
-                                    onSetRevisitDifficultyRange(
-                                        revisitSliderRange.start.roundToInt(),
-                                        revisitSliderRange.endInclusive.roundToInt()
-                                    )
-                                },
-                                valueRange = 0f..3500f
-                            )
-                        }
-                    }
-
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = groupedCardShape(3, 4),
-                        color = MaterialTheme.colorScheme.surfaceContainer
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 18.dp, vertical = 14.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Revisit Order",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface
+                                text = "Apply Practice Queue Settings",
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
                             )
-                            ConnectedButtonGroup(
-                                options = listOf(
-                                    RevisitOrder.OLDEST to "Oldest",
-                                    RevisitOrder.HARDEST to "Hardest",
-                                    RevisitOrder.RANDOM to "Random"
-                                ),
-                                selected = rev.revisitOrder,
-                                onSelect = {
-                                    haptics.click()
-                                    onSetRevisitOrder(it)
-                                }
+                            Text(
+                                text = "${draftGen.questionCount} problem(s) • ${draftGen.platformScope.name}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                             )
+                        }
+                        androidx.compose.material3.Button(
+                            onClick = {
+                                haptics.click()
+                                showApplyConfirmDialog = true
+                            }
+                        ) {
+                            Text("Apply & Update")
                         }
                     }
                 }
@@ -685,16 +451,57 @@ fun PracticeSettingsScreen(
     }
 
     activeTagSheet?.let { mode ->
-        val selectedTags = if (mode == TagSheetMode.INCLUDE) gen.includedTags else gen.excludedTags
+        val selectedTags = if (mode == TagSheetMode.INCLUDE) draftGen.includedTags else draftGen.excludedTags
         CfTagSelectorSheet(
             title = mode.title,
             selectedTags = selectedTags,
             onDismiss = { activeTagSheet = null },
             onSelectionChange = { next ->
                 if (mode == TagSheetMode.INCLUDE) {
+                    draftGen = draftGen.copy(includedTags = next)
                     onSetIncludedTags(next)
                 } else {
+                    draftGen = draftGen.copy(excludedTags = next)
                     onSetExcludedTags(next)
+                }
+            }
+        )
+    }
+
+    if (showApplyConfirmDialog) {
+        AlertDialog(
+            onDismissRequest = { showApplyConfirmDialog = false },
+            icon = { Icon(Icons.Rounded.Tune, contentDescription = null) },
+            title = { Text("Apply Practice Filters?") },
+            text = {
+                Text(
+                    "Applying these updated settings will update your queue and generate ${draftGen.questionCount} question(s) matching your criteria."
+                )
+            },
+            confirmButton = {
+                androidx.compose.material3.Button(
+                    onClick = {
+                        haptics.click()
+                        showApplyConfirmDialog = false
+                        if (onApplyFilters != null) {
+                            onApplyFilters(draftGen)
+                        } else {
+                            onSetQuestionCount(draftGen.questionCount)
+                            onSetPlatformScope(draftGen.platformScope)
+                            onSetDifficultyRange(draftGen.minDifficulty, draftGen.maxDifficulty)
+                            onSetAutoScaleToRating(draftGen.autoScaleToRating)
+                            onSetSkipAttempted(draftGen.skipAttempted)
+                            onSetIncludedTags(draftGen.includedTags)
+                            onSetExcludedTags(draftGen.excludedTags)
+                        }
+                    }
+                ) {
+                    Text("Apply & Update Queue")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showApplyConfirmDialog = false }) {
+                    Text("Cancel")
                 }
             }
         )
@@ -727,39 +534,6 @@ fun PracticeSettingsScreen(
                 TextButton(onClick = { showTimePicker = false }) {
                     Text("Cancel")
                 }
-            }
-        )
-    }
-    if (showLadderSetupSheet) {
-        ContestLadderSetupSheet(
-            initialPrefs = uiState.contestLadderPrefs,
-            catalogContests = uiState.catalogContests,
-            hasCfHandle = uiState.cfHandle.isNotBlank(),
-            hasAcHandle = uiState.acHandle.isNotBlank(),
-            onDismiss = { showLadderSetupSheet = false },
-            onSave = { categories, cursors, participated, partial ->
-                showLadderSetupSheet = false
-                onSaveContestLadderSetup(categories, cursors, participated, partial)
-            }
-        )
-    }
-
-    pickerCategory?.let { targetCat ->
-        val cursor = uiState.contestLadderPrefs.categoryCursors[targetCat] ?: ContestCategoryCursor()
-        val ordered = remember(uiState.catalogContests, targetCat, cursor.direction) {
-            ContestProgressionResolver.orderedContestsForCategory(
-                contests = uiState.catalogContests,
-                category = targetCat,
-                direction = cursor.direction
-            )
-        }
-        ContestPickerDialog(
-            categoryName = targetCat.displayName,
-            contests = ordered,
-            onDismiss = { pickerCategory = null },
-            onSelectContest = { contest ->
-                onSetContestCategoryCursor(targetCat, cursor.copy(currentContestId = contest.id))
-                pickerCategory = null
             }
         )
     }
@@ -859,28 +633,14 @@ fun PracticeSettingsRoute(
     PracticeSettingsScreen(
         uiState = uiState,
         onBack = onBack,
-        onSetQuestionCount = viewModel::setQuestionCount,
-        onSetPlatformScope = viewModel::setPlatformScope,
-        onSetDifficultyRange = viewModel::setDifficultyRange,
-        onSetAutoScaleToRating = viewModel::setAutoScaleToRating,
-        onSetSkipAttempted = viewModel::setSkipAttempted,
-        onSetIncludedTags = viewModel::setIncludedTags,
-        onSetExcludedTags = viewModel::setExcludedTags,
-        onSetShowRevisitSection = viewModel::setShowRevisitSection,
-        onSetRevisitCount = viewModel::setRevisitCount,
-        onSetRevisitDifficultyRange = viewModel::setRevisitDifficultyRange,
-        onSetRevisitOrder = viewModel::setRevisitOrder,
+        onApplyFilters = { updated ->
+            viewModel.applyGeneratorPreferencesAndReroll(updated) {
+                onBack()
+            }
+        },
         onSetPracticeReminderEnabled = viewModel::setPracticeReminderEnabled,
         onSetPracticeReminderTime = viewModel::setPracticeReminderTime,
         onSetPracticeReminderDays = viewModel::setPracticeReminderDays,
-        onSetPracticeSourceMode = viewModel::setPracticeSourceMode,
-        onSetContestLadderCategories = viewModel::setContestLadderCategories,
-        onSetContestCategoryCursor = viewModel::setContestCategoryCursor,
-        onSetParticipatedContestPolicy = viewModel::setParticipatedContestPolicy,
-        onSetPartiallySolvedContestPolicy = viewModel::setPartiallySolvedContestPolicy,
-        onSetHideSolvedInContestLadder = viewModel::setHideSolvedInContestLadder,
-        onResetContestLadderProgress = viewModel::resetContestLadderProgress,
-        onSaveContestLadderSetup = viewModel::saveContestLadderSetup
     )
 }
 
@@ -892,7 +652,7 @@ private fun CfTagSelectorSheet(
     onDismiss: () -> Unit,
     onSelectionChange: (Set<String>) -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberIceSheetState()
     val haptics = LocalIceHaptics.current
     var search by remember { mutableStateOf("") }
 
@@ -1023,5 +783,21 @@ private fun CfTagSelectorSheet(
                 Text("Done")
             }
         }
+    }
+}
+
+@Preview(showBackground = true, widthDp = 412, heightDp = 820,
+    uiMode = Configuration.UI_MODE_NIGHT_YES or Configuration.UI_MODE_TYPE_NORMAL
+)
+@Composable
+private fun PracticeSettingsScreenPreview() {
+    IceTheme(themeMode = ThemeMode.DARK) {
+        PracticeSettingsScreen(
+            uiState = PracticeTrainingUiState(),
+            onBack = {},
+            onSetPracticeReminderEnabled = {},
+            onSetPracticeReminderTime = { _, _ -> },
+            onSetPracticeReminderDays = {}
+        )
     }
 }

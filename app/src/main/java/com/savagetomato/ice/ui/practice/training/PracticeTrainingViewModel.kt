@@ -4,31 +4,22 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.savagetomato.ice.data.local.CatalogContestEntity
-import com.savagetomato.ice.data.local.ProfileEntity
-import com.savagetomato.ice.data.local.RatingPointEntity
-import com.savagetomato.ice.data.local.SolvedProblemEntity
+import com.savagetomato.ice.data.local.AttemptedProblemEntity
 import com.savagetomato.ice.data.local.CatalogProblemEntity
 import com.savagetomato.ice.data.local.PracticeHistoryEntity
 import com.savagetomato.ice.data.local.PracticeQueueEntity
+import com.savagetomato.ice.data.local.ProfileEntity
 import com.savagetomato.ice.data.local.RevisitProblemEntity
-import com.savagetomato.ice.data.preferences.ContestCategoryCursor
-import com.savagetomato.ice.data.preferences.ContestLadderCategory
-import com.savagetomato.ice.data.preferences.ContestLadderPreferences
-import com.savagetomato.ice.data.preferences.PartiallySolvedContestPolicy
-import com.savagetomato.ice.data.preferences.ParticipatedContestPolicy
+import com.savagetomato.ice.data.local.SolvedProblemEntity
 import com.savagetomato.ice.data.preferences.PracticeGeneratorPreferences
 import com.savagetomato.ice.data.preferences.PracticePlatformScope
 import com.savagetomato.ice.data.preferences.PracticeReminderPreferences
-import com.savagetomato.ice.data.preferences.PracticeSourceMode
-import com.savagetomato.ice.data.preferences.RevisitOrder
-import com.savagetomato.ice.data.preferences.RevisitPreferences
+import com.savagetomato.ice.data.preferences.RevisitViewOptions
 import com.savagetomato.ice.data.remote.KenkooooSubmissionDto
 import com.savagetomato.ice.data.repository.IceRepository
 import com.savagetomato.ice.di.AppContainer
 import com.savagetomato.ice.domain.model.Platform
 import com.savagetomato.ice.domain.model.PracticeProblem
-import com.savagetomato.ice.domain.practice.ContestProgressionResolver
 import com.savagetomato.ice.domain.util.runSuspendCatching
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -67,20 +58,12 @@ sealed interface TrainingFeedbackEvent {
 data class PracticeTrainingUiState(
     val todayDate: String = LocalDate.now().toString(),
     val queueItems: List<PracticeQueueEntity> = emptyList(),
-    val revisitItems: List<RevisitProblemEntity> = emptyList(),
     val activeRevisitProblemIds: Set<String> = emptySet(),
+    val solvedProblemIds: Set<String> = emptySet(),
+    val attemptedProblemIds: Set<String> = emptySet(),
     val historyItems: List<PracticeHistoryEntity> = emptyList(),
     val generatorPrefs: PracticeGeneratorPreferences = PracticeGeneratorPreferences(),
-    val revisitPrefs: RevisitPreferences = RevisitPreferences(),
     val reminderPrefs: PracticeReminderPreferences = PracticeReminderPreferences(),
-    val contestLadderPrefs: ContestLadderPreferences = ContestLadderPreferences(),
-    val contestQueueItems: List<PracticeQueueEntity> = emptyList(),
-    val activeContestId: String? = null,
-    val activeContestTitle: String? = null,
-    val activeContestAllProblemsCount: Int = 0,
-    val activeContestSolvedCount: Int = 0,
-    val hasNextContest: Boolean = false,
-    val catalogContests: List<CatalogContestEntity> = emptyList(),
     val showDifficulty: Boolean = true,
     val cfHandle: String = "",
     val acHandle: String = "",
@@ -107,10 +90,22 @@ class PracticeTrainingViewModel(
     private val catalogContestDao = container.database.catalogContestDao()
     private val catalogProblemDao = container.database.catalogProblemDao()
     private val solvedProblemDao = container.database.solvedProblemDao()
-    private val ratingPointDao = container.database.ratingPointDao()
     private val attemptedProblemDao = container.database.attemptedProblemDao()
     private val profileDao = container.database.profileDao()
     private val settingsDataStore = container.settingsDataStore
+    val savedRevisit = revisitProblemDao.observeAll()
+    val revisitContests = catalogContestDao.observeAll()
+    val showProblemset = settingsDataStore.showProblemsetFlow
+    val revisitView = settingsDataStore.revisitViewFlow
+
+    fun setShowProblemset(value: Boolean) {
+        viewModelScope.launch { settingsDataStore.setShowProblemset(value) }
+    }
+
+    fun setRevisitView(options: RevisitViewOptions) {
+        viewModelScope.launch { settingsDataStore.setRevisitView(options) }
+    }
+
     private val codeforcesApi = container.codeforcesApi
     private val kenkooooApi = container.kenkooooApi
 
@@ -136,34 +131,6 @@ class PracticeTrainingViewModel(
         DaoBundle(date, queue, revisit, history, profiles)
     }
 
-    private val ladderCatalogBundleFlow = combine(
-        catalogContestDao.observeAll(),
-        catalogProblemDao.observeAll(),
-        solvedProblemDao.observeAll(),
-        ratingPointDao.observeAll(),
-        settingsDataStore.cfParticipatedContestIdsFlow
-    ) { contests, problems, solved, ratings, cfParticipated ->
-        val problemsByContest = problems.groupBy { it.contestId }
-        val solvedIds = solved.mapTo(HashSet(solved.size)) { it.id }
-        val participatedIds = buildSet(ratings.size * 2 + cfParticipated.size * 2) {
-            ratings.forEach { point ->
-                add(point.contestId)
-                val prefix = if (point.platform == Platform.CODEFORCES.name) "cf_" else "ac_"
-                add("$prefix${point.contestId}")
-            }
-            cfParticipated.forEach { cid ->
-                add(cid)
-                add("cf_$cid")
-            }
-        }
-        LadderCatalogBundle(
-            contests = contests,
-            problemsByContest = problemsByContest,
-            solvedIds = solvedIds,
-            participatedContestIds = participatedIds
-        )
-    }.flowOn(Dispatchers.Default)
-
     private val statusBundleFlow = combine(
         verifyingIds,
         recentlyVerifiedIds,
@@ -174,84 +141,31 @@ class PracticeTrainingViewModel(
         StatusBundle(verifying, recent, generating, autoVerifying, refreshing)
     }
 
+    private val judgeCacheFlow = combine(
+        solvedProblemDao.observeAll(),
+        attemptedProblemDao.observeAll()
+    ) { solved, attempted ->
+        solved.mapTo(HashSet()) { it.id } to attempted.mapTo(HashSet()) { it.id }
+    }
+
     val uiState: StateFlow<PracticeTrainingUiState> = combine(
         daoBundleFlow,
-        ladderCatalogBundleFlow,
+        judgeCacheFlow,
         settingsDataStore.settingsFlow,
         statusBundleFlow
-    ) { daos, ladderCatalog, settings, status ->
+    ) { daos, judgeCache, settings, status ->
         val cfProfile = daos.profiles.find { it.platform == Platform.CODEFORCES.name }
         val acProfile = daos.profiles.find { it.platform == Platform.ATCODER.name }
-        val filteredRevisit = PracticeQueueSelector.selectRevisitProblems(
-            activeRevisit = daos.revisit,
-            preferences = settings.revisit
-        )
-
-        val ladderPrefs = settings.contestLadder
-        val activeCategory = ladderPrefs.activeCategory
-            ?.takeIf { it in ladderPrefs.selectedCategories }
-            ?: ladderPrefs.selectedCategories.firstOrNull()
-
-        val solvedProblemIds = buildSet(
-            ladderCatalog.solvedIds.size + daos.history.size + daos.queue.size
-        ) {
-            addAll(ladderCatalog.solvedIds)
-            daos.history.forEach { add(it.problemId) }
-            daos.queue.filter { it.verified }.forEach { add(it.problemId) }
-        }
-
-        val progression = if (activeCategory != null) {
-            val cursor = ladderPrefs.categoryCursors[activeCategory] ?: ContestCategoryCursor()
-            ContestProgressionResolver.resolveActiveContest(
-                contests = ladderCatalog.contests,
-                problemsByContestId = ladderCatalog.problemsByContest,
-                category = activeCategory,
-                cursor = cursor,
-                solvedProblemIds = solvedProblemIds,
-                participatedContestIds = ladderCatalog.participatedContestIds,
-                participatedPolicy = ladderPrefs.participatedPolicy,
-                partiallySolvedPolicy = ladderPrefs.partiallySolvedPolicy,
-                hideSolvedProblems = ladderPrefs.hideSolvedInContestLadder
-            )
-        } else {
-            null
-        }
-
-        val contestQueueItems = progression?.visibleProblems?.mapIndexed { idx, problem ->
-            PracticeQueueEntity(
-                id = "LADDER_${problem.id}",
-                assignedDate = daos.todayDate,
-                platform = problem.platform,
-                problemId = problem.id,
-                contestId = problem.rawContestId,
-                problemIndex = problem.problemIndex,
-                title = problem.title,
-                difficulty = problem.rating,
-                tagsCsv = problem.tagsCsv,
-                url = problem.url,
-                verified = problem.id in solvedProblemIds,
-                verifiedAtMillis = null,
-                orderIndex = idx
-            )
-        }.orEmpty()
 
         PracticeTrainingUiState(
             todayDate = daos.todayDate,
             queueItems = daos.queue,
-            revisitItems = filteredRevisit,
             activeRevisitProblemIds = daos.revisit.mapTo(HashSet()) { it.problemId },
+            solvedProblemIds = judgeCache.first,
+            attemptedProblemIds = judgeCache.second,
             historyItems = daos.history,
             generatorPrefs = settings.practiceGenerator,
-            revisitPrefs = settings.revisit,
             reminderPrefs = settings.practiceReminder,
-            contestLadderPrefs = ladderPrefs.copy(activeCategory = activeCategory),
-            contestQueueItems = contestQueueItems,
-            activeContestId = progression?.contest?.id,
-            activeContestTitle = progression?.contest?.title,
-            activeContestAllProblemsCount = progression?.allContestProblemsCount ?: 0,
-            activeContestSolvedCount = progression?.solvedInContestCount ?: 0,
-            hasNextContest = progression?.nextContestId != null,
-            catalogContests = ladderCatalog.contests,
             showDifficulty = settings.showProblemDifficultyByDefault,
             cfHandle = settings.cfHandle,
             acHandle = settings.acHandle,
@@ -318,7 +232,6 @@ class PracticeTrainingViewModel(
             syncCurrentDate()
             isRefreshingFlow.value = true
             try {
-                val previousUnverifiedLadder = uiState.value.contestQueueItems.filter { !it.verified }
                 val settings = settingsDataStore.getSettings()
                 val syncErrors = mutableListOf<String>()
 
@@ -328,11 +241,9 @@ class PracticeTrainingViewModel(
                             repository.syncAll(force = true)
                         }
                         val needCfCatalog = settings.cfHandle.isNotBlank() ||
-                            settings.practicePlatformScope != PracticePlatformScope.AC ||
-                            settings.contestLadderCategories.any { it.platform == Platform.CODEFORCES }
+                            settings.practicePlatformScope != PracticePlatformScope.AC
                         val needAcCatalog = settings.acHandle.isNotBlank() ||
-                            settings.practicePlatformScope != PracticePlatformScope.CF ||
-                            settings.contestLadderCategories.any { it.platform == Platform.ATCODER }
+                            settings.practicePlatformScope != PracticePlatformScope.CF
 
                         val cfCatalogDeferred = if (needCfCatalog) {
                             async { repository.syncPracticeCatalog(Platform.CODEFORCES, force = true) }
@@ -353,14 +264,8 @@ class PracticeTrainingViewModel(
                     }
                 }
 
-                val verifiedCount = verifyAllQueuesAndRevisit(
-                    forceFullCheck = true,
-                    previousUnverifiedLadder = previousUnverifiedLadder
-                )
-
-                if (settings.practiceSourceMode == PracticeSourceMode.RANDOM_UNSOLVED) {
-                    ensureTodayQueueGenerated()
-                }
+                val verifiedCount = verifyAllQueuesAndRevisit(forceFullCheck = true)
+                ensureTodayQueueGenerated()
 
                 if (verifiedCount == 0) {
                     if (syncErrors.isNotEmpty() && syncErrors.size >= 2) {
@@ -389,9 +294,15 @@ class PracticeTrainingViewModel(
 
     suspend fun ensureTodayQueueGenerated() {
         val liveDate = syncCurrentDate()
+        val prefs = settingsDataStore.getSettings().practiceGenerator
         val existing = practiceQueueDao.getByDate(liveDate)
-        if (existing.isNotEmpty()) return
-        generateQueueProblems(replaceUnverified = false)
+        val plan = computeQueueResizePlan(existing = existing, targetCount = prefs.questionCount)
+        if (plan.trimIds.isNotEmpty()) {
+            practiceQueueDao.deleteByIds(plan.trimIds)
+        }
+        if (plan.appendCount > 0) {
+            generateQueueProblems(replaceUnverified = false, overridePrefs = prefs)
+        }
     }
 
     fun rerollUnsolved() {
@@ -400,13 +311,33 @@ class PracticeTrainingViewModel(
         }
     }
 
-    private suspend fun generateQueueProblems(replaceUnverified: Boolean) {
+    fun applyGeneratorPreferencesAndReroll(
+        newPrefs: PracticeGeneratorPreferences,
+        onComplete: () -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            settingsDataStore.setPracticeQuestionCount(newPrefs.questionCount)
+            settingsDataStore.setPracticePlatformScope(newPrefs.platformScope)
+            settingsDataStore.setPracticeDifficultyRange(newPrefs.minDifficulty, newPrefs.maxDifficulty)
+            settingsDataStore.setPracticeAutoScaleToRating(newPrefs.autoScaleToRating)
+            settingsDataStore.setPracticeSkipAttempted(newPrefs.skipAttempted)
+            settingsDataStore.setPracticeIncludedTags(newPrefs.includedTags)
+            settingsDataStore.setPracticeExcludedTags(newPrefs.excludedTags)
+            generateQueueProblems(replaceUnverified = true, overridePrefs = newPrefs)
+            _feedbackEvents.tryEmit(TrainingFeedbackEvent.InfoMessage("Practice queue updated with new filters"))
+            onComplete()
+        }
+    }
+
+    private suspend fun generateQueueProblems(
+        replaceUnverified: Boolean,
+        overridePrefs: PracticeGeneratorPreferences? = null,
+    ) {
         if (isGeneratingQueue.value) return
         isGeneratingQueue.value = true
         try {
             val liveDate = syncCurrentDate()
-            val settings = settingsDataStore.getSettings()
-            val prefs = settings.practiceGenerator
+            val prefs = overridePrefs ?: settingsDataStore.getSettings().practiceGenerator
 
             ensureCatalogsLoaded(prefs.platformScope)
 
@@ -519,76 +450,83 @@ class PracticeTrainingViewModel(
 
     fun verifyQueueProblem(item: PracticeQueueEntity) {
         if (item.verified || item.id in verifyingIds.value) return
-        viewModelScope.launch {
-            verifyingIds.update { it + item.id }
-            try {
-                val settings = settingsDataStore.getSettings()
-                val platform = Platform.valueOf(item.platform)
-                val handle = when (platform) {
-                    Platform.CODEFORCES -> settings.cfHandle.trim()
-                    Platform.ATCODER -> settings.acHandle.trim()
-                }
-                if (handle.isBlank()) {
-                    val label = if (platform == Platform.CODEFORCES) "Codeforces" else "AtCoder"
-                    _feedbackEvents.emit(
-                        TrainingFeedbackEvent.VerifiedRejected(
-                            "Connect your $label handle in Settings first!"
-                        )
-                    )
-                    return@launch
-                }
-
-                val isSolved = checkProblemSolvedOnJudge(platform, handle, item.problemId)
-                if (isSolved) {
-                    val liveDate = syncCurrentDate()
-                    val now = System.currentTimeMillis()
-                    if (!item.id.startsWith("LADDER_")) {
-                        practiceQueueDao.updateVerified(item.id, true, now)
-                    }
-                    practiceHistoryDao.insert(
-                        PracticeHistoryEntity(
-                            id = "DAILY_${item.problemId}_$liveDate",
-                            problemId = item.problemId,
-                            platform = item.platform,
-                            title = item.title,
-                            difficulty = item.difficulty,
-                            tagsCsv = item.tagsCsv,
-                            url = item.url,
-                            source = "DAILY_PRACTICE",
-                            completedAtMillis = now,
-                            completedDate = liveDate
-                        )
-                    )
-                    recentlyVerifiedIds.update { it + item.id }
-                    _feedbackEvents.emit(TrainingFeedbackEvent.VerifiedSuccess)
-                } else {
-                    _feedbackEvents.emit(
-                        TrainingFeedbackEvent.VerifiedRejected(
-                            "No accepted submission found yet for @$handle — solve it on the judge first!"
-                        )
-                    )
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (t: Throwable) {
-                _feedbackEvents.emit(
-                    TrainingFeedbackEvent.VerifiedRejected(
-                        t.message ?: "Verification failed. Check your connection and try again."
-                    )
+        verifyProblemAgainstJudge(
+            verifyingKey = item.id,
+            platformName = item.platform,
+            problemId = item.problemId,
+            title = item.title,
+            difficulty = item.difficulty,
+        ) { liveDate, now ->
+            practiceQueueDao.updateVerified(item.id, true, now)
+            practiceHistoryDao.insert(
+                PracticeHistoryEntity(
+                    id = "DAILY_${item.problemId}_$liveDate",
+                    problemId = item.problemId,
+                    platform = item.platform,
+                    title = item.title,
+                    difficulty = item.difficulty,
+                    tagsCsv = item.tagsCsv,
+                    url = item.url,
+                    source = "DAILY_PRACTICE",
+                    completedAtMillis = now,
+                    completedDate = liveDate
                 )
-            } finally {
-                verifyingIds.update { it - item.id }
-            }
+            )
+            recentlyVerifiedIds.update { it + item.id }
+            _feedbackEvents.emit(TrainingFeedbackEvent.VerifiedSuccess)
         }
     }
 
-    fun verifyRevisitProblem(item: RevisitProblemEntity) {
-        if (item.mastered || item.problemId in verifyingIds.value) return
+    fun verifyOrToggleRevisit(item: RevisitProblemEntity) {
+        if (item.mastered) {
+            viewModelScope.launch {
+                revisitProblemDao.updateMastered(item.problemId, false, System.currentTimeMillis())
+                _feedbackEvents.emit(TrainingFeedbackEvent.InfoMessage("Moved back to To review"))
+            }
+            return
+        }
+        if (item.problemId in verifyingIds.value) return
+        verifyProblemAgainstJudge(
+            verifyingKey = item.problemId,
+            platformName = item.platform,
+            problemId = item.problemId,
+            title = item.title,
+            difficulty = item.difficulty,
+        ) { liveDate, now ->
+            revisitProblemDao.updateMastered(item.problemId, true, now)
+            practiceHistoryDao.insert(
+                PracticeHistoryEntity(
+                    id = "REVISIT_${item.problemId}_$now",
+                    problemId = item.problemId,
+                    platform = item.platform,
+                    title = item.title,
+                    difficulty = item.difficulty,
+                    tagsCsv = item.tagsCsv,
+                    url = item.url,
+                    source = "REVISIT",
+                    completedAtMillis = now,
+                    completedDate = liveDate
+                )
+            )
+            recentlyVerifiedIds.update { it + item.problemId }
+            _feedbackEvents.emit(TrainingFeedbackEvent.VerifiedSuccess)
+            _feedbackEvents.emit(TrainingFeedbackEvent.InfoMessage("Verified AC & marked mastered!"))
+        }
+    }
+
+    private fun verifyProblemAgainstJudge(
+        verifyingKey: String,
+        platformName: String,
+        problemId: String,
+        title: String,
+        difficulty: Int?,
+        onSolved: suspend (liveDate: String, nowMillis: Long) -> Unit,
+    ) {
         viewModelScope.launch {
-            verifyingIds.update { it + item.problemId }
+            verifyingIds.update { it + verifyingKey }
             try {
                 val settings = settingsDataStore.getSettings()
-                val platform = Platform.valueOf(item.platform)
+                val platform = Platform.valueOf(platformName)
                 val handle = when (platform) {
                     Platform.CODEFORCES -> settings.cfHandle.trim()
                     Platform.ATCODER -> settings.acHandle.trim()
@@ -603,33 +541,26 @@ class PracticeTrainingViewModel(
                     return@launch
                 }
 
-                val isSolved = checkProblemSolvedOnJudge(platform, handle, item.problemId)
-                if (isSolved) {
-                    val liveDate = syncCurrentDate()
-                    val now = System.currentTimeMillis()
-                    revisitProblemDao.updateMastered(item.problemId, true, now)
-                    practiceHistoryDao.insert(
-                        PracticeHistoryEntity(
-                            id = "REVISIT_${item.problemId}_$now",
-                            problemId = item.problemId,
-                            platform = item.platform,
-                            title = item.title,
-                            difficulty = item.difficulty,
-                            tagsCsv = item.tagsCsv,
-                            url = item.url,
-                            source = "REVISIT",
-                            completedAtMillis = now,
-                            completedDate = liveDate
+                when (checkProblemStatusOnJudge(platform, handle, problemId, title, difficulty)) {
+                    JudgeProblemStatus.SOLVED -> {
+                        val liveDate = syncCurrentDate()
+                        val now = System.currentTimeMillis()
+                        onSolved(liveDate, now)
+                    }
+                    JudgeProblemStatus.ATTEMPTED -> {
+                        _feedbackEvents.emit(
+                            TrainingFeedbackEvent.VerifiedRejected(
+                                "Tried earlier by @$handle (not AC yet) — solve it on the judge first!"
+                            )
                         )
-                    )
-                    recentlyVerifiedIds.update { it + item.problemId }
-                    _feedbackEvents.emit(TrainingFeedbackEvent.VerifiedSuccess)
-                } else {
-                    _feedbackEvents.emit(
-                        TrainingFeedbackEvent.VerifiedRejected(
-                            "No accepted submission found yet for @$handle — solve it on the judge first!"
+                    }
+                    JudgeProblemStatus.UNTRIED -> {
+                        _feedbackEvents.emit(
+                            TrainingFeedbackEvent.VerifiedRejected(
+                                "No submission found yet for @$handle — solve it on the judge first!"
+                            )
                         )
-                    )
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -640,27 +571,20 @@ class PracticeTrainingViewModel(
                     )
                 )
             } finally {
-                verifyingIds.update { it - item.problemId }
+                verifyingIds.update { it - verifyingKey }
             }
         }
     }
 
     suspend fun autoVerifyRecentSubmissions(force: Boolean = false) {
-        val visibleLadder = uiState.value.contestQueueItems.filter { !it.verified }
-        verifyAllQueuesAndRevisit(
-            forceFullCheck = force,
-            previousUnverifiedLadder = visibleLadder
-        )
+        verifyAllQueuesAndRevisit(forceFullCheck = force)
     }
 
-    private suspend fun verifyAllQueuesAndRevisit(
-        forceFullCheck: Boolean,
-        previousUnverifiedLadder: List<PracticeQueueEntity>
-    ): Int {
+    private suspend fun verifyAllQueuesAndRevisit(forceFullCheck: Boolean): Int {
         if (isAutoVerifying.value) return 0
         val unverifiedQueue = practiceQueueDao.getAllUnverified()
-        val activeRevisit = revisitProblemDao.getActive()
-        if (!forceFullCheck && unverifiedQueue.isEmpty() && activeRevisit.isEmpty() && previousUnverifiedLadder.isEmpty()) {
+        val activeRevisit = revisitProblemDao.getPendingVerification()
+        if (!forceFullCheck && unverifiedQueue.isEmpty() && activeRevisit.isEmpty()) {
             return 0
         }
 
@@ -672,60 +596,64 @@ class PracticeTrainingViewModel(
         val needsCf = cfHandle.isNotBlank() && (
             forceFullCheck ||
                 unverifiedQueue.any { it.platform == Platform.CODEFORCES.name } ||
-                activeRevisit.any { it.platform == Platform.CODEFORCES.name } ||
-                previousUnverifiedLadder.any { it.platform == Platform.CODEFORCES.name }
+                activeRevisit.any { it.platform == Platform.CODEFORCES.name }
             )
         val needsAc = acHandle.isNotBlank() && (
             forceFullCheck ||
                 unverifiedQueue.any { it.platform == Platform.ATCODER.name } ||
-                activeRevisit.any { it.platform == Platform.ATCODER.name } ||
-                previousUnverifiedLadder.any { it.platform == Platform.ATCODER.name }
+                activeRevisit.any { it.platform == Platform.ATCODER.name }
             )
 
         isAutoVerifying.value = true
         try {
-            val recentLiveIds = if (needsCf || needsAc) {
+            val liveResults = if (needsCf || needsAc) {
                 withContext(Dispatchers.IO) {
                     coroutineScope {
                         val cfDeferred = if (needsCf) {
-                            async<Set<String>> {
-                                runSuspendCatching { fetchRecentCfSolvedIds(cfHandle, count = if (forceFullCheck) 200 else 100) }
-                                    .getOrDefault(emptySet())
+                            async {
+                                runSuspendCatching { fetchRecentCfSubmissions(cfHandle, count = if (forceFullCheck) 200 else 100) }
+                                    .getOrNull()
                             }
                         } else null
                         val acDeferred = if (needsAc) {
-                            async<Set<String>> {
-                                runSuspendCatching { fetchRecentAcSolvedIds(acHandle) }
-                                    .getOrDefault(emptySet())
+                            async {
+                                runSuspendCatching { fetchRecentAcSubmissions(acHandle) }
+                                    .getOrNull()
                             }
                         } else null
 
-                        buildSet {
-                            cfDeferred?.await()?.let { addAll(it) }
-                            acDeferred?.await()?.let { addAll(it) }
-                        }
+                        val cfSnap = cfDeferred?.await()
+                        val acSnap = acDeferred?.await()
+                        persistJudgeSnapshots(cfSnap, acSnap)
+                        JudgeSubmissionsSnapshot(
+                            solvedIds = buildSet {
+                                cfSnap?.solvedIds?.let { addAll(it) }
+                                acSnap?.solvedIds?.let { addAll(it) }
+                            },
+                            attemptedIds = buildSet {
+                                cfSnap?.attemptedIds?.let { addAll(it) }
+                                acSnap?.attemptedIds?.let { addAll(it) }
+                            }
+                        )
                     }
                 }
             } else {
-                emptySet()
+                JudgeSubmissionsSnapshot()
             }
 
-            val solvedIds = buildSet(dbSolvedIds.size + recentLiveIds.size) {
+            val solvedIds = buildSet(dbSolvedIds.size + liveResults.solvedIds.size) {
                 addAll(dbSolvedIds)
-                addAll(recentLiveIds)
+                addAll(liveResults.solvedIds)
             }
             lastAutoVerifyElapsedMs = System.currentTimeMillis()
             if (solvedIds.isEmpty()) return 0
 
             val completedDate = syncCurrentDate()
             val now = System.currentTimeMillis()
-            val existingHistoryIds = practiceHistoryDao.observeAll().first().mapTo(HashSet()) { it.problemId }
             val result = PracticeQueueSelector.resolveQueueVerifications(
                 unverifiedQueue = unverifiedQueue,
-                unverifiedLadderItems = previousUnverifiedLadder,
                 activeRevisit = activeRevisit,
                 solvedIds = solvedIds,
-                existingHistoryProblemIds = existingHistoryIds,
                 nowMillis = now,
                 forceFullCheck = forceFullCheck
             )
@@ -749,26 +677,8 @@ class PracticeTrainingViewModel(
                 recentlyVerifiedIds.update { it + item.id }
             }
 
-            result.verifiedLadderItems.forEach { item ->
-                practiceHistoryDao.insert(
-                    PracticeHistoryEntity(
-                        id = "DAILY_${item.problemId}_$completedDate",
-                        problemId = item.problemId,
-                        platform = item.platform,
-                        title = item.title,
-                        difficulty = item.difficulty,
-                        tagsCsv = item.tagsCsv,
-                        url = item.url,
-                        source = "DAILY_PRACTICE",
-                        completedAtMillis = now,
-                        completedDate = completedDate
-                    )
-                )
-                recentlyVerifiedIds.update { it + item.id }
-            }
-
             result.masteredRevisitItems.forEach { item ->
-                revisitProblemDao.updateMastered(item.problemId, true, now)
+                if (revisitProblemDao.markAutomaticallyMastered(item.problemId, now) == 0) return@forEach
                 practiceHistoryDao.insert(
                     PracticeHistoryEntity(
                         id = "REVISIT_${item.problemId}_$now",
@@ -806,34 +716,86 @@ class PracticeTrainingViewModel(
         }
     }
 
-    private suspend fun checkProblemSolvedOnJudge(
+    private suspend fun checkProblemStatusOnJudge(
         platform: Platform,
         handle: String,
-        problemId: String
-    ): Boolean = withContext(Dispatchers.IO) {
-        when (platform) {
-            Platform.CODEFORCES -> problemId in fetchRecentCfSolvedIds(handle)
-            Platform.ATCODER -> problemId in fetchRecentAcSolvedIds(handle)
+        problemId: String,
+        title: String,
+        difficulty: Int?,
+    ): JudgeProblemStatus = withContext(Dispatchers.IO) {
+        val snapshot = when (platform) {
+            Platform.CODEFORCES -> fetchRecentCfSubmissions(handle, count = 200)
+            Platform.ATCODER -> fetchRecentAcSubmissions(handle)
+        }
+        if (platform == Platform.CODEFORCES) {
+            persistJudgeSnapshots(cfSnap = snapshot, acSnap = null)
+        } else {
+            persistJudgeSnapshots(cfSnap = null, acSnap = snapshot)
+        }
+        val dbSolvedIds = solvedProblemDao.observeAll().first().mapTo(HashSet()) { it.id }
+        val dbAttemptedIds = attemptedProblemDao.observeByPlatform(platform.name).first()
+            .mapTo(HashSet()) { it.id }
+
+        val status = evaluateJudgeProblemStatus(
+            problemId = problemId,
+            liveSnapshot = snapshot,
+            dbSolvedIds = dbSolvedIds,
+            dbAttemptedIds = dbAttemptedIds,
+        )
+        if (status == JudgeProblemStatus.SOLVED && problemId !in dbSolvedIds) {
+            solvedProblemDao.insertAll(
+                listOf(
+                    SolvedProblemEntity(
+                        id = problemId,
+                        platform = platform.name,
+                        problemName = title,
+                        rating = difficulty,
+                        solvedAtSeconds = System.currentTimeMillis() / 1000L,
+                    )
+                )
+            )
+        }
+        status
+    }
+
+    private suspend fun persistJudgeSnapshots(
+        cfSnap: JudgeSubmissionsSnapshot?,
+        acSnap: JudgeSubmissionsSnapshot?,
+    ) {
+        val attemptsToInsert = buildList {
+            cfSnap?.attemptedIds?.forEach { id ->
+                add(AttemptedProblemEntity(id = id, platform = Platform.CODEFORCES.name))
+            }
+            acSnap?.attemptedIds?.forEach { id ->
+                add(AttemptedProblemEntity(id = id, platform = Platform.ATCODER.name))
+            }
+        }
+        if (attemptsToInsert.isNotEmpty()) {
+            attemptedProblemDao.insertAll(attemptsToInsert)
         }
     }
 
-    private suspend fun fetchRecentCfSolvedIds(handle: String, count: Int = 100): Set<String> {
+    private suspend fun fetchRecentCfSubmissions(handle: String, count: Int = 100): JudgeSubmissionsSnapshot {
         val response = codeforcesApi.getUserStatus(handle = handle, from = 1, count = count)
         if (response.status != "OK" || response.result == null) {
             throw IllegalStateException(response.comment ?: "Codeforces API error")
         }
-        return response.result
-            .asSequence()
-            .filter { it.verdict == "OK" }
-            .mapNotNull { sub ->
-                val cid = sub.problem.contestId ?: sub.contestId ?: return@mapNotNull null
-                "cf_${cid}_${sub.problem.index}"
+        val solved = hashSetOf<String>()
+        val attempted = hashSetOf<String>()
+        response.result.forEach { sub ->
+            val cid = sub.problem.contestId ?: sub.contestId ?: return@forEach
+            val id = "cf_${cid}_${sub.problem.index}"
+            if (sub.verdict == "OK") {
+                solved.add(id)
+            } else if (!sub.verdict.isNullOrBlank()) {
+                attempted.add(id)
             }
-            .toSet()
+        }
+        return JudgeSubmissionsSnapshot(solvedIds = solved, attemptedIds = attempted - solved)
     }
 
-    private suspend fun fetchRecentAcSolvedIds(handle: String): Set<String> =
-        fetchRecentAcSolvedIdsFromBatches(
+    private suspend fun fetchRecentAcSubmissions(handle: String): JudgeSubmissionsSnapshot =
+        fetchRecentAcSubmissionsFromBatches(
             fetchBatch = { fromSecond ->
                 kenkooooApi.getUserSubmissions(user = handle, fromSecond = fromSecond)
             }
@@ -891,55 +853,32 @@ class PracticeTrainingViewModel(
         }
     }
 
-    fun removeRevisitProblem(problemId: String) {
+    suspend fun removeRevisitForUndo(problemId: String): RevisitProblemEntity? =
+        revisitProblemDao.removeForUndo(problemId)
+
+    suspend fun restoreRevisit(item: RevisitProblemEntity) {
+        revisitProblemDao.restoreIfMissing(item)
+    }
+
+    fun applyPracticeFilters(
+        prefs: PracticeGeneratorPreferences,
+        onApplied: () -> Unit = {},
+    ) {
         viewModelScope.launch {
-            revisitProblemDao.deleteByProblemId(problemId)
+            val normalized = prefs.copy(
+                questionCount = prefs.questionCount.coerceIn(1, 10),
+                minDifficulty = minOf(prefs.minDifficulty, prefs.maxDifficulty),
+                maxDifficulty = maxOf(prefs.minDifficulty, prefs.maxDifficulty),
+            )
+            settingsDataStore.updatePracticeGeneratorPreferences(normalized)
+            generateQueueProblems(replaceUnverified = true, overridePrefs = normalized)
+            _feedbackEvents.emit(
+                TrainingFeedbackEvent.InfoMessage(
+                    "Filters applied — Practice updated (${normalized.questionCount} questions)"
+                )
+            )
+            onApplied()
         }
-    }
-
-    // Settings mutations
-    fun setQuestionCount(count: Int) {
-        viewModelScope.launch { settingsDataStore.setPracticeQuestionCount(count) }
-    }
-
-    fun setPlatformScope(scope: PracticePlatformScope) {
-        viewModelScope.launch { settingsDataStore.setPracticePlatformScope(scope) }
-    }
-
-    fun setDifficultyRange(min: Int, max: Int) {
-        viewModelScope.launch { settingsDataStore.setPracticeDifficultyRange(min, max) }
-    }
-
-    fun setAutoScaleToRating(enabled: Boolean) {
-        viewModelScope.launch { settingsDataStore.setPracticeAutoScaleToRating(enabled) }
-    }
-
-    fun setSkipAttempted(enabled: Boolean) {
-        viewModelScope.launch { settingsDataStore.setPracticeSkipAttempted(enabled) }
-    }
-
-    fun setIncludedTags(tags: Set<String>) {
-        viewModelScope.launch { settingsDataStore.setPracticeIncludedTags(tags) }
-    }
-
-    fun setExcludedTags(tags: Set<String>) {
-        viewModelScope.launch { settingsDataStore.setPracticeExcludedTags(tags) }
-    }
-
-    fun setShowRevisitSection(enabled: Boolean) {
-        viewModelScope.launch { settingsDataStore.setShowRevisitSection(enabled) }
-    }
-
-    fun setRevisitCount(count: Int) {
-        viewModelScope.launch { settingsDataStore.setRevisitCount(count) }
-    }
-
-    fun setRevisitDifficultyRange(min: Int, max: Int) {
-        viewModelScope.launch { settingsDataStore.setRevisitDifficultyRange(min, max) }
-    }
-
-    fun setRevisitOrder(order: RevisitOrder) {
-        viewModelScope.launch { settingsDataStore.setRevisitOrder(order) }
     }
 
     fun setPracticeReminderEnabled(enabled: Boolean) {
@@ -963,128 +902,6 @@ class PracticeTrainingViewModel(
         }
     }
 
-    // Contest Order Practice Ladder mutations
-    fun setPracticeSourceMode(mode: PracticeSourceMode) {
-        viewModelScope.launch {
-            settingsDataStore.setPracticeSourceMode(mode)
-            if (mode == PracticeSourceMode.CONTEST_ORDER) {
-                ensureContestLadderCatalogsLoaded()
-            }
-        }
-    }
-
-    fun ensureContestLadderCatalogsLoaded() {
-        viewModelScope.launch(Dispatchers.IO) {
-            val settings = settingsDataStore.getSettings()
-            if (settings.cfHandle.isNotBlank() || settings.contestLadderCategories.any { it.platform == Platform.CODEFORCES }) {
-                if (catalogContestDao.countByPlatform(Platform.CODEFORCES.name) == 0) {
-                    repository.syncPracticeCatalog(Platform.CODEFORCES, force = false)
-                }
-            }
-            if (settings.acHandle.isNotBlank() || settings.contestLadderCategories.any { it.platform == Platform.ATCODER }) {
-                if (catalogContestDao.countByPlatform(Platform.ATCODER.name) == 0) {
-                    repository.syncPracticeCatalog(Platform.ATCODER, force = false)
-                }
-            }
-        }
-    }
-
-    fun saveContestLadderSetup(
-        categories: Set<ContestLadderCategory>,
-        cursors: Map<ContestLadderCategory, ContestCategoryCursor>,
-        participatedPolicy: ParticipatedContestPolicy,
-        partiallySolvedPolicy: PartiallySolvedContestPolicy
-    ) {
-        viewModelScope.launch {
-            settingsDataStore.saveContestLadderSetup(
-                categories = categories,
-                cursors = cursors,
-                participatedPolicy = participatedPolicy,
-                partiallySolvedPolicy = partiallySolvedPolicy
-            )
-            ensureContestLadderCatalogsLoaded()
-        }
-    }
-
-    fun setContestLadderCategories(categories: Set<ContestLadderCategory>) {
-        viewModelScope.launch {
-            settingsDataStore.setContestLadderCategories(categories)
-            ensureContestLadderCatalogsLoaded()
-        }
-    }
-
-    fun selectActiveContestCategory(category: ContestLadderCategory) {
-        viewModelScope.launch {
-            settingsDataStore.setActiveContestLadderCategory(category)
-        }
-    }
-
-    fun cycleActiveContestCategory() {
-        val state = uiState.value.contestLadderPrefs
-        val list = state.selectedCategories.toList()
-        if (list.size <= 1) return
-        val currentIdx = list.indexOf(state.activeCategory).coerceAtLeast(0)
-        val next = list[(currentIdx + 1) % list.size]
-        selectActiveContestCategory(next)
-    }
-
-    fun setContestCategoryCursor(
-        category: ContestLadderCategory,
-        cursor: ContestCategoryCursor
-    ) {
-        viewModelScope.launch {
-            settingsDataStore.setContestCategoryCursor(category, cursor)
-        }
-    }
-
-    fun advanceToNextContest() {
-        val state = uiState.value
-        val activeCategory = state.contestLadderPrefs.activeCategory ?: return
-        val currentContestId = state.activeContestId ?: return
-        viewModelScope.launch {
-            val cursor = state.contestLadderPrefs.categoryCursors[activeCategory] ?: ContestCategoryCursor()
-            val ordered = ContestProgressionResolver.orderedContestsForCategory(
-                contests = state.catalogContests,
-                category = activeCategory,
-                direction = cursor.direction
-            )
-            val currentIdx = ordered.indexOfFirst { it.id == currentContestId }
-            val nextContest = if (currentIdx >= 0 && currentIdx + 1 < ordered.size) {
-                ordered[currentIdx + 1]
-            } else null
-
-            if (nextContest != null) {
-                settingsDataStore.setContestCategoryCursor(
-                    activeCategory,
-                    cursor.copy(currentContestId = nextContest.id)
-                )
-            } else {
-                _feedbackEvents.tryEmit(
-                    TrainingFeedbackEvent.InfoMessage("Reached the end of ${activeCategory.displayName}")
-                )
-            }
-        }
-    }
-
-    fun setParticipatedContestPolicy(policy: ParticipatedContestPolicy) {
-        viewModelScope.launch { settingsDataStore.setParticipatedContestPolicy(policy) }
-    }
-
-    fun setPartiallySolvedContestPolicy(policy: PartiallySolvedContestPolicy) {
-        viewModelScope.launch { settingsDataStore.setPartiallySolvedContestPolicy(policy) }
-    }
-
-    fun setHideSolvedInContestLadder(hide: Boolean) {
-        viewModelScope.launch { settingsDataStore.setHideSolvedInContestLadder(hide) }
-    }
-
-    fun resetContestLadderProgress() {
-        viewModelScope.launch {
-            settingsDataStore.resetContestLadderProgress()
-            _feedbackEvents.tryEmit(TrainingFeedbackEvent.InfoMessage("Contest ladder progress reset"))
-        }
-    }
-
     private data class DaoBundle(
         val todayDate: String,
         val queue: List<PracticeQueueEntity>,
@@ -1093,7 +910,57 @@ class PracticeTrainingViewModel(
         val profiles: List<ProfileEntity>
     )
 
+    enum class JudgeProblemStatus {
+        SOLVED,
+        ATTEMPTED,
+        UNTRIED
+    }
+
+    data class JudgeSubmissionsSnapshot(
+        val solvedIds: Set<String> = emptySet(),
+        val attemptedIds: Set<String> = emptySet(),
+    )
+
+    data class QueueResizePlan(
+        val trimIds: List<String>,
+        val appendCount: Int,
+    )
+
     companion object {
+        internal fun computeQueueResizePlan(
+            existing: List<PracticeQueueEntity>,
+            targetCount: Int,
+        ): QueueResizePlan {
+            val target = targetCount.coerceIn(1, 10)
+            return when {
+                existing.size < target -> QueueResizePlan(
+                    trimIds = emptyList(),
+                    appendCount = target - existing.size,
+                )
+                existing.size > target -> {
+                    val excess = existing.size - target
+                    val removable = existing
+                        .filter { !it.verified }
+                        .sortedByDescending { it.orderIndex }
+                        .take(excess)
+                        .map { it.id }
+                    QueueResizePlan(trimIds = removable, appendCount = 0)
+                }
+                else -> QueueResizePlan(trimIds = emptyList(), appendCount = 0)
+            }
+        }
+
+        internal fun evaluateJudgeProblemStatus(
+            problemId: String,
+            liveSnapshot: JudgeSubmissionsSnapshot,
+            dbSolvedIds: Set<String>,
+            dbAttemptedIds: Set<String>,
+        ): JudgeProblemStatus = when {
+            problemId in liveSnapshot.solvedIds || problemId in dbSolvedIds -> JudgeProblemStatus.SOLVED
+            problemId in liveSnapshot.attemptedIds || problemId in dbAttemptedIds -> JudgeProblemStatus.ATTEMPTED
+            else -> JudgeProblemStatus.UNTRIED
+        }
+
         internal fun millisUntilNextMidnight(nowZoned: ZonedDateTime): Long {
             val nextMidnight = nowZoned.toLocalDate().plusDays(1).atStartOfDay(nowZoned.zone)
             return Duration.between(nowZoned, nextMidnight).toMillis().coerceAtLeast(1_000L)
@@ -1117,11 +984,11 @@ class PracticeTrainingViewModel(
             return streak
         }
 
-        internal suspend fun fetchRecentAcSolvedIdsFromBatches(
+        internal suspend fun fetchRecentAcSubmissionsFromBatches(
             fetchBatch: suspend (Long) -> List<KenkooooSubmissionDto>,
             nowEpochSeconds: Long = System.currentTimeMillis() / 1000L,
             maxPages: Int = 5
-        ): Set<String> {
+        ): JudgeSubmissionsSnapshot {
             val thirtyDaysAgo = (nowEpochSeconds - 30L * 24L * 3600L).coerceAtLeast(0L)
             val all = mutableListOf<KenkooooSubmissionDto>()
             var fromSecond = thirtyDaysAgo
@@ -1134,20 +1001,25 @@ class PracticeTrainingViewModel(
                 if (maxEpoch < fromSecond) break
                 fromSecond = maxEpoch + 1L
             }
-            return all
-                .asSequence()
-                .filter { it.result == "AC" }
-                .map { "ac_${it.problemId}" }
-                .toSet()
+            val solved = hashSetOf<String>()
+            val attempted = hashSetOf<String>()
+            all.forEach { sub ->
+                val id = "ac_${sub.problemId}"
+                if (sub.result == "AC") solved.add(id) else attempted.add(id)
+            }
+            return JudgeSubmissionsSnapshot(solvedIds = solved, attemptedIds = attempted - solved)
         }
-    }
 
-    private data class LadderCatalogBundle(
-        val contests: List<CatalogContestEntity>,
-        val problemsByContest: Map<String, List<CatalogProblemEntity>>,
-        val solvedIds: Set<String>,
-        val participatedContestIds: Set<String>
-    )
+        internal suspend fun fetchRecentAcSolvedIdsFromBatches(
+            fetchBatch: suspend (Long) -> List<KenkooooSubmissionDto>,
+            nowEpochSeconds: Long = System.currentTimeMillis() / 1000L,
+            maxPages: Int = 5
+        ): Set<String> = fetchRecentAcSubmissionsFromBatches(
+            fetchBatch = fetchBatch,
+            nowEpochSeconds = nowEpochSeconds,
+            maxPages = maxPages
+        ).solvedIds
+    }
 
     private data class StatusBundle(
         val verifyingIds: Set<String>,

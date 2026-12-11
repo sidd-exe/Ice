@@ -34,6 +34,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -416,7 +417,9 @@ internal fun DebugSubScreen(
                         )
                     }
                     Slider(
-                        value = totalSeconds.toFloat(),
+                        state = remember { SliderState(totalSeconds.toFloat(), 0, 15f..600f) }.apply {
+                            value = totalSeconds.toFloat()
+                        },
                         onValueChange = { raw ->
                             val nextTotal = raw.roundToInt().coerceIn(15, 600)
                             totalSeconds = nextTotal
@@ -424,7 +427,6 @@ internal fun DebugSubScreen(
                                 elapsedSeconds = (nextTotal - 5).coerceAtLeast(0)
                             }
                         },
-                        valueRange = 15f..600f
                     )
 
                     val maxElapsed = (totalSeconds - 5).coerceAtLeast(1)
@@ -445,11 +447,14 @@ internal fun DebugSubScreen(
                         )
                     }
                     Slider(
-                        value = elapsedSeconds.coerceIn(0, maxElapsed).toFloat(),
+                        state = remember(maxElapsed) {
+                            SliderState(elapsedSeconds.toFloat(), 0, 0f..maxElapsed.toFloat())
+                        }.apply {
+                            value = elapsedSeconds.coerceIn(0, maxElapsed).toFloat()
+                        },
                         onValueChange = { raw ->
                             elapsedSeconds = raw.roundToInt().coerceIn(0, maxElapsed)
                         },
-                        valueRange = 0f..maxElapsed.toFloat()
                     )
                 }
             }

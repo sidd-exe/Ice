@@ -153,40 +153,33 @@ object PracticeQueueSelector {
 
     data class RefreshVerificationResult(
         val verifiedQueueItems: List<PracticeQueueEntity>,
-        val verifiedLadderItems: List<PracticeQueueEntity>,
         val masteredRevisitItems: List<RevisitProblemEntity>
     ) {
         val totalVerifiedCount: Int
-            get() = verifiedQueueItems.size + verifiedLadderItems.size + masteredRevisitItems.size
+            get() = verifiedQueueItems.size + masteredRevisitItems.size
     }
 
     /**
-     * Evaluates all pending Smart Mix queue items, Contest Ladder problems, and Revisit problems
+     * Evaluates all pending Smart Mix queue items and Revisit problems
      * against [solvedIds] to determine which items should be marked verified/mastered.
      */
     fun resolveQueueVerifications(
         unverifiedQueue: List<PracticeQueueEntity>,
-        unverifiedLadderItems: List<PracticeQueueEntity>,
         activeRevisit: List<RevisitProblemEntity>,
         solvedIds: Set<String>,
-        existingHistoryProblemIds: Set<String>,
         nowMillis: Long,
         forceFullCheck: Boolean
     ): RefreshVerificationResult {
         if (solvedIds.isEmpty()) {
-            return RefreshVerificationResult(emptyList(), emptyList(), emptyList())
+            return RefreshVerificationResult(emptyList(), emptyList())
         }
         val queueMatches = unverifiedQueue.filter { !it.verified && it.problemId in solvedIds }
-        val ladderMatches = unverifiedLadderItems.filter {
-            !it.verified && it.problemId in solvedIds && it.problemId !in existingHistoryProblemIds
-        }
         val revisitMatches = activeRevisit.filter { item ->
             val allowAge = forceFullCheck || (nowMillis - item.addedAtMillis > 5_000L)
             !item.mastered && item.problemId in solvedIds && allowAge
         }
         return RefreshVerificationResult(
             verifiedQueueItems = queueMatches,
-            verifiedLadderItems = ladderMatches,
             masteredRevisitItems = revisitMatches
         )
     }

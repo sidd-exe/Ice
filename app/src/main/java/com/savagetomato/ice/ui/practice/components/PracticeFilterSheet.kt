@@ -30,7 +30,6 @@ import androidx.compose.material3.RangeSlider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,6 +47,8 @@ import com.savagetomato.ice.domain.model.PracticeSortOrder
 import com.savagetomato.ice.domain.model.PracticeViewMode
 import com.savagetomato.ice.ui.components.ConnectedButtonGroup
 import com.savagetomato.ice.ui.components.IceModalBottomSheet
+import com.savagetomato.ice.ui.components.rememberIceSheetState
+import com.savagetomato.ice.ui.components.rememberControlledRangeSliderState
 import com.savagetomato.ice.ui.components.SettingsToggleRow
 import com.savagetomato.ice.ui.components.groupedCardShape
 import com.savagetomato.ice.ui.haptics.LocalIceHaptics
@@ -259,7 +260,7 @@ private fun PracticeFilterSheetContent(
     onReset: () -> Unit
 ) {
     val haptics = LocalIceHaptics.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberIceSheetState()
     val maxBound = if (platform == Platform.CODEFORCES) 3500f else 3200f
     val minBound = if (platform == Platform.CODEFORCES) 800f else 0f
     val sliderStart = (minRating?.toFloat() ?: minBound).coerceIn(minBound, maxBound)
@@ -389,7 +390,7 @@ private fun PracticeFilterSheetContent(
                     }
                 }
                 RangeSlider(
-                    value = sliderStart..sliderEnd,
+                    state = rememberControlledRangeSliderState(sliderStart..sliderEnd, minBound..maxBound),
                     onValueChange = { range ->
                         val minVal = range.start.roundToInt()
                         val maxVal = range.endInclusive.roundToInt()
@@ -398,7 +399,6 @@ private fun PracticeFilterSheetContent(
                             if (maxVal >= maxBound.toInt()) null else maxVal
                         )
                     },
-                    valueRange = minBound..maxBound
                 )
             }
 

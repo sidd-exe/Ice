@@ -27,7 +27,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.savagetomato.ice.domain.model.ThemeMode
+import com.savagetomato.ice.ui.theme.IceTheme
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
@@ -307,5 +310,15 @@ private fun SettingsHubContent(
                 onClick = { onOpenRoute(IceRoutes.SETTINGS_ABOUT) }
             )
         }
+    }
+}
+
+@Preview(showBackground = true, widthDp = 412, heightDp = 820)
+@Composable
+private fun SettingsScreenPreview() {
+    IceTheme(themeMode = ThemeMode.DARK) {
+        SettingsHubContent(
+            onOpenRoute = {}
+        )
     }
 }

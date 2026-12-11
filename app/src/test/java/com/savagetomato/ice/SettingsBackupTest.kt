@@ -1,14 +1,8 @@
 package com.savagetomato.ice
 
 import com.savagetomato.ice.data.preferences.AnimationFeel
-import com.savagetomato.ice.data.preferences.ContestCategoryCursor
-import com.savagetomato.ice.data.preferences.ContestLadderCategory
-import com.savagetomato.ice.data.preferences.ContestStartDirection
 import com.savagetomato.ice.data.preferences.HapticIntensity
-import com.savagetomato.ice.data.preferences.PartiallySolvedContestPolicy
-import com.savagetomato.ice.data.preferences.ParticipatedContestPolicy
 import com.savagetomato.ice.data.preferences.PracticePlatformScope
-import com.savagetomato.ice.data.preferences.PracticeSourceMode
 import com.savagetomato.ice.data.preferences.RevisitOrder
 import com.savagetomato.ice.domain.model.AcCategory
 import com.savagetomato.ice.domain.model.AutoSyncFrequency
@@ -27,6 +21,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SettingsBackupTest {
+
+    @Test
+    fun olderLadderFieldsDoNotPreventRestoringSmartMixSettings() {
+        val json = """
+            {"schemaVersion":1,"practiceQuestionCount":7,"practiceSourceMode":"CONTEST_ORDER",
+            "contestLadderCategories":["CF_DIV_2"],"contestCategoryCursors":{"CF_DIV_2":{"currentContestId":"cf_1"}}}
+        """.trimIndent()
+        assertEquals(7, SettingsBackupCodec.decode(json).getOrThrow().toUserSettings().practiceQuestionCount)
+    }
 
     @Test
     fun defaultSettingsUseGlacialIceAndLiveUpdates() {
@@ -86,19 +89,6 @@ class SettingsBackupTest {
             practiceReminderHour = 21,
             practiceReminderMinute = 15,
             practiceReminderDays = setOf(1, 3, 5),
-            practiceSourceMode = PracticeSourceMode.RANDOM_UNSOLVED,
-            hasCompletedContestPracticeSetup = true,
-            contestLadderCategories = setOf(ContestLadderCategory.CF_DIV_2, ContestLadderCategory.AC_ABC),
-            activeContestLadderCategory = ContestLadderCategory.AC_ABC,
-            contestCategoryCursors = mapOf(
-                ContestLadderCategory.CF_DIV_2 to ContestCategoryCursor(
-                    currentContestId = "cf_1950",
-                    direction = ContestStartDirection.OLDEST_TO_NEWEST
-                )
-            ),
-            participatedContestPolicy = ParticipatedContestPolicy.SKIP_CONTEST,
-            partiallySolvedContestPolicy = PartiallySolvedContestPolicy.SKIP_CONTEST,
-            hideSolvedInContestLadder = false
         )
 
         val encoded = SettingsBackupCodec.encode(original)
@@ -152,14 +142,7 @@ class SettingsBackupTest {
         assertEquals(original.practiceReminderHour, restored.practiceReminderHour)
         assertEquals(original.practiceReminderMinute, restored.practiceReminderMinute)
         assertEquals(original.practiceReminderDays, restored.practiceReminderDays)
-        assertEquals(original.practiceSourceMode, restored.practiceSourceMode)
-        assertEquals(original.hasCompletedContestPracticeSetup, restored.hasCompletedContestPracticeSetup)
-        assertEquals(original.contestLadderCategories, restored.contestLadderCategories)
-        assertEquals(original.activeContestLadderCategory, restored.activeContestLadderCategory)
-        assertEquals(original.contestCategoryCursors, restored.contestCategoryCursors)
-        assertEquals(original.participatedContestPolicy, restored.participatedContestPolicy)
-        assertEquals(original.partiallySolvedContestPolicy, restored.partiallySolvedContestPolicy)
-        assertEquals(original.hideSolvedInContestLadder, restored.hideSolvedInContestLadder)
+
     }
 
     @Test

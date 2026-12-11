@@ -64,9 +64,12 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.savagetomato.ice.domain.model.ThemeMode
+import com.savagetomato.ice.ui.theme.IceTheme
 import androidx.graphics.shapes.CornerRounding
 import androidx.graphics.shapes.RoundedPolygon
 import androidx.graphics.shapes.star
@@ -1265,5 +1268,25 @@ private fun formatBannerCountdown(seconds: Long, isLive: Boolean): String {
         days > 0L -> "${prefix}${days}d ${hours}h ${mins}m"
         hours > 0L -> "${prefix}${hours}h ${mins}m ${secs}s"
         else -> "${prefix}${mins}m ${secs}s"
+    }
+}
+
+@Preview(showBackground = true, widthDp = 412, heightDp = 860)
+@Composable
+private fun DashboardScreenPreview() {
+    IceTheme(themeMode = ThemeMode.DARK) {
+        DashboardScreen(
+            uiState = DashboardUiState(),
+            nowSeconds = 1700000000L,
+            onSelectFilter = {},
+            onRefresh = {},
+            onSelectDay = {},
+            onSelectRatingHeatmapDate = {},
+            onSelectRatingPoint = {},
+            onDismissError = {},
+            onDismissContestBanner = {},
+            onNavigateToSettings = {},
+            onNavigateToContests = {}
+        )
     }
 }

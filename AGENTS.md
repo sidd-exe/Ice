@@ -1,6 +1,6 @@
 # AGENTS.md — Canonical Engineering Guide for Ice
 
-> **Repository:** `ice` (`com.savagetomato.ice`) — `v0.0.2-alpha` (`versionCode = 2`)  
+> **Repository:** `ice` (`com.savagetomato.ice`) — `v0.0.3-alpha` (`versionCode = 3`)  
 > **Scope:** Authoritative architectural reference, conventions, and non-negotiable guardrails for AI coding agents and engineers working inside this repository.
 
 ---

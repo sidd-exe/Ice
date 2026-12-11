@@ -32,7 +32,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -52,6 +51,7 @@ import com.savagetomato.ice.BuildConfig
 import com.savagetomato.ice.R
 import com.savagetomato.ice.domain.model.AppLinks
 import com.savagetomato.ice.ui.components.IceModalBottomSheet
+import com.savagetomato.ice.ui.components.rememberIceSheetState
 import com.savagetomato.ice.ui.components.LocalLinkOpenMode
 import com.savagetomato.ice.ui.components.SettingsNavRow
 import com.savagetomato.ice.ui.components.SettingsSectionHeader
@@ -339,7 +339,7 @@ fun AboutSubScreen(
     }
 
     if (showLibrariesSheet) {
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val sheetState = rememberIceSheetState()
         IceModalBottomSheet(
             onDismissRequest = { showLibrariesSheet = false },
             sheetState = sheetState

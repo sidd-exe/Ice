@@ -90,10 +90,12 @@ class MainActivity : ComponentActivity() {
                                 onBack = onBack
                             )
                         },
-                        practiceTabContent = { practiceNavController ->
+                        practiceTabContent = { practiceNavController, showReminderTarget, onDismissReminderTarget ->
                             PracticeTabHost(
                                 navController = practiceNavController,
-                                repository = repository
+                                repository = repository,
+                                showReminderTarget = showReminderTarget,
+                                onDismissReminderTarget = onDismissReminderTarget
                             )
                         },
                         contestsRootContent = {

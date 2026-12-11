@@ -197,6 +197,9 @@ interface CatalogProblemDao {
 
 @Dao
 interface AttemptedProblemDao {
+    @Query("SELECT * FROM attempted_problems")
+    fun observeAll(): Flow<List<AttemptedProblemEntity>>
+
     @Query("SELECT * FROM attempted_problems WHERE platform = :platform")
     fun observeByPlatform(platform: String): Flow<List<AttemptedProblemEntity>>
 
@@ -243,6 +246,9 @@ interface PracticeQueueDao {
     @Query("DELETE FROM practice_queue WHERE assignedDate = :date AND verified = 0")
     suspend fun deleteUnverifiedByDate(date: String)
 
+    @Query("DELETE FROM practice_queue WHERE id IN (:ids)")
+    suspend fun deleteByIds(ids: List<String>)
+
     @Query("DELETE FROM practice_queue WHERE assignedDate = :date")
     suspend fun deleteByDate(date: String)
 
@@ -279,8 +285,8 @@ interface RevisitProblemDao {
     @Query("SELECT * FROM revisit_problems WHERE mastered = 0 ORDER BY addedAtMillis ASC")
     fun observeActive(): Flow<List<RevisitProblemEntity>>
 
-    @Query("SELECT * FROM revisit_problems WHERE mastered = 0 ORDER BY addedAtMillis ASC")
-    suspend fun getActive(): List<RevisitProblemEntity>
+    @Query("SELECT * FROM revisit_problems WHERE mastered = 0 AND masteredAtMillis IS NULL ORDER BY addedAtMillis ASC")
+    suspend fun getPendingVerification(): List<RevisitProblemEntity>
 
     @Query("SELECT EXISTS(SELECT 1 FROM revisit_problems WHERE problemId = :problemId)")
     fun observeExists(problemId: String): Flow<Boolean>
@@ -293,6 +299,33 @@ interface RevisitProblemDao {
 
     @Query("UPDATE revisit_problems SET mastered = :mastered, masteredAtMillis = :masteredAtMillis WHERE problemId = :problemId")
     suspend fun updateMastered(problemId: String, mastered: Boolean, masteredAtMillis: Long?)
+
+    // A timestamp on an unmastered bookmark records a manual override of automatic verification.
+    @Query("""
+        UPDATE revisit_problems
+        SET mastered = NOT mastered, masteredAtMillis = :changedAtMillis
+        WHERE problemId = :problemId
+    """)
+    suspend fun toggleMastered(problemId: String, changedAtMillis: Long)
+
+    @Query("""
+        UPDATE revisit_problems SET mastered = 1, masteredAtMillis = :now
+        WHERE problemId = :problemId AND mastered = 0 AND masteredAtMillis IS NULL
+    """)
+    suspend fun markAutomaticallyMastered(problemId: String, now: Long): Int
+
+    @Query("SELECT * FROM revisit_problems WHERE problemId = :problemId")
+    suspend fun getById(problemId: String): RevisitProblemEntity?
+
+    @Transaction
+    suspend fun removeForUndo(problemId: String): RevisitProblemEntity? {
+        val item = getById(problemId) ?: return null
+        deleteByProblemId(problemId)
+        return item
+    }
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun restoreIfMissing(item: RevisitProblemEntity)
 
     @Query("DELETE FROM revisit_problems WHERE problemId = :problemId")
     suspend fun deleteByProblemId(problemId: String)
