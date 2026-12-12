@@ -2,9 +2,16 @@
 
 ## Unreleased
 
-- Install Ice Dev alongside Ice and download debug APKs from successful `dev` and `main` builds.
-- Prepare version and changelog PRs, track milestones and publish signed builds from release tags.
-- Persist contest reminders independently of the upcoming contest cache; existing bells migrate with the database upgrade.
-- Preserve delayed work through contest syncs, and post countdowns without starting a background service.
-- Use exact alarms when Android grants access, with WorkManager as a fallback. Schedule the daily digest and practice reminders using local calendar time.
-- Adopt Hilt for app dependencies and add CI for Kotlin compilation and unit tests.
+## [0.0.4-alpha.1] - 2026-12-12
+
+### Reliability
+
+- Contest reminders survive contest-cache refreshes and preserve existing reminders during database upgrades.
+- Countdown notifications use exact alarms when permitted, with WorkManager as a fallback. The daily digest and practice reminders follow local time.
+- Sync saves related data together to prevent partial updates. Background workers limit retries and distinguish temporary failures from permanent ones.
+
+### Development and releases
+
+- Ice Dev installs alongside Ice and keeps a separate set of app data.
+- GitHub Actions builds debug APKs from `dev` and `main`, runs unit tests, and schedules lint, coverage, and Android 16 emulator checks.
+- Version preparation updates the changelog; release tags trigger signed APK and AAB publication once signing is configured.
