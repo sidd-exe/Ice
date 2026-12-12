@@ -46,7 +46,7 @@ private fun launchExternalBrowser(context: Context, uri: Uri) {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
         )
-    }
+    }.getOrNull()
 }
 
 fun resolveIs24Hour(context: Context, preference: TimeFormatPreference): Boolean = when (preference) {

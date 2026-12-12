@@ -1,17 +1,40 @@
 name: Bug report
 description: Report a problem with Ice
+title: "[Bug] "
+labels: ["type: bug"]
 body:
+  - type: markdown
+    attributes:
+      value: Check existing issues first. Remove private details from attachments. Report vulnerabilities through the [security policy](https://github.com/sidd-exe/Ice/security/policy).
+  - type: input
+    id: feature
+    attributes:
+      label: Affected screen or feature
+      placeholder: Practice → Revisit
+    validations:
+      required: true
   - type: textarea
     id: steps
     attributes:
-      label: What happened?
-      description: Include reproduction steps and the expected result.
+      label: Steps to reproduce
+      description: Start from opening Ice. Include platform, relevant settings and how often it happens.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Expected and actual behavior
+      value: |
+        Expected:
+
+        Actual:
     validations:
       required: true
   - type: input
     id: environment
     attributes:
       label: Ice version, device model, and Android version
+      description: Include the build number from About ice and whether this is Ice Dev.
     validations:
       required: true
   - type: textarea
@@ -19,3 +42,8 @@ body:
     attributes:
       label: Notification details (if relevant)
       description: Include the alert type, expected and actual times, and whether Ice was open. Remove handles and other private information from logs.
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Screenshots or relevant log lines
+      description: Crop unrelated notifications and remove identifiers. Do not upload settings exports.

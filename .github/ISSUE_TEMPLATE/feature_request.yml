@@ -1,10 +1,24 @@
 name: Feature request
 description: Suggest an improvement for Ice
+title: "[Idea] "
+labels: ["type: feature"]
 body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What gets in your way today?
+      description: Describe a specific situation and who is affected.
+    validations:
+      required: true
   - type: textarea
     id: proposal
     attributes:
       label: What would you like to do in Ice?
-      description: Describe the problem and the behavior that would help.
+      description: Walk through an example, including the result you would expect.
     validations:
       required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives or workarounds
+      description: What have you tried, and why doesn't it meet your needs?

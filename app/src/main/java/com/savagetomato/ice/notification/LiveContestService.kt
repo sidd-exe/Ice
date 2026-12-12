@@ -111,7 +111,7 @@ class LiveContestService : Service() {
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
             )
         } else {
-            runCatching { systemManager?.notify(notifId, initialNotification) }
+            runCatching { systemManager?.notify(notifId, initialNotification) }.getOrNull()
         }
 
         contestJobs.remove(resolvedContestId)?.cancel()

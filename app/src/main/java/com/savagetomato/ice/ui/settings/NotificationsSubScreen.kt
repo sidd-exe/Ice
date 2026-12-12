@@ -335,7 +335,7 @@ internal fun NotificationsSubScreen(
                             val intent = Intent(Settings.ACTION_APP_NOTIFICATION_PROMOTION_SETTINGS).apply {
                                 putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
                             }
-                            runCatching { context.startActivity(intent) }
+                            runCatching { context.startActivity(intent) }.getOrNull()
                         },
                     shape = promoShape,
                     color = MaterialTheme.colorScheme.errorContainer
