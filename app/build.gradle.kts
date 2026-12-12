@@ -26,6 +26,7 @@ android {
         debug {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-dev"
+            enableUnitTestCoverage = providers.gradleProperty("iceCoverage").orNull == "true"
         }
         release {
             optimization {

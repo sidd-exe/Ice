@@ -26,6 +26,10 @@ if metadata.exists() and os.environ.get("BUILD_APK") == "true":
     target = Path("dist") / f"Ice-{apk['versionName']}-{sha}.apk"
     target.parent.mkdir(exist_ok=True)
     shutil.copyfile(source, target)
-    print(f"**Ice Dev:** `{target.name}` · {target.stat().st_size / 2**20:.2f} MiB  ")
+    size = target.stat().st_size
+    print(f"**Ice Dev:** `{target.name}` · {size / 2**20:.2f} MiB ({size} bytes)  ")
+    baseline = os.environ.get("APK_BASELINE_BYTES", "")
+    if baseline.isdigit() and int(baseline) > 0:
+        print(f"Change from reference APK: {size / int(baseline) - 1:+.1%}  ")
     print(f"Android 16+ · `{os.environ['SIGNING']}`  ")
     print("Download and unzip the APK artifact below. Artifacts expire after 14 days.")

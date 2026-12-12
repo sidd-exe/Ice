@@ -39,6 +39,16 @@ Ice Dev has its own data; older debug installs under the production ID aren't mi
    This pipeline uses the same key for both outputs. A distinct Play upload
    key requires separate configuration before Play distribution.
 
+## Quality checks
+
+**Android quality** runs Mondays at 04:23 UTC on the default branch and on
+manual request. Download `android-quality` for lint, unit and coverage reports;
+`api-36-results` includes instrumentation results and startup samples. The
+emulator times are a smoke test, not a device benchmark. Optional repository
+Actions variables: set `ICE_STARTUP_LIMIT_MS` to fail a slow median after
+establishing a baseline, and `ICE_DEBUG_APK_BYTES` to compare each CI APK
+to a reference size from the summary. Release lint always gates publication.
+
 ## Plan and publish
 
 1. Run **Plan milestone** on `main` with a version and goal. It adds missing
