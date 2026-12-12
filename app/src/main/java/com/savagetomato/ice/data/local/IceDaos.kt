@@ -12,6 +12,9 @@ interface ProfileDao {
     @Query("SELECT * FROM profiles")
     fun observeAll(): Flow<List<ProfileEntity>>
 
+    @Query("SELECT rating FROM profiles WHERE platform = :platform AND handle = :handle COLLATE NOCASE")
+    suspend fun getRating(platform: String, handle: String): Int?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(profile: ProfileEntity)
 
@@ -79,33 +82,63 @@ interface ContestDao {
     @Query("SELECT * FROM contests")
     suspend fun getAll(): List<ContestEntity>
 
+    @Query("SELECT * FROM contests WHERE id = :contestId")
+    suspend fun getById(contestId: String): ContestEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(contests: List<ContestEntity>)
 
     @Query("UPDATE contests SET isReminderScheduled = :scheduled WHERE id = :contestId")
     suspend fun updateReminderScheduled(contestId: String, scheduled: Boolean)
 
+    @Query("SELECT * FROM contest_reminders WHERE id = :contestId")
+    suspend fun getReminder(contestId: String): ContestReminderEntity?
+
+    @Query("SELECT * FROM contest_reminders WHERE startTimeSeconds >= :cutoffSeconds")
+    suspend fun getRecentAndUpcomingReminders(cutoffSeconds: Long): List<ContestReminderEntity>
+
+    @Query("DELETE FROM contest_reminders WHERE id = :contestId")
+    suspend fun deleteReminder(contestId: String)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun saveReminder(reminder: ContestReminderEntity)
+
+    @Query("DELETE FROM contest_reminders WHERE startTimeSeconds < :cutoffSeconds")
+    suspend fun pruneReminders(cutoffSeconds: Long)
+
+    @Query("""
+        INSERT OR REPLACE INTO contest_reminders (id, platform, name, startTimeSeconds, registerUrl)
+        SELECT id, platform, name, startTimeSeconds, registerUrl FROM contests WHERE isReminderScheduled = 1
+    """)
+    suspend fun saveReminderSnapshots()
+
+    @Query("UPDATE contests SET isReminderScheduled = 1 WHERE id IN (SELECT id FROM contest_reminders)")
+    suspend fun restoreReminderFlags()
+
+    @Transaction
+    suspend fun setReminder(contest: ContestEntity, scheduled: Boolean) {
+        if (scheduled) {
+            val latest = getById(contest.id) ?: contest
+            saveReminder(ContestReminderEntity(
+                latest.id, latest.platform, latest.name, latest.startTimeSeconds, latest.registerUrl
+            ))
+        } else {
+            deleteReminder(contest.id)
+        }
+        updateReminderScheduled(contest.id, scheduled)
+    }
+
     @Query("DELETE FROM contests")
     suspend fun deleteAll()
 
     @Transaction
-    suspend fun replacePreservingReminders(contests: List<ContestEntity>) {
-        val scheduledIds = getAll()
-            .filter { it.isReminderScheduled }
-            .map { it.id }
-            .toSet()
+    suspend fun replacePreservingReminders(contests: List<ContestEntity>, nowSeconds: Long) {
         deleteAll()
-        if (contests.isNotEmpty()) {
-            insertAll(
-                contests.map { contest ->
-                    if (contest.id in scheduledIds) {
-                        contest.copy(isReminderScheduled = true)
-                    } else {
-                        contest
-                    }
-                }
-            )
-        }
+        // Network input can include old cache rows for a platform whose fetch failed.
+        insertAll(contests.map { it.copy(isReminderScheduled = false) })
+        restoreReminderFlags()
+        saveReminderSnapshots()
+        pruneReminders(nowSeconds - 30 * 60L)
     }
 }
 
@@ -266,6 +299,9 @@ interface PracticeHistoryDao {
 
     @Query("SELECT COUNT(*) FROM practice_history WHERE completedDate = :date")
     suspend fun countByDate(date: String): Int
+
+    @Query("SELECT DISTINCT completedDate FROM practice_history")
+    suspend fun getCompletedDates(): List<String>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(item: PracticeHistoryEntity)

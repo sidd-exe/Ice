@@ -175,7 +175,7 @@ class IceRepository(
                     }
                 }
                 val contestsDeferred = async {
-                    syncContests(force = effectiveForce)
+                    syncContestCache(force = effectiveForce)
                 }
                 val cfCatalogDeferred = if (needsLangMigration && catalogProblemDao.countByPlatform(Platform.CODEFORCES.name) > 0) {
                     async { runSuspendCatching { syncCodeforcesPracticeCatalog() } }
@@ -190,6 +190,7 @@ class IceRepository(
                 cfCatalogDeferred?.await()?.onFailure { cfCatalogMigrated = false }
                 acCatalogDeferred?.await()?.onFailure { acCatalogMigrated = false }
             }
+            onContestsSynced?.invoke()
 
             if (needsLangMigration && cfCatalogMigrated && acCatalogMigrated) {
                 settingsDataStore.setProblemsetLangVersion(SettingsDataStore.CURRENT_PROBLEMSET_LANG_VERSION)
@@ -201,7 +202,10 @@ class IceRepository(
         }
     }
 
-    suspend fun syncContests(force: Boolean = false): Result<Unit> {
+    suspend fun syncContests(force: Boolean = false): Result<Unit> =
+        syncContestCache(force).onSuccess { onContestsSynced?.invoke() }
+
+    private suspend fun syncContestCache(force: Boolean): Result<Unit> {
         val lastContestsSync = settingsDataStore.getContestsSyncedMillis()
         val now = System.currentTimeMillis()
         if (!force && lastContestsSync != null && (now - lastContestsSync) < CACHE_TTL_MILLIS) {
@@ -234,9 +238,8 @@ class IceRepository(
                     .sortedBy { it.startTimeSeconds }
                     .map { ContestEntity.fromDomain(it) }
 
-                contestDao.replacePreservingReminders(merged)
+                contestDao.replacePreservingReminders(merged, Instant.now().epochSecond)
                 settingsDataStore.setContestsSyncedMillis(System.currentTimeMillis())
-                onContestsSynced?.invoke()
             }
         }
     }
@@ -332,7 +335,14 @@ class IceRepository(
         contestDao.getAll().map { it.toDomain() }
 
     suspend fun getCachedContestById(contestId: String): Contest? =
-        contestDao.getAll().find { it.id == contestId }?.toDomain()
+        contestDao.getById(contestId)?.toDomain()
+
+    internal suspend fun getContestReminder(contestId: String): Contest? =
+        contestDao.getReminder(contestId)?.toDomain()
+
+    internal suspend fun notificationRatings(settings: UserSettings): Pair<Int?, Int?> =
+        profileDao.getRating(Platform.CODEFORCES.name, settings.cfHandle.trim()) to
+            profileDao.getRating(Platform.ATCODER.name, settings.acHandle.trim())
 
     suspend fun setHapticsEnabled(enabled: Boolean) {
         settingsDataStore.setHapticsEnabled(enabled)
@@ -396,10 +406,6 @@ class IceRepository(
 
     suspend fun setReminderLeadTime(leadTime: ReminderLeadTime) {
         settingsDataStore.setReminderLeadTime(leadTime)
-    }
-
-    suspend fun setContestReminder(contestId: String, scheduled: Boolean) {
-        contestDao.updateReminderScheduled(contestId, scheduled)
     }
 
     suspend fun clearCache() {

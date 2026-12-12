@@ -1,13 +1,18 @@
 package com.savagetomato.ice.notification
 
 import android.content.Context
+import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
-import com.savagetomato.ice.IceApplication
+import com.savagetomato.ice.data.local.PracticeHistoryDao
+import com.savagetomato.ice.data.local.PracticeQueueDao
 import com.savagetomato.ice.data.local.PracticeQueueEntity
+import com.savagetomato.ice.data.local.SettingsDataStore
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedInject
 
 /**
  * Type 6: Daily Practice Reminder Worker.
@@ -15,40 +20,43 @@ import java.time.ZonedDateTime
  * has already been met before posting a reminder
  * notification and scheduling the next run.
  */
-class PracticeReminderWorker(
-    context: Context,
-    params: WorkerParameters
+@HiltWorker
+class PracticeReminderWorker @AssistedInject constructor(
+    @Assisted context: Context,
+    @Assisted params: WorkerParameters,
+    private val practiceQueueDao: PracticeQueueDao,
+    private val practiceHistoryDao: PracticeHistoryDao,
+    private val settingsDataStore: SettingsDataStore,
+    private val scheduler: ContestNotificationScheduler,
+    private val notifications: IceNotificationManager
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
-        val app = applicationContext as? IceApplication ?: return Result.success()
-        val container = app.container
-        val settings = container.settingsDataStore.getSettings()
-        val scheduler = ContestNotificationScheduler(applicationContext)
+        val settings = settingsDataStore.getSettings()
 
         if (!settings.practiceReminderEnabled || settings.practiceReminderDays.isEmpty()) {
-            scheduler.cancelPracticeReminder()
             return Result.success()
         }
 
         val zone = ZoneId.systemDefault()
         val now = ZonedDateTime.now(zone)
+        scheduler.reschedulePracticeReminder(settings, now)
+        if (!inputData.matchesReminderOccurrence(now, settings.practiceReminderHour, settings.practiceReminderMinute)) {
+            return Result.success()
+        }
         val today = now.toLocalDate()
         val todayIsoDay = today.dayOfWeek.value
 
         if (todayIsoDay in settings.practiceReminderDays) {
             val todayStr = today.toString()
-            val db = container.database
-            val queueItems = db.practiceQueueDao().getByDate(todayStr)
-            val allHistory = db.practiceHistoryDao().getAll()
-            val todayHistoryCount = allHistory.count { it.completedDate == todayStr }
+            val queueItems = practiceQueueDao.getByDate(todayStr)
+            val todayHistoryCount = practiceHistoryDao.countByDate(todayStr)
             val targetCount = settings.practiceQuestionCount.coerceAtLeast(1)
 
             if (!shouldSkipPracticeReminder(
                     queueItems = queueItems,
                     todayHistoryCount = todayHistoryCount,
-                    targetCount = targetCount,
-
+                    targetCount = targetCount
                 )
             ) {
                 val remainingCount = if (queueItems.isNotEmpty()) {
@@ -57,19 +65,19 @@ class PracticeReminderWorker(
                     (targetCount - todayHistoryCount).coerceAtLeast(1)
                 }
 
-                val completedDates = allHistory
-                    .mapNotNull { runCatching { LocalDate.parse(it.completedDate) }.getOrNull() }
+                val completedDates = practiceHistoryDao.getCompletedDates()
+                    .mapNotNull { runCatching { LocalDate.parse(it) }.getOrNull() }
                     .toSet()
                 val streakDays = calculatePracticeStreak(completedDates, today)
 
-                IceNotificationManager(applicationContext).showPracticeReminderNotification(
+                notifications.showPracticeReminderNotification(
                     remainingCount = remainingCount,
-                    streakDays = streakDays
+                    streakDays = streakDays,
+                    day = today.toEpochDay()
                 )
             }
         }
 
-        scheduler.reschedulePracticeReminder(settings, now)
         return Result.success()
     }
 

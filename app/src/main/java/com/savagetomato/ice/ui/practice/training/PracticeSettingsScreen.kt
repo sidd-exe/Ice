@@ -68,11 +68,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.savagetomato.ice.data.preferences.PracticeGeneratorPreferences
 import com.savagetomato.ice.data.preferences.PracticePlatformScope
-import com.savagetomato.ice.data.repository.IceRepository
-import com.savagetomato.ice.di.AppContainer
 import com.savagetomato.ice.domain.model.ThemeMode
 import com.savagetomato.ice.ui.theme.IceTheme
 import com.savagetomato.ice.ui.components.ConnectedButtonGroup
@@ -622,13 +620,9 @@ private fun StepperRowCard(
 
 @Composable
 fun PracticeSettingsRoute(
-    container: AppContainer,
-    repository: IceRepository,
     onBack: () -> Unit
 ) {
-    val viewModel: PracticeTrainingViewModel = viewModel(
-        factory = PracticeTrainingViewModel.Factory(container, repository)
-    )
+    val viewModel: PracticeTrainingViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     PracticeSettingsScreen(
         uiState = uiState,

@@ -109,7 +109,7 @@ Personalize **ice** across **12 curated Light & Dark palettes** plus optional An
    git clone https://github.com/sidd-exe/Ice.git
    cd Ice
    ```
-2. **Compile & run unit tests** *(requires JDK 11+ & Android SDK 37)*:
+2. **Compile & run unit tests** *(use JDK 25 for Gradle and install Android SDK `platforms;android-37.0`)*:
    ```bash
    ./gradlew compileDebugKotlin testDebugUnitTest
    ```
@@ -126,6 +126,7 @@ Personalize **ice** across **12 curated Light & Dark palettes** plus optional An
 
 - **Stack:** Kotlin `2.2.10` • Jetpack Compose (Material 3) • Navigation Compose • Room • DataStore • WorkManager • Retrofit / OkHttp • Kotlinx Serialization • Jsoup • Haze
 - **[Architecture Guide](docs/ARCHITECTURE.md)** — Layering, per-tab backstacks, caching and notification pipeline
+- **[Privacy](docs/PRIVACY.md)** · **[Third-party software](docs/THIRD_PARTY.md)** · **[Changelog](CHANGELOG.md)**
 - **[Contributing Guide](CONTRIBUTING.md)** — Setup, coding standards, PR checklist, and commit conventions
 - **[Engineering & Agent Guide](AGENTS.md)** — Full package map and design contracts
 

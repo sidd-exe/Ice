@@ -8,26 +8,31 @@ import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
-import com.savagetomato.ice.IceApplication
+import androidx.hilt.work.HiltWorker
+import com.savagetomato.ice.data.repository.IceRepository
 import com.savagetomato.ice.domain.model.AutoSyncFrequency
 import com.savagetomato.ice.domain.model.SyncMode
 import java.util.concurrent.TimeUnit
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedInject
+import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
 
-class AutoSyncWorker(
-    context: Context,
-    params: WorkerParameters
+@HiltWorker
+class AutoSyncWorker @AssistedInject constructor(
+    @Assisted context: Context,
+    @Assisted params: WorkerParameters,
+    private val repository: IceRepository
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
-        val repo = (applicationContext as? IceApplication)?.container?.repository
-            ?: return Result.failure()
-        val result = repo.syncAll(force = true)
+        val result = repository.syncAll(force = true)
         return if (result.isSuccess) Result.success() else Result.retry()
     }
 }
 
-class AutoSyncScheduler(
-    private val context: Context
+class AutoSyncScheduler @Inject constructor(
+    @ApplicationContext private val context: Context
 ) {
     fun updateSchedule(
         syncMode: SyncMode,

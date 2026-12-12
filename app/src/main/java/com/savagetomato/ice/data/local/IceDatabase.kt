@@ -2,6 +2,31 @@ package com.savagetomato.ice.data.local
 
 import androidx.room.Database
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
+
+internal val MIGRATION_1_2 = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `contest_reminders` (
+                `id` TEXT NOT NULL PRIMARY KEY,
+                `platform` TEXT NOT NULL,
+                `name` TEXT NOT NULL,
+                `startTimeSeconds` INTEGER NOT NULL,
+                `registerUrl` TEXT NOT NULL
+            )
+            """.trimIndent()
+        )
+        db.execSQL(
+            """
+            INSERT INTO contest_reminders (id, platform, name, startTimeSeconds, registerUrl)
+            SELECT id, platform, name, startTimeSeconds, registerUrl FROM contests
+            WHERE isReminderScheduled = 1
+            """.trimIndent()
+        )
+    }
+}
 
 @Database(
     entities = [
@@ -9,6 +34,7 @@ import androidx.room.RoomDatabase
         RatingPointEntity::class,
         SolvedProblemEntity::class,
         ContestEntity::class,
+        ContestReminderEntity::class,
         ProblemDifficultyEntity::class,
         CatalogContestEntity::class,
         CatalogProblemEntity::class,
@@ -17,7 +43,7 @@ import androidx.room.RoomDatabase
         PracticeHistoryEntity::class,
         RevisitProblemEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class IceDatabase : RoomDatabase() {

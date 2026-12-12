@@ -8,7 +8,8 @@ import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
-import com.savagetomato.ice.di.AppContainer
+import com.savagetomato.ice.data.repository.IceRepository
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
@@ -34,10 +35,9 @@ internal object WidgetUpdates {
             .getAppWidgetIds(ComponentName(context, provider))
 
     @OptIn(FlowPreview::class)
-    fun observe(context: Context, container: AppContainer) {
+    fun observe(context: Context, repository: IceRepository, appScope: CoroutineScope) {
         if (providers.keys.none { installedIds(context, it).isNotEmpty() } || !observing.compareAndSet(false, true)) return
-        val repository = container.repository
-        container.appScope.launch {
+        appScope.launch {
             combine(
                 repository.settingsFlow.map { Triple(it.themeMode, it.themePalette, it.dynamicColor) }
                     .distinctUntilChanged(),
@@ -46,7 +46,7 @@ internal object WidgetUpdates {
                 refresh(context)
             }
         }
-        container.appScope.launch {
+        appScope.launch {
             combine(repository.dashboardDataFlow, repository.upcomingContestsFlow, repository.settingsFlow) {
                 _, _, _ -> Unit
             }.debounce(700).collect {

@@ -3,6 +3,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
+    alias(libs.plugins.hilt)
 }
 
 android {
@@ -40,6 +41,13 @@ android {
 }
 
 dependencies {
+    implementation(libs.hilt.android)
+    implementation(libs.androidx.hilt.work)
+    implementation(libs.androidx.hilt.viewmodel.compose)
+    ksp(libs.hilt.compiler)
+    // Hilt's Java aggregation task also reads Kotlin metadata from this processor classpath.
+    ksp(libs.kotlin.metadata.jvm)
+    ksp(libs.androidx.hilt.compiler)
     implementation(libs.androidx.glance.appwidget)
     implementation(libs.androidx.glance.material3)
     implementation(platform(libs.androidx.compose.bom))

@@ -140,6 +140,20 @@ data class ContestEntity(
     }
 }
 
+@Entity(tableName = "contest_reminders")
+data class ContestReminderEntity(
+    @PrimaryKey val id: String,
+    val platform: String,
+    val name: String,
+    val startTimeSeconds: Long,
+    val registerUrl: String
+) {
+    fun toDomain(): Contest = Contest(
+        id, Platform.valueOf(platform), name, startTimeSeconds,
+        durationSeconds = 0L, registerUrl = registerUrl, isReminderScheduled = true
+    )
+}
+
 @Entity(tableName = "problem_difficulties")
 data class ProblemDifficultyEntity(
     @PrimaryKey val problemId: String,

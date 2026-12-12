@@ -1,7 +1,8 @@
 package com.savagetomato.ice.ui.dashboard
 
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import androidx.lifecycle.viewModelScope
 import com.savagetomato.ice.data.repository.IceRepository
 import com.savagetomato.ice.domain.model.ActivityDay
@@ -52,6 +53,7 @@ data class DashboardUiState(
     val dismissedBannerContestId: String? = null
 )
 
+@HiltViewModel
 class DashboardViewModel(
     private val dashboardDataFlow: Flow<DashboardData>,
     private val upcomingContestsFlow: Flow<List<Contest>>,
@@ -60,7 +62,7 @@ class DashboardViewModel(
     autoSyncOnInit: Boolean = true
 ) : ViewModel() {
 
-    constructor(repository: IceRepository) : this(
+    @Inject constructor(repository: IceRepository) : this(
         dashboardDataFlow = repository.dashboardDataFlow,
         upcomingContestsFlow = repository.upcomingContestsFlow,
         settingsFlow = repository.settingsFlow,
@@ -386,13 +388,4 @@ class DashboardViewModel(
         val errorMessage: String?
     )
 
-    class Factory(private val repository: IceRepository) : ViewModelProvider.Factory {
-        @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            if (modelClass.isAssignableFrom(DashboardViewModel::class.java)) {
-                return DashboardViewModel(repository) as T
-            }
-            throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
-        }
-    }
 }

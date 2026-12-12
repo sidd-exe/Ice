@@ -41,7 +41,6 @@ import androidx.glance.action.clickable
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.layout.Row
-import com.savagetomato.ice.notification.setContestReminder
 import kotlinx.coroutines.withTimeoutOrNull
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
@@ -67,9 +66,9 @@ import androidx.glance.material3.ColorProviders
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
-import com.savagetomato.ice.IceApplication
 import com.savagetomato.ice.MainActivity
 import com.savagetomato.ice.R
+import com.savagetomato.ice.di.widgetDependencies
 import com.savagetomato.ice.domain.model.Contest
 import com.savagetomato.ice.domain.model.DashboardData
 import com.savagetomato.ice.domain.model.Platform
@@ -78,7 +77,6 @@ import com.savagetomato.ice.domain.model.UserSettings
 import com.savagetomato.ice.domain.model.resolveRatingRange
 import com.savagetomato.ice.ui.navigation.IceRoutes
 import com.savagetomato.ice.ui.theme.paletteSpecFor
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.Instant
@@ -117,8 +115,9 @@ sealed class IceWidget(private val kind: WidgetKind) : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val container = (context.applicationContext as IceApplication).container
-        WidgetUpdates.observe(context.applicationContext, container)
+        val dependencies = context.widgetDependencies()
+        val repository = dependencies.repository()
+        WidgetUpdates.observe(context.applicationContext, repository, dependencies.applicationScope())
         val card = when (kind) {
             WidgetKind.ACTIVITY -> "activity_heatmap"
             WidgetKind.RATINGS -> "rating_progression"
@@ -127,9 +126,9 @@ sealed class IceWidget(private val kind: WidgetKind) : GlanceAppWidget() {
         }
         val open = widgetIntent(context, if (kind == WidgetKind.NEXT) IceRoutes.DEST_CONTESTS else IceRoutes.DEST_DASHBOARD, card)
         provideContent {
-            val settings by container.repository.settingsFlow.collectAsState(UserSettings())
-            val data by container.repository.dashboardDataFlow.collectAsState(null)
-            val contests by container.repository.upcomingContestsFlow.collectAsState(emptyList())
+            val settings by repository.settingsFlow.collectAsState(UserSettings())
+            val data by repository.dashboardDataFlow.collectAsState(null)
+            val contests by repository.upcomingContestsFlow.collectAsState(emptyList())
             val rollover by WidgetUpdates.rollover.collectAsState()
             val contest = if (kind == WidgetKind.NEXT) upcomingContest(contests, rollover) else null
             LaunchedEffect(contest?.id, contest?.startTimeSeconds) {
@@ -641,16 +640,13 @@ class WidgetReminderAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         val contestId = parameters[contestIdKey] ?: return
         val scheduled = parameters[reminderKey] ?: return
-        val container = (context.applicationContext as IceApplication).container
+        val dependencies = context.widgetDependencies()
+        val repository = dependencies.repository()
         val contest = withTimeoutOrNull(3000) {
-            container.repository.upcomingContestsFlow.first().firstOrNull {
-                it.id == contestId && it.startTimeSeconds > Instant.now().epochSecond
-            }
+            repository.getCachedContestById(contestId)?.takeIf { it.startTimeSeconds > Instant.now().epochSecond }
         }
         if (contest != null) {
-            container.notificationScheduler.setContestReminder(
-                container.repository, contest, container.repository.settingsFlow.first(), scheduled
-            )
+            dependencies.scheduler().setContestReminder(contest, scheduled)
         }
         NextContestWidget().update(context, glanceId)
     }

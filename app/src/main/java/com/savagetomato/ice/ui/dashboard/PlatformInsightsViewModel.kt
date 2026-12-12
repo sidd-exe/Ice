@@ -1,7 +1,9 @@
 package com.savagetomato.ice.ui.dashboard
 
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.SavedStateHandle
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import androidx.lifecycle.viewModelScope
 import com.savagetomato.ice.data.repository.IceRepository
 import com.savagetomato.ice.domain.model.Platform
@@ -526,10 +528,12 @@ object PlatformInsightsCalculator {
     }
 }
 
-class PlatformInsightsViewModel(
-    private val platform: Platform,
+@HiltViewModel
+class PlatformInsightsViewModel @Inject constructor(
+    savedStateHandle: SavedStateHandle,
     private val repository: IceRepository
 ) : ViewModel() {
+    private val platform = Platform.valueOf(checkNotNull(savedStateHandle.get<String>("platform")))
 
     private val _uiState = MutableStateFlow(PlatformInsightsUiState(platform = platform))
     val uiState: StateFlow<PlatformInsightsUiState> = _uiState.asStateFlow()
@@ -676,16 +680,4 @@ class PlatformInsightsViewModel(
         val tagInsights: TagInsights
     )
 
-    class Factory(
-        private val platform: Platform,
-        private val repository: IceRepository
-    ) : ViewModelProvider.Factory {
-        @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            if (modelClass.isAssignableFrom(PlatformInsightsViewModel::class.java)) {
-                return PlatformInsightsViewModel(platform, repository) as T
-            }
-            throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
-        }
-    }
 }

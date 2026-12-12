@@ -3,10 +3,19 @@ package com.savagetomato.ice.notification
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import com.savagetomato.ice.IceApplication
+import com.savagetomato.ice.data.repository.IceRepository
+import com.savagetomato.ice.di.ApplicationScope
+import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import javax.inject.Inject
 
+@AndroidEntryPoint
 class NotificationActionReceiver : BroadcastReceiver() {
+    @Inject lateinit var repository: IceRepository
+    @Inject lateinit var scheduler: ContestNotificationScheduler
+    @Inject lateinit var notifications: IceNotificationManager
+    @Inject @ApplicationScope lateinit var appScope: CoroutineScope
 
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != ACTION_REMIND_ME) return
@@ -14,22 +23,15 @@ class NotificationActionReceiver : BroadcastReceiver() {
         val notificationId = intent.getIntExtra(EXTRA_NOTIFICATION_ID, 0)
         if (contestId.isBlank()) return
 
-        val app = context.applicationContext as? IceApplication
-        val notifManager = IceNotificationManager(context.applicationContext)
         if (notificationId != 0) {
-            notifManager.cancelNotification(notificationId)
+            notifications.cancelNotification(notificationId)
         }
 
-        val container = app?.container ?: return
         val pendingResult = goAsync()
-        container.appScope.launch {
+        appScope.launch {
             try {
-                val repository = container.repository
-                repository.setContestReminder(contestId, true)
                 val contest = repository.getCachedContestById(contestId) ?: return@launch
-                val settings = container.settingsDataStore.getSettings()
-                ContestNotificationScheduler(context.applicationContext)
-                    .scheduleBelledContest(contest, settings)
+                scheduler.setContestReminder(contest, true)
             } finally {
                 pendingResult.finish()
             }

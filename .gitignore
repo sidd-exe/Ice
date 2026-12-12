@@ -12,6 +12,8 @@
 /.idea/deploymentTargetSelector.xml
 /.idea/gradle.xml
 /.idea/misc.xml
+/.idea/deviceManager.xml
+/.idea/AndroidProjectSystem.xml
 .DS_Store
 /build
 /app/release

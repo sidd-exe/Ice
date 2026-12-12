@@ -6,7 +6,7 @@ This document explains how **Ice** is structured under the hood—covering its *
 
 ## 1. Layered UDF Architecture
 
-Ice avoids heavy DI frameworks (Hilt/Dagger) in favor of an explicit, compile-time safe manual dependency graph in [`AppContainer`](../app/src/main/java/com/savagetomato/ice/di/AppContainer.kt) paired with immutable `StateFlow` ViewModels and Room + DataStore as the single source of truth.
+Ice uses [Hilt modules](../app/src/main/java/com/savagetomato/ice/di/) to build the dependency graph, paired with immutable `StateFlow` ViewModels and Room + DataStore as the single source of truth.
 
 ```mermaid
 flowchart TD
@@ -61,8 +61,8 @@ flowchart LR
 
 Ice eliminates blank loading flashes and main-thread jank through four coordinated layers:
 
-1. **Splash-Synchronized Settings (`MainActivity` + `AppContainer`):**
-   - `AppContainer.settingsSnapshotFlow` eagerly loads DataStore preferences via `SharingStarted.Eagerly`.
+1. **Splash-Synchronized Settings (`MainActivity` + `StartupCaches`):**
+   - `StartupCaches.settingsSnapshotFlow` eagerly loads DataStore preferences via `SharingStarted.Eagerly`.
    - `SplashScreen.setKeepOnScreenCondition { container.settingsSnapshotFlow.value == null }` waits (~5–15 ms) so Frame 1 immediately draws with the user's persisted theme palette, dark mode, blur setting, and handles.
 2. **Application Background Warmup (`IceApplication`):**
    - `container.warmUpCaches()` runs in `appScope` on startup, pre-populating `dashboardDataFlow`, `upcomingContestsFlow`, and pre-parsing cached Codeforces/AtCoder practice catalogs into memory before the user taps **Practice** or **Problemset**.
@@ -89,7 +89,13 @@ Scheduled by [`ContestNotificationScheduler`](../app/src/main/java/com/savagetom
 
 1. **Type 1 (`ice_eligible_reminders`):** WorkManager 24-hour alert for rating-eligible contests.
 2. **Type 2 (`ice_daily_digest`):** Daily `InboxStyle` morning digest summarizing that day's eligible contests.
-3. **Type 3 (`ice_eligible_reminders`):** WorkManager 30-minute pre-contest alert.
-4. **Type 4 (`ice_live_countdown_v3`):** `LiveCountdownStartWorker` launches `LiveContestService` foreground countdown notification (supporting Android 16+ `Notification.ProgressStyle` Live Updates).
+3. **Type 3 (`ice_eligible_reminders`):** 30-minute pre-contest alert.
+4. **Type 4 (`ice_live_countdown_v3`):** The bell schedules a lead-time reminder. Android renders the countdown chronometer and expires the notification at the start. The existing foreground-service simulation is available in Debug.
 5. **Type 5 (`ice_contest_started`):** High-priority alert when a belled contest goes live (`T = 0`).
 6. **Type 6 (`ice_practice_reminders`):** Configurable daily reminder on selected ISO weekdays (`1..7`); smart-skips if the day's practice target is already solved and deep-links straight into **Practice**.
+
+The 30-minute, bell, and start alerts also use `AlarmManager` when Android grants exact-alarm access. Both paths share delivery checks and deduplication. WorkManager is persistent but may run late; expired pre-contest alerts are skipped and start alerts have a 30-minute grace window.
+
+Room stores bells in `contest_reminders`, separately from the contest cache. The v1-to-v2 migration imports existing bells. Sync refreshes their metadata when the contest is still present. Daily digest and practice work schedule the next local calendar occurrence; time and time-zone changes trigger reconciliation.
+
+Hilt provides application-scoped dependencies. Compose and WorkManager use Hilt's ViewModel and worker factories; Glance calls `WidgetEntryPoint`. The practice reminder worker receives the queue and history DAOs from `DatabaseModule`.

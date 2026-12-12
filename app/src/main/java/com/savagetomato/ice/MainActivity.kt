@@ -27,8 +27,12 @@ import com.savagetomato.ice.ui.theme.IceMotionConfig
 import com.savagetomato.ice.ui.theme.IceTheme
 import com.savagetomato.ice.ui.theme.LocalIceMotionConfig
 import com.savagetomato.ice.ui.theme.rememberSystemAnimatorScale
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
+@AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    @Inject lateinit var startupCaches: StartupCaches
 
     private var pendingDeepLink by mutableStateOf<IceDestination?>(null)
 
@@ -40,14 +44,12 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         handleNavigationIntent(intent)
 
-        val container = (application as IceApplication).container
         splashScreen.setKeepOnScreenCondition {
-            container.settingsSnapshotFlow.value == null
+            startupCaches.settingsSnapshotFlow.value == null
         }
 
-        val repository = container.repository
         setContent {
-            val loadedSettings by container.settingsSnapshotFlow.collectAsStateWithLifecycle()
+            val loadedSettings by startupCaches.settingsSnapshotFlow.collectAsStateWithLifecycle()
             val settings = loadedSettings ?: UserSettings()
             val motionConfig = IceMotionConfig(
                 expressiveAnimationsEnabled = settings.expressiveAnimationsEnabled,
@@ -75,7 +77,6 @@ class MainActivity : ComponentActivity() {
                         onDeepLinkConsumed = { pendingDeepLink = null },
                         dashboardRootContent = { onNavigateToTab, onOpenPlatformInsights ->
                             DashboardRoute(
-                                repository = repository,
                                 onNavigateToSettings = { onNavigateToTab(IceDestination.Settings) },
                                 onNavigateToContests = { onNavigateToTab(IceDestination.Contests) },
                                 onOpenPlatformInsights = onOpenPlatformInsights,
@@ -86,26 +87,22 @@ class MainActivity : ComponentActivity() {
                         platformInsightsContent = { platform, onBack ->
                             PlatformInsightsRoute(
                                 platform = platform,
-                                repository = repository,
                                 onBack = onBack
                             )
                         },
                         practiceTabContent = { practiceNavController, showReminderTarget, onDismissReminderTarget ->
                             PracticeTabHost(
                                 navController = practiceNavController,
-                                repository = repository,
                                 showReminderTarget = showReminderTarget,
                                 onDismissReminderTarget = onDismissReminderTarget
                             )
                         },
                         contestsRootContent = {
-                            ContestsRoute(repository = repository)
+                            ContestsRoute()
                         },
                         settingsTabContent = { settingsNavController ->
                             SettingsTabHost(
-                                navController = settingsNavController,
-                                container = container,
-                                repository = repository
+                                navController = settingsNavController
                             )
                         }
                     )

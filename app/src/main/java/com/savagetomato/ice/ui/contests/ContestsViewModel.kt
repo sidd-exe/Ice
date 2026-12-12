@@ -1,17 +1,16 @@
 package com.savagetomato.ice.ui.contests
 
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import androidx.lifecycle.viewModelScope
 import com.savagetomato.ice.data.repository.IceRepository
 import com.savagetomato.ice.domain.model.Contest
 import com.savagetomato.ice.domain.model.Platform
 import com.savagetomato.ice.domain.model.PlatformFilter
 import com.savagetomato.ice.domain.model.ReminderLeadTime
-import com.savagetomato.ice.domain.model.UserSettings
 import com.savagetomato.ice.domain.model.resolveRatingRange
 import com.savagetomato.ice.notification.ContestNotificationScheduler
-import com.savagetomato.ice.notification.setContestReminder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -43,7 +42,8 @@ data class ContestsUiState(
     val spotlightSeed: Int = 0
 )
 
-class ContestsViewModel(
+@HiltViewModel
+class ContestsViewModel @Inject constructor(
     private val repository: IceRepository,
     private val scheduler: ContestNotificationScheduler
 ) : ViewModel() {
@@ -52,7 +52,6 @@ class ContestsViewModel(
     private val isRefreshing = MutableStateFlow(false)
     private val errorMessage = MutableStateFlow<String?>(null)
     private val spotlightSeed = MutableStateFlow(Random.nextInt(0, 10_000))
-    private var latestSettings: UserSettings = UserSettings()
 
     val nowSeconds: StateFlow<Long> = flow {
         while (true) {
@@ -80,7 +79,6 @@ class ContestsViewModel(
         errorMessage,
         spotlightSeed
     ) { (contests, settings, dashboard), filter, refreshing, error, seed ->
-        latestSettings = settings
         val hasCf = settings.cfHandle.isNotBlank()
         val hasAc = settings.acHandle.isNotBlank()
         val effectiveFilter = when {
@@ -162,7 +160,7 @@ class ContestsViewModel(
 
     fun toggleReminder(contest: Contest) {
         viewModelScope.launch {
-            scheduler.setContestReminder(repository, contest, latestSettings, !contest.isReminderScheduled)
+            scheduler.setContestReminder(contest, !contest.isReminderScheduled)
         }
     }
 
@@ -178,13 +176,4 @@ class ContestsViewModel(
         }
     }
 
-    class Factory(
-        private val repository: IceRepository,
-        private val scheduler: ContestNotificationScheduler
-    ) : ViewModelProvider.Factory {
-        @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return ContestsViewModel(repository, scheduler) as T
-        }
-    }
 }
