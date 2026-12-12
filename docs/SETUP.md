@@ -1,6 +1,6 @@
-# Build Ice locally
+# Development setup
 
-[Docs](README.md) / Development / Building
+[Developer docs](README.md) / Setup
 
 ## What to install
 
@@ -56,4 +56,10 @@ The debug ID is `com.savagetomato.ice.debug`. A local debug key can differ from 
 | Plugin or dependency not found | Check connectivity, proxy settings and Gradle offline mode. Retry with `--info --stacktrace` before changing pinned versions. |
 | Wrong Java version | Compare `./gradlew --version` with the Studio Gradle JDK and `JAVA_HOME`. |
 
-[Testing](TESTING.md) · [Architecture](ARCHITECTURE.md) · [Automation](CI_CD.md)
+## First debugging session
+
+Set a breakpoint in `refresh()` in [DashboardViewModel](../app/src/main/java/com/savagetomato/ice/ui/dashboard/DashboardViewModel.kt). Pull down on Dashboard and follow `syncAllAction(true)` into the repository. In Studio's **App Inspection → Database Inspector**, select the debug process and compare `profiles` with `rating_points` after a successful refresh. Use a test handle and keep database exports out of Git.
+
+If the device is missing, run `adb devices`. For `unauthorized`, unlock the device and accept the USB debugging prompt. If multiple targets are online, select the intended device in Studio before debugging.
+
+[Project map](PROJECT_STRUCTURE.md) · [Testing](TESTING.md) · [Architecture](ARCHITECTURE.md) · [Automation](CI_CD.md)

@@ -7,7 +7,7 @@
 
 ## 1. Tech Stack, Tooling & Verification Commands
 
-Use the [version catalog](gradle/libs.versions.toml) for dependency versions and [build guide](docs/BUILDING.md) for SDK setup. Avoid duplicating release and dependency numbers in documentation.
+Use the [version catalog](gradle/libs.versions.toml) for dependency versions and [build guide](docs/SETUP.md) for SDK setup. Avoid duplicating release and dependency numbers in documentation.
 
 | Layer | Technology / Contract |
 | :--- | :--- |

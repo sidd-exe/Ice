@@ -16,8 +16,29 @@ flowchart LR
     Prefs[(DataStore)] -->|settings| VM
     VM -->|screen state| UI
     Work[Workers] --> Repo
-    Widgets[Glance widgets] -->|read| DB
+    Widgets[Glance widgets] -->|Hilt entry point| Repo
+    Training[PracticeTrainingViewModel] -->|queue and history DAOs| DB
+    Repo -->|preferences| Prefs
 ```
+
+## Construction and lifetimes
+
+```mermaid
+flowchart TD
+    App[IceApplication] --> Graph[Hilt application graph]
+    Graph --> Clients[Retrofit services and scraper]
+    Graph --> Storage[Room and DataStore]
+    Graph --> Scope[Application coroutine scope]
+    Clients --> Repo[IceRepository]
+    Storage --> Repo
+    Scope --> Repo
+    Repo --> VM[Screen ViewModels]
+    Repo --> Workers[Hilt workers]
+    Repo --> Entry[WidgetEntryPoint]
+    VM --> UI[Compose destinations]
+```
+
+The arrows here show dependency provision. The first diagram shows calls and data. Start in [RepositoryModule](../app/src/main/java/com/savagetomato/ice/di/RepositoryModule.kt) to see the concrete inputs. [CoroutineModule](../app/src/main/java/com/savagetomato/ice/di/CoroutineModule.kt) provides an application scope with a `SupervisorJob` and `Dispatchers.IO`. Use a ViewModel's scope for screen operations, the application scope for process-wide observation, and WorkManager for scheduled work that must survive process death.
 
 ## Startup and navigation
 
@@ -70,3 +91,5 @@ Calendar work uses local dates and schedules its successor. Device boot and cloc
 [IceDatabase](../app/src/main/java/com/savagetomato/ice/data/local/IceDatabase.kt) uses schema v2. `MIGRATION_1_2` copies existing bells into `contest_reminders`, separate from the replaceable contest cache. Increment the schema version, register an explicit migration in [DatabaseModule](../app/src/main/java/com/savagetomato/ice/di/DatabaseModule.kt) and [test an upgrade](TESTING.md) before merging future schema changes.
 
 Preferences use DataStore. The [export format](../app/src/main/java/com/savagetomato/ice/domain/model/SettingsBackup.kt) has its own schema version. A settings import is not a Room migration.
+
+[Trace an operation](DATA_FLOW.md) · [Storage contracts](DATABASE.md) · [Navigation](NAVIGATION.md) · [Developer index](README.md)

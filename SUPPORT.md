@@ -2,9 +2,8 @@
 
 | What do you need? | Start here |
 | --- | --- |
-| Install or update Ice | [First run and download checks](docs/GETTING_STARTED.md) |
-| Understand practice, ratings or bells | [Feature guide](docs/FEATURES.md) · [FAQ](docs/FAQ.md) |
-| Fix a sync, widget or notification problem | [Troubleshooting](docs/TROUBLESHOOTING.md) |
+| Install or update Ice | [Installation](README.md#install-ice) · [Release notes](https://github.com/sidd-exe/Ice/releases) |
+| Troubleshoot a local build | [Developer setup](docs/SETUP.md) · [Testing](docs/TESTING.md) |
 | Report a bug, suggest a feature or correct a guide | [Search issues](https://github.com/sidd-exe/Ice/issues) first, then [choose a form](https://github.com/sidd-exe/Ice/issues/new/choose). |
 | Report a vulnerability or a conduct concern | [Private security reports](SECURITY.md) · [Code of conduct](CODE_OF_CONDUCT.md) |
 

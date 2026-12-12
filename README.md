@@ -1,41 +1,76 @@
+# <img src="docs/branding/showcase.png" width="100%" alt="Ice — Find your next challenge. Codeforces and AtCoder together on Android.">
+
 <div align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/branding/ice_logo.svg">
-    <img src="docs/branding/ice_logo_light.svg" width="88" height="88" alt="Ice">
-  </picture>
 
-# Ice
+**Two judges. One practice routine.**<br>
+Track both ratings, pick problems at your level and get a reminder before the next round.
 
-**What should I solve next?**
+<a href="https://github.com/sidd-exe/Ice/releases"><img src="docs/branding/download.svg" alt="Download APK" width="190"></a>
+&nbsp;
+<a href="docs/README.md"><img src="docs/branding/develop.svg" alt="Developer docs" width="190"></a>
 
-Pick a daily practice set, track your progress and catch the next contest.<br>
-One Android app for **Codeforces** and **AtCoder**.
-
-[![Release including prereleases](https://img.shields.io/github/v/release/sidd-exe/Ice?include_prereleases&color=006493)](https://github.com/sidd-exe/Ice/releases)
-[![Android 16 and newer](https://img.shields.io/badge/Android-16%2B-006B5A?logo=android&logoColor=white)](docs/GETTING_STARTED.md)
-[![Android CI on main](https://github.com/sidd-exe/Ice/actions/workflows/android-ci.yml/badge.svg?branch=main)](https://github.com/sidd-exe/Ice/actions/workflows/android-ci.yml)
-[![GPL v3](https://img.shields.io/badge/license-GPLv3-6750A4)](LICENSE)
-
-**[Download the APK](https://github.com/sidd-exe/Ice/releases)** · [First run](docs/GETTING_STARTED.md) · [What's new](CHANGELOG.md) · [Docs](docs/README.md)
+[![Latest release including alphas](https://img.shields.io/github/v/release/sidd-exe/Ice?include_prereleases&color=006493)](https://github.com/sidd-exe/Ice/releases)
+[![Downloads](https://img.shields.io/github/downloads/sidd-exe/Ice/total?color=00796b)](https://github.com/sidd-exe/Ice/releases)
+[![Android 16+](https://img.shields.io/badge/Android-16%2B-006B5A?logo=android&logoColor=white)](#install-ice)
+[![Android CI](https://github.com/sidd-exe/Ice/actions/workflows/android-ci.yml/badge.svg?branch=main)](https://github.com/sidd-exe/Ice/actions/workflows/android-ci.yml)
+[![License: GPL v3](https://img.shields.io/badge/license-GPLv3-6750A4)](LICENSE)
 
 </div>
 
+## What should I solve today?
+
+**Smart Mix** builds a daily queue around your rating. Browse past rounds in **Problemset**, bookmark the problems that stumped you and bring them back in **Revisit**. After you submit on the judge, check your accepted verdict in Ice.
+
 <p align="center">
-  <img src="docs/screenshots/dashboard.png" width="29%" alt="Dashboard with a Codeforces rating, solve streak and activity calendar">
+  <a href="docs/screenshots/practice.png"><img src="docs/screenshots/practice.png" width="30%" alt="Practice: three unsolved questions and a Shuffle button"></a>
   &nbsp;
-  <img src="docs/screenshots/contests.png" width="29%" alt="Upcoming contests with a countdown, rating range and reminder bell">
+  <a href="docs/screenshots/problemset.png"><img src="docs/screenshots/problemset.png" width="30%" alt="Problemset: Codeforces rounds filtered by division"></a>
   &nbsp;
-  <img src="docs/screenshots/settings.png" width="29%" alt="Settings for accounts, appearance, notifications and practice">
+  <a href="docs/screenshots/revisit.png"><img src="docs/screenshots/revisit.png" width="30%" alt="Revisit: two saved problems grouped by contest"></a>
 </p>
 
-### From your last submission to your next round
+## From one round to the next
 
-- **Find a challenge.** Smart Mix picks unsolved problems around your rating. Save a tricky one to Revisit and check your accepted submission later.
-- **See what changed.** Compare rating history, activity and solve streaks across both platforms. Put a heatmap on your home screen.
-- **Plan your week.** Check rating ranges, set a contest bell or get a daily digest. Practice reminders skip days when you've already met your goal.
+**Look back.** Compare rating changes, streaks and solves across both judges. Open a platform card to see how this month compares with your last six.
 
-**Getting started:** Choose the newest release (including alphas), expand **Assets** and install the `.apk`. Open **Settings → Accounts** and add a public handle. No judge password needed.
+**Look ahead.** Check rating ranges, open registration or tap the bell for a countdown. Put the next contest and your activity calendar on your home screen.
 
-[Explore features](docs/FEATURES.md) · [Get help](SUPPORT.md) · [Privacy](docs/PRIVACY.md) · [Roadmap](ROADMAP.md) · [Contribute](CONTRIBUTING.md)
+<p align="center">
+  <a href="docs/screenshots/insights.png"><img src="docs/screenshots/insights.png" width="30%" alt="Codeforces insights with monthly activity and rating changes"></a>
+  &nbsp;
+  <a href="docs/screenshots/contests.png"><img src="docs/screenshots/contests.png" width="30%" alt="Upcoming contests with a countdown and reminder bell"></a>
+  &nbsp;
+  <a href="docs/screenshots/widgets.jpg"><img src="docs/screenshots/widgets.jpg" width="30%" alt="Next contest and activity widgets on an Android home screen"></a>
+</p>
 
-Ice is an independent [GPLv3](LICENSE) project. Thanks to [Codeforces, AtCoder, AtCoder Problems and the open-source libraries behind Ice](docs/THIRD_PARTY.md).
+<details>
+<summary><b>Make it yours</b> · Dashboard, settings and 12 Material 3 palettes</summary>
+
+Choose a palette or match your wallpaper. Adjust motion, haptics and navigation blur independently.
+
+<p align="center">
+  <img src="docs/screenshots/dashboard.png" width="30%" alt="Dashboard combining Codeforces and AtCoder ratings">
+  &nbsp;
+  <img src="docs/screenshots/appearance.png" width="30%" alt="Glacial Ice, Aurora Mint and Violet Nebula palette previews">
+  &nbsp;
+  <img src="docs/screenshots/settings.png" width="30%" alt="Settings for accounts, notifications, practice and sync">
+</p>
+</details>
+
+## Install Ice
+
+1. On **Android 16 or newer**, open [GitHub Releases](https://github.com/sidd-exe/Ice/releases). Ice is currently in alpha.
+2. Expand **Assets**, download the `.apk` and open it to install or update. If prompted, allow installation from your browser or file manager.
+3. Go to **Settings → Accounts** and add a public Codeforces or AtCoder handle. No judge password required.
+
+## Build with us
+
+Found a rough edge? [Open an issue](https://github.com/sidd-exe/Ice/issues/new/choose). Want to contribute? [Set up Ice](docs/SETUP.md) and [find the code behind a feature](docs/PROJECT_STRUCTURE.md).
+
+<div align="center">
+
+[What's new](CHANGELOG.md) · [Roadmap](ROADMAP.md) · [Contribute](CONTRIBUTING.md) · [Support](SUPPORT.md) · [Privacy](PRIVACY.md)
+
+Ice is an independent [GPLv3](LICENSE) project built with [open-source libraries and public judge data](docs/THIRD_PARTY.md).
+
+</div>

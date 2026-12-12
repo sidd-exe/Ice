@@ -10,7 +10,7 @@ Ice is an independent [GPLv3](../LICENSE) app. The services below operate separa
 | [AtCoder](https://atcoder.jp/) | Public user history, contest pages and links to tasks and registration |
 | [AtCoder Problems](https://github.com/kenkoooo/AtCoderProblems) | Problem catalog, difficulty estimates and submission data |
 
-See [Privacy](PRIVACY.md) for request details and [remote clients](../app/src/main/java/com/savagetomato/ice/data/remote/) for implementation.
+See [Privacy](../PRIVACY.md) for request details and [Networking](NETWORKING.md) for implementation.
 
 ## Selected libraries
 

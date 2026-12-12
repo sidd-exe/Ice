@@ -1,6 +1,6 @@
 # Privacy
 
-[Docs](README.md) / Privacy
+[Ice](README.md) / Privacy
 
 ## Where your data goes
 
@@ -16,7 +16,7 @@
 ## Backup and deletion
 
 - **Export Settings (JSON)** writes a readable file to a destination you choose. It can include both handles, saved filters, theme, sync and reminder preferences. Treat it as private. **Import Settings (JSON)** restores preferences, not a copy of the database.
-- Android may back up settings according to device policy. Ice excludes its Room database and notification delivery history from [cloud backup and device transfer](../app/src/main/res/xml/data_extraction_rules.xml).
+- Android may back up settings according to device policy. Ice excludes its Room database and notification delivery history from [cloud backup and device transfer](app/src/main/res/xml/data_extraction_rules.xml).
 - **Clear Local Cache** removes cached judge data. It keeps settings, local practice records and individual reminders. Clearing Android app storage or uninstalling removes local app data. Delete separate exports yourself. These operations don't change your public judge profiles.
 
-See the [export schema](../app/src/main/java/com/savagetomato/ice/domain/model/SettingsBackup.kt), [service credits](THIRD_PARTY.md) and [private reporting instructions](../SECURITY.md).
+See the [export schema](app/src/main/java/com/savagetomato/ice/domain/model/SettingsBackup.kt), [service credits](docs/THIRD_PARTY.md) and [private reporting instructions](SECURITY.md).

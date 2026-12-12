@@ -20,7 +20,7 @@ You can help without building the app. Reproduce an [open issue](https://github.
    git switch -c fix/reminder-time upstream/dev
    ```
 
-2. Follow the [build guide](docs/BUILDING.md). Keep the change focused. Explain new behavior in the relevant guide. Put user-visible changes under `## Unreleased` in [CHANGELOG.md](CHANGELOG.md); leave version fields to release preparation.
+2. Follow the [setup guide](docs/SETUP.md) and [find the relevant implementation](docs/PROJECT_STRUCTURE.md). Keep the change focused. Explain new behavior in the relevant guide. Put user-visible changes under `## Unreleased` in [CHANGELOG.md](CHANGELOG.md); leave version fields to release preparation.
 3. [Verify your change](docs/TESTING.md). For a documentation-only change, check the rendered Markdown, relative links and accurate menu labels. For UI changes include before/after screenshots with personal details removed.
 4. Review `git status` and `git diff`. Stage only intended files. Never include keystores, `local.properties`, backups, build outputs or unrelated IDE settings.
 

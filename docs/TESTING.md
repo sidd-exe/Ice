@@ -4,7 +4,7 @@
 
 ## Start with the smallest useful check
 
-After [setting up the SDK](BUILDING.md), run `./gradlew compileDebugKotlin testDebugUnitTest` from the repository root. On Windows use `.\gradlew.bat compileDebugKotlin testDebugUnitTest`. Open `app/build/reports/tests/testDebugUnitTest/index.html` to see individual cases.
+After [setting up the SDK](SETUP.md), run `./gradlew compileDebugKotlin testDebugUnitTest` from the repository root. On Windows use `.\gradlew.bat compileDebugKotlin testDebugUnitTest`. Open `app/build/reports/tests/testDebugUnitTest/index.html` to see individual cases.
 
 For a focused run while developing:
 
