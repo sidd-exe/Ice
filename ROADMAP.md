@@ -4,9 +4,9 @@
 
 Ice is in **alpha**. [Releases](https://github.com/sidd-exe/Ice/releases) are the installable builds. The [changelog](CHANGELOG.md) separates shipped changes from work on `dev`.
 
-## What would make Ice ready for daily use?
+## v0.1.0 — First stable release
 
-These are proposed checks for the first stable release. Follow the linked issue searches to see reported problems and contribute results from your device.
+Track accepted work in the [v0.1.0 milestone](https://github.com/sidd-exe/Ice/milestone/1). The checks below are suggestions for testing Ice on your device. Use the linked issue searches to share your results.
 
 | Area | A useful result |
 | --- | --- |
@@ -20,5 +20,3 @@ These are proposed checks for the first stable release. Follow the linked issue 
 1. [File a focused issue](https://github.com/sidd-exe/Ice/issues/new/choose) or add reproduction details to an existing one.
 2. Maintainers group accepted work under a [milestone](https://github.com/sidd-exe/Ice/milestones). Open it to see the remaining issues and PRs. A project board can show work in progress across milestones.
 3. Check the [difference between the main and development branches](https://github.com/sidd-exe/Ice/compare/main...dev). After testing, maintainers [prepare a version and publish a signed APK](docs/RELEASING.md).
-
-The [first stable release milestone](https://github.com/sidd-exe/Ice/milestone/1) was named `v0.0.1`. That number predates the current alpha series. Treat it as a planning label; the release workflow requires a version newer than the highest published tag.
