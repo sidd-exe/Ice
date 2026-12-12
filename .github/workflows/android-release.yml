@@ -21,11 +21,10 @@ jobs:
           python3 .github/scripts/release.py verify "$GITHUB_REF_NAME" > dist/notes.md
       - uses: ./.github/actions/android
       - run: ./gradlew compileDebugKotlin testDebugUnitTest lintRelease
-      - run: ./gradlew assembleRelease bundleRelease
+      - run: ./gradlew assembleRelease
       - name: Collect unsigned outputs
         run: |
           cp app/build/outputs/apk/release/*-unsigned.apk dist/unsigned.apk
-          cp app/build/outputs/bundle/release/*.aab dist/unsigned.aab
       - uses: actions/upload-artifact@v6
         with:
           name: unsigned-release
@@ -50,7 +49,7 @@ jobs:
       - uses: actions/download-artifact@v7
         with:
           name: unsigned-release
-      - name: Sign and verify APK and bundle
+      - name: Sign and verify APK
         env:
           KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           STORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -70,10 +69,7 @@ jobs:
           "$signer" sign --ks "$store" --ks-key-alias "$ALIAS" --ks-pass env:STORE_PASS \
             --key-pass env:KEY_PASS --out "$name.apk" unsigned.apk
           "$signer" verify --print-certs "$name.apk"
-          jarsigner -keystore "$store" -storepass:env STORE_PASS -keypass:env KEY_PASS \
-            -signedjar "$name.aab" unsigned.aab "$ALIAS"
-          jarsigner -verify -strict -keystore "$store" -storepass:env STORE_PASS "$name.aab" "$ALIAS"
-          sha256sum "$name.apk" "$name.aab" > SHA256SUMS.txt
+          sha256sum "$name.apk" > SHA256SUMS.txt
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -83,4 +79,4 @@ jobs:
           if [[ "$tag" == *-* ]]; then flags+=(--prerelease --latest=false); fi
           gh release create "$tag" --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "Ice $tag" --notes-file notes.md "${flags[@]}" \
-            "Ice-$tag.apk" "Ice-$tag.aab" SHA256SUMS.txt
+            "Ice-$tag.apk" SHA256SUMS.txt

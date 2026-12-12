@@ -36,8 +36,9 @@ Ice Dev has its own data; older debug installs under the production ID aren't mi
    ```
 
    Paste only into the corresponding GitHub secret. Clear the clipboard afterward.
-   This pipeline uses the same key for both outputs. A distinct Play upload
-   key requires separate configuration before Play distribution.
+   This pipeline publishes only a signed APK for direct installation. If Ice
+   later goes to Google Play, add a separate AAB build and configure Play
+   signing before uploading.
 
 ## Quality checks
 
@@ -74,10 +75,10 @@ to a reference size from the summary. Release lint always gates publication.
    ```
 
 5. **Publish Ice** validates ancestry, version, notes and increasing code,
-   runs tests and release lint, builds unsigned outputs, then signs and verifies
-   them in `production`. Approve the deployment if required. Check the APK,
-   AAB and `SHA256SUMS.txt` on [Releases](https://github.com/sidd-exe/Ice/releases).
-   Numbered prereleases aren't marked latest. The AAB isn't directly installable.
+   runs tests and release lint, builds an unsigned APK, then signs and verifies
+   it in `production`. Approve the deployment if required. Check the APK
+   and `SHA256SUMS.txt` on [Releases](https://github.com/sidd-exe/Ice/releases).
+   Numbered prereleases aren't marked latest.
    For missing secrets, correct the configuration and rerun the workflow;
    for source changes prepare a new version. Keep mapping files for crash analysis.
 6. Close the milestone and merge `main` back into `dev` to carry the version forward.
