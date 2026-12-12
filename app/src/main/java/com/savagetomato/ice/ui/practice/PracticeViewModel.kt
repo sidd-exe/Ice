@@ -1,7 +1,8 @@
 package com.savagetomato.ice.ui.practice
 
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import androidx.lifecycle.viewModelScope
 import com.savagetomato.ice.data.repository.IceRepository
 import com.savagetomato.ice.domain.model.Platform
@@ -28,7 +29,8 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class PracticeViewModel(
+@HiltViewModel
+class PracticeViewModel @Inject constructor(
     private val repository: IceRepository
 ) : ViewModel() {
 
@@ -263,12 +265,4 @@ class PracticeViewModel(
         }
     }
 
-    class Factory(
-        private val repository: IceRepository
-    ) : ViewModelProvider.Factory {
-        @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return PracticeViewModel(repository) as T
-        }
-    }
 }

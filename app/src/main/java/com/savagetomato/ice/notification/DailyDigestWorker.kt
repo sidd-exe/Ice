@@ -1,59 +1,34 @@
 package com.savagetomato.ice.notification
 
 import android.content.Context
-import android.content.Intent
-import androidx.core.content.ContextCompat
+import android.util.Log
+import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
-import com.savagetomato.ice.IceApplication
-import com.savagetomato.ice.domain.model.contestPageUrl
+import com.savagetomato.ice.data.local.SettingsDataStore
+import com.savagetomato.ice.data.repository.IceRepository
 import com.savagetomato.ice.domain.model.isEligibleForUser
-import kotlinx.coroutines.flow.first
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedInject
 import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
+import java.time.ZonedDateTime
 
 // Type 1 (24h) & Type 3 (30m) Eligible Contest Reminder Worker
-class EligibleContestReminderWorker(
-    context: Context,
-    params: WorkerParameters
+@HiltWorker
+class EligibleContestReminderWorker @AssistedInject constructor(
+    @Assisted context: Context,
+    @Assisted params: WorkerParameters,
+    private val delivery: ContestAlertDelivery
 ) : CoroutineWorker(context, params) {
 
-    override suspend fun doWork(): Result {
-        val contestId = inputData.getString(KEY_CONTEST_ID).orEmpty()
-        val reminderType = inputData.getString(KEY_REMINDER_TYPE).orEmpty()
-        if (contestId.isBlank()) return Result.success()
-
-        val app = applicationContext as? IceApplication ?: return Result.success()
-        val container = app.container
-        val settings = container.settingsDataStore.getSettings()
-        val contest = container.repository.getCachedContestById(contestId) ?: return Result.success()
-
-        // Skip if already belled (Type 4 handles belled contests)
-        if (contest.isReminderScheduled) return Result.success()
-
-        val nowSec = System.currentTimeMillis() / 1000L
-        if (contest.startTimeSeconds <= nowSec) return Result.success()
-
-        val dashboard = container.repository.dashboardDataFlow.first()
-        val eligible = contest.isEligibleForUser(
-            cfHandle = settings.cfHandle,
-            acHandle = settings.acHandle,
-            cfRating = dashboard.cfProfile?.rating,
-            acRating = dashboard.acProfile?.rating
-        )
-        if (!eligible) return Result.success()
-
-        val notifManager = IceNotificationManager(applicationContext)
-        when (reminderType) {
-            TYPE_24H -> if (settings.eligible24hReminderEnabled) {
-                notifManager.postEligible24hReminder(contest)
-            }
-            TYPE_30M -> if (settings.eligible30mReminderEnabled) {
-                notifManager.postEligible30mReminder(contest)
-            }
+    override suspend fun doWork(): Result = runBackgroundWork {
+        val alert = when (inputData.getString(KEY_REMINDER_TYPE)) {
+            TYPE_24H -> ContestAlert.ELIGIBLE_24H
+            TYPE_30M -> ContestAlert.ELIGIBLE_30M
+            else -> return@runBackgroundWork Result.failure()
         }
-        return Result.success()
+        delivery.deliver(alert, inputData.getString(KEY_CONTEST_ID).orEmpty(), inputData.scheduledStart())
+        Result.success()
     }
 
     companion object {
@@ -65,125 +40,98 @@ class EligibleContestReminderWorker(
 }
 
 // Type 2: Daily Digest Worker (fires once daily at user-configured time)
-class DailyDigestWorker(
-    context: Context,
-    params: WorkerParameters
+@HiltWorker
+class DailyDigestWorker @AssistedInject constructor(
+    @Assisted context: Context,
+    @Assisted params: WorkerParameters,
+    private val repository: IceRepository,
+    private val settingsDataStore: SettingsDataStore,
+    private val scheduler: ContestNotificationScheduler,
+    private val notifications: IceNotificationManager
 ) : CoroutineWorker(context, params) {
 
-    override suspend fun doWork(): Result {
-        val app = applicationContext as? IceApplication ?: return Result.success()
-        val container = app.container
-        val settings = container.settingsDataStore.getSettings()
-        if (!settings.dailyDigestEnabled) return Result.success()
+    override suspend fun doWork(): Result = runBackgroundWork {
+        val settings = settingsDataStore.getSettings()
+        if (!settings.dailyDigestEnabled) return@runBackgroundWork Result.success()
 
-        val dashboard = container.repository.dashboardDataFlow.first()
-        val contests = container.repository.getCachedContests()
-        val zone = ZoneId.systemDefault()
-        val today = LocalDate.now(zone)
-        val nowSec = System.currentTimeMillis() / 1000L
+        val now = ZonedDateTime.now()
+        scheduler.scheduleDailyDigest(settings, now)
+        if (!inputData.matchesReminderOccurrence(now, settings.dailyDigestHour, settings.dailyDigestMinute)) {
+            return@runBackgroundWork skipped("digest occurrence changed or expired")
+        }
+        val (cfRating, acRating) = repository.notificationRatings(settings)
+        val contests = repository.getCachedContests()
+        val today = now.toLocalDate()
+        val nowSec = now.toEpochSecond()
 
         val eligibleToday = contests
             .filter { contest ->
                 if (contest.startTimeSeconds <= nowSec) return@filter false
                 val contestDate = Instant.ofEpochSecond(contest.startTimeSeconds)
-                    .atZone(zone)
+                    .atZone(now.zone)
                     .toLocalDate()
                 if (contestDate != today) return@filter false
                 contest.isEligibleForUser(
                     cfHandle = settings.cfHandle,
                     acHandle = settings.acHandle,
-                    cfRating = dashboard.cfProfile?.rating,
-                    acRating = dashboard.acProfile?.rating
+                    cfRating = cfRating,
+                    acRating = acRating
                 )
             }
             .sortedBy { it.startTimeSeconds }
 
         if (eligibleToday.isNotEmpty()) {
-            IceNotificationManager(applicationContext).postDailyDigest(eligibleToday)
+            notifications.postDailyDigest(eligibleToday, today.toEpochDay())
         }
-        return Result.success()
+        Result.success()
     }
 }
 
-// Type 4 Scheduled Trigger: Launches LiveContestService at T - leadTime
-class LiveCountdownStartWorker(
-    context: Context,
-    params: WorkerParameters
+// Type 4: Post the system-managed countdown or a plain reminder.
+@HiltWorker
+class LiveCountdownStartWorker @AssistedInject constructor(
+    @Assisted context: Context,
+    @Assisted params: WorkerParameters,
+    private val delivery: ContestAlertDelivery
 ) : CoroutineWorker(context, params) {
 
-    override suspend fun doWork(): Result {
-        val contestId = inputData.getString(KEY_CONTEST_ID).orEmpty()
-        if (contestId.isBlank()) return Result.success()
-
-        val app = applicationContext as? IceApplication ?: return Result.success()
-        val container = app.container
-        val settings = container.settingsDataStore.getSettings()
-        if (!settings.liveNotificationsEnabled) return Result.success()
-
-        val contest = container.repository.getCachedContestById(contestId) ?: return Result.success()
-        if (!contest.isReminderScheduled) return Result.success()
-
-        val nowMillis = System.currentTimeMillis()
-        if (contest.startTimeSeconds * 1000L <= nowMillis) return Result.success()
-
-        val serviceIntent = Intent(applicationContext, LiveContestService::class.java).apply {
-            action = LiveContestService.ACTION_START
-            putExtra(LiveContestService.EXTRA_CONTEST_ID, contest.id)
-            putExtra(LiveContestService.EXTRA_CONTEST_NAME, contest.name)
-            putExtra(LiveContestService.EXTRA_PLATFORM_NAME, IceNotificationManager.platformLabel(contest.platform))
-            putExtra(LiveContestService.EXTRA_START_TIME_SECONDS, contest.startTimeSeconds)
-            putExtra(LiveContestService.EXTRA_ALERT_START_MILLIS, nowMillis)
-            putExtra(LiveContestService.EXTRA_REGISTER_URL, contest.registerUrl)
-            putExtra(LiveContestService.EXTRA_CONTEST_PAGE_URL, contest.contestPageUrl())
-            putExtra(LiveContestService.EXTRA_IS_DEBUG_TEST, false)
-            putExtra(LiveContestService.EXTRA_LIVE_UPDATES_ENABLED, settings.liveUpdatesEnabled)
-        }
-        runCatching {
-            ContextCompat.startForegroundService(applicationContext, serviceIntent)
-        }
-        return Result.success()
-    }
-
-    companion object {
-        const val KEY_CONTEST_ID = "contest_id"
-    }
-}
-
-// Type 5 Backup Trigger: Fires at exact T = 0 if LiveContestService was killed
-class ContestStartedWorker(
-    context: Context,
-    params: WorkerParameters
-) : CoroutineWorker(context, params) {
-
-    override suspend fun doWork(): Result {
-        val contestId = inputData.getString(KEY_CONTEST_ID).orEmpty()
-        if (contestId.isBlank()) return Result.success()
-
-        val app = applicationContext as? IceApplication ?: return Result.success()
-        val container = app.container
-        val settings = container.settingsDataStore.getSettings()
-        if (!settings.contestStartedAlertEnabled) return Result.success()
-
-        val contest = container.repository.getCachedContestById(contestId) ?: return Result.success()
-        if (!contest.isReminderScheduled) return Result.success()
-
-        // Ensure LiveContestService is stopped
-        val cancelIntent = Intent(applicationContext, LiveContestService::class.java).apply {
-            action = LiveContestService.ACTION_CANCEL
-            putExtra(LiveContestService.EXTRA_CONTEST_ID, contest.id)
-        }
-        runCatching { applicationContext.startService(cancelIntent) }
-
-        IceNotificationManager(applicationContext).postContestStartedAlert(
-            contestId = contest.id,
-            platformName = IceNotificationManager.platformLabel(contest.platform),
-            contestName = contest.name,
-            contestPageUrl = contest.contestPageUrl()
+    override suspend fun doWork(): Result = runBackgroundWork {
+        delivery.deliver(
+            ContestAlert.BELLED,
+            inputData.getString(KEY_CONTEST_ID).orEmpty(),
+            inputData.scheduledStart(),
+            inputData.getLong(ContestNotificationScheduler.KEY_LEAD_MINUTES, 0L)
         )
-        return Result.success()
+        Result.success()
     }
 
     companion object {
         const val KEY_CONTEST_ID = "contest_id"
     }
+}
+
+// Type 5: Posts at or shortly after the scheduled start.
+@HiltWorker
+class ContestStartedWorker @AssistedInject constructor(
+    @Assisted context: Context,
+    @Assisted params: WorkerParameters,
+    private val delivery: ContestAlertDelivery
+) : CoroutineWorker(context, params) {
+
+    override suspend fun doWork(): Result = runBackgroundWork {
+        delivery.deliver(ContestAlert.STARTED, inputData.getString(KEY_CONTEST_ID).orEmpty(), inputData.scheduledStart())
+        Result.success()
+    }
+
+    companion object {
+        const val KEY_CONTEST_ID = "contest_id"
+    }
+}
+
+private fun androidx.work.Data.scheduledStart(): Long =
+    getLong(ContestNotificationScheduler.KEY_START_SECONDS, 0L)
+
+private fun skipped(reason: String): androidx.work.ListenableWorker.Result {
+    Log.d("IceNotifications", "Skipping contest or digest alert: $reason")
+    return androidx.work.ListenableWorker.Result.success()
 }

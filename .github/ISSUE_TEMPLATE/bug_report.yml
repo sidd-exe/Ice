@@ -1,0 +1,21 @@
+name: Bug report
+description: Report a problem with Ice
+body:
+  - type: textarea
+    id: steps
+    attributes:
+      label: What happened?
+      description: Include reproduction steps and the expected result.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Ice version, device model, and Android version
+    validations:
+      required: true
+  - type: textarea
+    id: notifications
+    attributes:
+      label: Notification details (if relevant)
+      description: Include the alert type, expected and actual times, and whether Ice was open. Remove handles and other private information from logs.

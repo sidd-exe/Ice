@@ -9,6 +9,15 @@ data class CfResponse<T>(
     val result: T? = null
 )
 
+/** A successful empty list is valid for a new account. A missing payload must never replace a cache. */
+internal fun <T : Any> CfResponse<T>.requireResult(resource: String): T {
+    if (status != "OK" && comment?.contains("Call limit exceeded", ignoreCase = true) == true) {
+        throw java.io.IOException("Codeforces rate limit exceeded while loading $resource")
+    }
+    check(status == "OK" && result != null) { comment ?: "Failed to load Codeforces $resource" }
+    return result
+}
+
 @Serializable
 data class CfUserDto(
     val handle: String,

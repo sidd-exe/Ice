@@ -15,7 +15,7 @@
 | **Navigation** | `androidx.navigation:navigation-compose` `2.9.0` (Per-Tab `NavHostController` architecture) |
 | **Persistence** | Room `2.7.1` (KSP `2.3.13`, `JournalMode.WRITE_AHEAD_LOGGING`), DataStore Preferences `1.1.7` |
 | **Networking** | Retrofit `2.11.0`, OkHttp `4.12.0` (with 20 MB disk HTTP `Cache`), `kotlinx-serialization-json` `1.8.1`, Jsoup `1.19.1` |
-| **Background Work** | WorkManager `2.10.1` + Foreground `LiveContestService` + `ContestNotificationScheduler` |
+| **Background Work** | WorkManager + optional exact alarms + `ContestNotificationScheduler` |
 | **Splash / Browser** | `androidx.core:core-splashscreen` `1.0.1`, Chrome Custom Tabs (`androidx.browser` `1.8.0`) |
 
 ### Verification Rule (Mandatory After Every Code Edit)
@@ -37,12 +37,12 @@ $env:JAVA_HOME = "$env:LOCALAPPDATA\Programs\Android Studio\jbr"
 ## 2. Package & File Map (`com.savagetomato.ice`)
 
 - **Application & Entry**
-  - `IceApplication.kt` — Instantiates `AppContainer` and runs `container.warmUpCaches()` on launch.
+  - `IceApplication.kt` — Hilt application, WorkManager worker factory, startup cache warmup and notification reconciliation.
   - `MainActivity.kt` — Configures edge-to-edge UI, SplashScreen DataStore wait condition (`settingsSnapshotFlow`), `IceMotionConfig`, `IceHaptics`, deep-link intent parsing (`EXTRA_NAV_DESTINATION`), and hosts `IceAppShell`.
 - **`di/`**
-  - `AppContainer.kt` — Manual DI container (NO Hilt/Dagger): `appScope`, 20 MB OkHttp disk `Cache`, `CodeforcesEnglishInterceptor` client, `EnglishHeaderInterceptor` client, Retrofit services, WAL-enabled `IceDatabase`, `SettingsDataStore`, eagerly cached `settingsSnapshotFlow`, `ContestNotificationScheduler`, and `IceRepository`.
+  - `di/` — Focused Hilt modules for networking, Room, settings, coroutines, and the repository. `WidgetEntryPoint` exposes the dependencies used by Glance. `StartupCaches.kt` lives alongside `IceApplication.kt`.
 - **`data/local/`**
-  - `IceDatabase.kt` — `@Database(version = 1)` containing 11 entities: `ProfileEntity`, `RatingPointEntity`, `SolvedProblemEntity`, `ContestEntity`, `ProblemDifficultyEntity`, `CatalogContestEntity`, `CatalogProblemEntity`, `AttemptedProblemEntity`, `PracticeQueueEntity`, `PracticeHistoryEntity`, `RevisitProblemEntity`.
+  - `IceDatabase.kt` — Room database v2; `MIGRATION_1_2` creates `contest_reminders` and imports existing bells without resetting other data.
   - `Entities.kt`, `IceDaos.kt` — Room entities, indices, and `@Transaction` DAOs.
   - `SettingsDataStore.kt` — Preferences DataStore backing `UserSettings`, Contest Ladder category cursors JSON, backup restore, and language cache versioning (`CURRENT_PROBLEMSET_LANG_VERSION`).
 - **`data/preferences/`**
@@ -109,11 +109,11 @@ Never revert navigation back to a single flat `NavHost` with `saveState = false`
    - **Settings:** `settings/root` → `settings/accounts`, `settings/appearance`, `settings/notifications`, `settings/practice_contests`, `settings/practice_generator`, `settings/data_sync`, `settings/about`, `settings/debug`
 
 ### Startup, Caching & Background Concurrency
-- **Zero-Flash Cold Start:** `MainActivity` installs `SplashScreen` with `setKeepOnScreenCondition { container.settingsSnapshotFlow.value == null }`, eliminating theme/palette flicker on Frame 1.
-- **Eager Cache Warmup:** `IceApplication.onCreate()` triggers `container.warmUpCaches()`, priming `dashboardDataFlow`, `upcomingContestsFlow`, and pre-parsing cached Codeforces/AtCoder practice catalogs into `IceRepository.practiceContestsFlowCache`.
+- **Zero-Flash Cold Start:** `MainActivity` keeps the splash on screen until `StartupCaches.settingsSnapshotFlow` contains settings, preventing theme flicker on startup.
+- **Eager Cache Warmup:** `IceApplication.onCreate()` triggers `StartupCaches.warmUpCaches()`, priming `dashboardDataFlow`, `upcomingContestsFlow`, and cached practice catalogs.
 - **Shared Hot Flows:** `IceRepository` shares `settingsFlow`, `dashboardDataFlow`, `upcomingContestsFlow`, and `observePracticeContests(platform)` using `.flowOn(Dispatchers.Default).shareIn(appScope, SharingStarted.WhileSubscribed(..., Long.MAX_VALUE), replay = 1)`.
 - **Pre-Grouped Catalogs:** `PracticeTrainingViewModel` computes `problems.groupBy { it.contestId }`, `solvedIds`, and `participatedContestIds` inside `ladderCatalogBundleFlow` (never inside per-spinner/UI `combine` blocks).
-- **Network Disk Cache & Room WAL:** `AppContainer` enables a 20 MB OkHttp `Cache` (`ice_http_cache`) and `RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING`.
+- **Network Disk Cache & Room WAL:** The Hilt network and storage modules configure the shared 20 MB OkHttp cache and Room WAL.
 
 ---
 
@@ -163,10 +163,7 @@ Agents MUST satisfy all of the following rules on every UI change:
   - `CodeforcesEnglishInterceptor` appends `lang=en` and `Accept-Language: en-US,en;q=0.9` to every Codeforces request.
   - `EnglishHeaderInterceptor` sets `Accept-Language` on AtCoder & Kenkoooo requests; web URLs append `?lang=en`, and `chooseEnglishAtCoderTitle` prefers ASCII/English names when CJK titles appear.
   - `SettingsDataStore.CURRENT_PROBLEMSET_LANG_VERSION = 1` triggers one-time automatic catalog refresh on upgrades from pre-English caches.
-- **Room Database (`v1` Alpha Policy):**
-  - `IceDatabase` is cleanly reset at `version = 1`.
-  - `AppContainer` registers both `.fallbackToDestructiveMigration(dropAllTables = true)` and `.fallbackToDestructiveMigrationOnDowngrade(dropAllTables = true)`.
-  - Post-alpha schema changes MUST increment `@Database(version = ...)`, add an explicit `Migration(old, new)`, and test the migration.
+- **Room Database:** Increment `@Database(version = ...)`, register an explicit migration in the Hilt storage module, and test the migration.
 
 ---
 
@@ -177,8 +174,8 @@ Agents MUST satisfy all of the following rules on every UI change:
 | **1. 24h Eligible Alert** | `ice_eligible_reminders` | `EligibleContestReminderWorker` (`TYPE_24H`) | Alerts 24h before rating-eligible contests |
 | **2. Daily Digest** | `ice_daily_digest` | `DailyDigestWorker` | `InboxStyle` morning summary of today's eligible contests |
 | **3. 30m Eligible Alert** | `ice_eligible_reminders` | `EligibleContestReminderWorker` (`TYPE_30M`) | Alerts 30m before rating-eligible contests |
-| **4. Live Countdown** | `ice_live_countdown_v3` | `LiveCountdownStartWorker` → `LiveContestService` | Persistent live progress foreground service (Android 16+ `ProgressStyle`) |
-| **5. Contest Started** | `ice_contest_started` | `ContestStartedWorker` | High-priority alert at `T = 0` opening contest page |
+| **4. Live Countdown** | `ice_live_countdown_v3` | Bell lead time via WorkManager and optional exact alarm | Android-managed chronometer or plain lead-time reminder |
+| **5. Contest Started** | `ice_contest_started` | WorkManager and optional exact alarm | High-priority alert opening the contest page, with a 30-minute grace window for late work |
 | **6. Daily Practice Reminder** | `ice_practice_reminders` | `PracticeReminderWorker` | Respects configured time & ISO weekdays (`1..7`), smart-skips if daily target is complete, deep-links to `Practice` tab |
 
 - **Debug Tools Easter Egg:** Hidden from top-level Settings. Tap the **Version** card in **About ice** (`AboutSubScreen.kt`) **7 consecutive times** to navigate to `settings/debug` (`DebugSubScreen`) for simulated Live Contest Notification testing.

@@ -2,7 +2,8 @@ package com.savagetomato.ice.ui.practice.training
 
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import androidx.lifecycle.viewModelScope
 import com.savagetomato.ice.data.local.AttemptedProblemEntity
 import com.savagetomato.ice.data.local.CatalogProblemEntity
@@ -17,7 +18,11 @@ import com.savagetomato.ice.data.preferences.PracticeReminderPreferences
 import com.savagetomato.ice.data.preferences.RevisitViewOptions
 import com.savagetomato.ice.data.remote.KenkooooSubmissionDto
 import com.savagetomato.ice.data.repository.IceRepository
-import com.savagetomato.ice.di.AppContainer
+import com.savagetomato.ice.data.local.IceDatabase
+import com.savagetomato.ice.data.local.SettingsDataStore
+import com.savagetomato.ice.data.remote.CodeforcesApi
+import com.savagetomato.ice.data.remote.KenkooooApi
+import com.savagetomato.ice.notification.ContestNotificationScheduler
 import com.savagetomato.ice.domain.model.Platform
 import com.savagetomato.ice.domain.model.PracticeProblem
 import com.savagetomato.ice.domain.util.runSuspendCatching
@@ -78,21 +83,24 @@ data class PracticeTrainingUiState(
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class PracticeTrainingViewModel(
-    private val container: AppContainer,
+@HiltViewModel
+class PracticeTrainingViewModel @Inject constructor(
+    database: IceDatabase,
     private val repository: IceRepository,
-    private val clockDateProvider: () -> LocalDate = { LocalDate.now() }
+    private val settingsDataStore: SettingsDataStore,
+    private val codeforcesApi: CodeforcesApi,
+    private val kenkooooApi: KenkooooApi,
+    private val notificationScheduler: ContestNotificationScheduler
 ) : ViewModel() {
 
-    private val practiceQueueDao = container.database.practiceQueueDao()
-    private val practiceHistoryDao = container.database.practiceHistoryDao()
-    private val revisitProblemDao = container.database.revisitProblemDao()
-    private val catalogContestDao = container.database.catalogContestDao()
-    private val catalogProblemDao = container.database.catalogProblemDao()
-    private val solvedProblemDao = container.database.solvedProblemDao()
-    private val attemptedProblemDao = container.database.attemptedProblemDao()
-    private val profileDao = container.database.profileDao()
-    private val settingsDataStore = container.settingsDataStore
+    private val practiceQueueDao = database.practiceQueueDao()
+    private val practiceHistoryDao = database.practiceHistoryDao()
+    private val revisitProblemDao = database.revisitProblemDao()
+    private val catalogContestDao = database.catalogContestDao()
+    private val catalogProblemDao = database.catalogProblemDao()
+    private val solvedProblemDao = database.solvedProblemDao()
+    private val attemptedProblemDao = database.attemptedProblemDao()
+    private val profileDao = database.profileDao()
     val savedRevisit = revisitProblemDao.observeAll()
     val revisitContests = catalogContestDao.observeAll()
     val showProblemset = settingsDataStore.showProblemsetFlow
@@ -106,10 +114,7 @@ class PracticeTrainingViewModel(
         viewModelScope.launch { settingsDataStore.setRevisitView(options) }
     }
 
-    private val codeforcesApi = container.codeforcesApi
-    private val kenkooooApi = container.kenkooooApi
-
-    private val dateController = ReactiveDateController(clockDateProvider)
+    private val dateController = ReactiveDateController()
     private val currentDateFlow get() = dateController.currentDateFlow
     private val verifyingIds = MutableStateFlow<Set<String>>(emptySet())
     private val recentlyVerifiedIds = MutableStateFlow<Set<String>>(emptySet())
@@ -190,7 +195,7 @@ class PracticeTrainingViewModel(
     init {
         viewModelScope.launch {
             runSuspendCatching {
-                val cutoffDate = clockDateProvider().minusDays(14).toString()
+                val cutoffDate = LocalDate.now().minusDays(14).toString()
                 practiceQueueDao.deleteBeforeDate(cutoffDate)
             }
             syncCurrentDate()
@@ -884,21 +889,21 @@ class PracticeTrainingViewModel(
     fun setPracticeReminderEnabled(enabled: Boolean) {
         viewModelScope.launch {
             settingsDataStore.setPracticeReminderEnabled(enabled)
-            container.notificationScheduler.reschedulePracticeReminder()
+            notificationScheduler.reschedulePracticeReminder()
         }
     }
 
     fun setPracticeReminderTime(hour: Int, minute: Int) {
         viewModelScope.launch {
             settingsDataStore.setPracticeReminderTime(hour, minute)
-            container.notificationScheduler.reschedulePracticeReminder()
+            notificationScheduler.reschedulePracticeReminder()
         }
     }
 
     fun setPracticeReminderDays(days: Set<Int>) {
         viewModelScope.launch {
             settingsDataStore.setPracticeReminderDays(days)
-            container.notificationScheduler.reschedulePracticeReminder()
+            notificationScheduler.reschedulePracticeReminder()
         }
     }
 
@@ -1029,15 +1034,6 @@ class PracticeTrainingViewModel(
         val isRefreshing: Boolean
     )
 
-    class Factory(
-        private val container: AppContainer,
-        private val repository: IceRepository
-    ) : ViewModelProvider.Factory {
-        @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return PracticeTrainingViewModel(container, repository) as T
-        }
-    }
 }
 
 internal class ReactiveDateController(

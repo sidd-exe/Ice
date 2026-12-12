@@ -1,0 +1,35 @@
+name: Prepare release
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Next version, e.g. v0.1.0-alpha.1, v0.1.0-beta.2, v0.1.0-rc.1 or v0.1.0'
+        type: string
+        required: true
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  prepare:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - run: python3 .github/scripts/release.py prepare "$TAG"
+      - uses: ./.github/actions/android
+      - run: ./gradlew compileDebugKotlin testDebugUnitTest
+      - name: Open version PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c "release/$TAG"
+          git commit -m "chore(release): prepare $TAG" -- app/build.gradle.kts CHANGELOG.md
+          git push origin "HEAD:refs/heads/release/$TAG"
+          gh pr create --base main --head "release/$TAG" --title "Prepare Ice $TAG" \
+            --body "Review version and notes. After merging, push $TAG on the merged main commit."

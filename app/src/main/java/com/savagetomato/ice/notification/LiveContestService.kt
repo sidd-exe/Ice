@@ -8,7 +8,9 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.IBinder
 import androidx.core.app.ServiceCompat
-import com.savagetomato.ice.IceApplication
+import com.savagetomato.ice.data.local.SettingsDataStore
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 import com.savagetomato.ice.domain.model.UserSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -21,7 +23,10 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
 
+@AndroidEntryPoint
 class LiveContestService : Service() {
+    @Inject lateinit var settingsDataStore: SettingsDataStore
+    @Inject lateinit var notifManager: IceNotificationManager
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val contestJobs = ConcurrentHashMap<String, Job>()
@@ -35,11 +40,8 @@ class LiveContestService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        val settingsFlow = (applicationContext as? IceApplication)?.container?.settingsDataStore?.settingsFlow
-        if (settingsFlow != null) {
-            settingsCollectorJob = serviceScope.launch {
-                settingsFlow.collect { latestSettings.value = it }
-            }
+        settingsCollectorJob = serviceScope.launch {
+            settingsDataStore.settingsFlow.collect { latestSettings.value = it }
         }
     }
 
@@ -48,8 +50,6 @@ class LiveContestService : Service() {
             if (contestJobs.isEmpty()) stopSelf()
             return START_NOT_STICKY
         }
-
-        val notifManager = IceNotificationManager(this)
 
         if (intent.action == ACTION_CANCEL) {
             val contestId = intent.getStringExtra(EXTRA_CONTEST_ID).orEmpty()

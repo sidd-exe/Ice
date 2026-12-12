@@ -1,4 +1,8 @@
 *.iml
+*.jks
+*.keystore
+*.p12
+keystore.properties
 .gradle
 /.kotlin
 /local.properties
@@ -12,6 +16,8 @@
 /.idea/deploymentTargetSelector.xml
 /.idea/gradle.xml
 /.idea/misc.xml
+/.idea/deviceManager.xml
+/.idea/AndroidProjectSystem.xml
 .DS_Store
 /build
 /app/release

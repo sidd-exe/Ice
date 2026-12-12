@@ -75,8 +75,7 @@ import androidx.graphics.shapes.RoundedPolygon
 import androidx.graphics.shapes.star
 import androidx.graphics.shapes.toPath
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.savagetomato.ice.data.repository.IceRepository
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.savagetomato.ice.domain.model.Contest
 import com.savagetomato.ice.domain.model.DashboardData
 import com.savagetomato.ice.domain.model.Platform
@@ -100,16 +99,13 @@ import java.time.LocalDate
 
 @Composable
 fun DashboardRoute(
-    repository: IceRepository,
     onNavigateToSettings: () -> Unit,
     onNavigateToContests: () -> Unit = {},
     onOpenPlatformInsights: (Platform) -> Unit = {},
     widgetCard: String? = null,
     onWidgetCardConsumed: () -> Unit = {}
 ) {
-    val viewModel: DashboardViewModel = viewModel(
-        factory = DashboardViewModel.Factory(repository)
-    )
+    val viewModel: DashboardViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val nowSeconds by viewModel.nowSeconds.collectAsStateWithLifecycle()
 

@@ -6,8 +6,8 @@ Thank you for helping make **Ice** a faster, cleaner, and more expressive open-s
 
 ## 1. Prerequisites & Development Setup
 
-- **Android Studio:** Latest stable release with Android SDK **API 37** (`compileSdk = 37`, `minSdk = 36`)
-- **JDK:** Java 11+ (the Android Studio embedded JBR works out of the box)
+- **Android Studio:** Latest stable release with SDK `platforms;android-37.0` (`minSdk = 36`)
+- **JDK:** Use Java 25 for the Gradle daemon. The app targets Java 11 bytecode. Android Studio's embedded JBR can launch the wrapper; Gradle provisions the configured daemon JDK if necessary.
 - **Emulator / Device:** Android 16+ (API 36+) recommended for testing Live Updates notifications and edge-to-edge UI
 
 ### Clone & Verify Locally
@@ -24,6 +24,12 @@ On Windows PowerShell:
 $env:JAVA_HOME = "$env:LOCALAPPDATA\Programs\Android Studio\jbr"
 .\gradlew.bat compileDebugKotlin testDebugUnitTest
 ```
+
+GitHub Actions runs these checks on Linux. For notification changes, test with Ice backgrounded and with exact-alarm access disabled. Use `adb logcat -s IceNotifications` to see delivery and skip reasons.
+
+Use `feat(scope):`, `fix(scope):`, `perf:`, `ci:`, `docs:` or `refactor:` in commit
+and PR titles. Release preparation groups commits since the last tag and includes
+curated `CHANGELOG.md` notes. See [Builds and releases](docs/RELEASING.md).
 
 ---
 

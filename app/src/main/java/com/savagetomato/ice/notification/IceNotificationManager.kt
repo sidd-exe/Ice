@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
@@ -16,13 +17,19 @@ import com.savagetomato.ice.MainActivity
 import com.savagetomato.ice.R
 import com.savagetomato.ice.domain.model.Contest
 import com.savagetomato.ice.domain.model.Platform
+import com.savagetomato.ice.domain.model.contestPageUrl
 import com.savagetomato.ice.ui.navigation.IceRoutes
+import java.io.IOException
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
+import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
+import javax.inject.Singleton
 
-class IceNotificationManager(private val context: Context) {
+@Singleton
+class IceNotificationManager @Inject constructor(@ApplicationContext private val context: Context) {
 
     private val systemManager: NotificationManager?
         get() = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
@@ -31,6 +38,63 @@ class IceNotificationManager(private val context: Context) {
         context,
         Manifest.permission.POST_NOTIFICATIONS
     ) == PackageManager.PERMISSION_GRANTED
+
+    private fun canPost(manager: NotificationManager, channel: String): Boolean {
+        ensureChannels()
+        val reason = when {
+            !hasPermission() -> "permission denied"
+            !manager.areNotificationsEnabled() -> "app notifications disabled"
+            manager.getNotificationChannel(channel)?.importance == NotificationManager.IMPORTANCE_NONE ->
+                "channel disabled"
+            else -> return true
+        }
+        Log.i("IceNotifications", "Skipped $channel: $reason")
+        return false
+    }
+
+    private val delivered by lazy { context.getSharedPreferences("notification_delivery", Context.MODE_PRIVATE) }
+
+    private fun deliveryKey(id: Int, occurrence: Long) = "delivered:$id:$occurrence"
+
+    internal fun wasContestAlertPosted(alert: ContestAlert, contest: Contest): Boolean {
+        val id = when (alert) {
+            ContestAlert.ELIGIBLE_24H -> eligible24hNotificationId(contest.id)
+            ContestAlert.ELIGIBLE_30M -> eligible30mNotificationId(contest.id)
+            ContestAlert.BELLED -> liveNotificationId(contest.id)
+            ContestAlert.STARTED -> startedNotificationId(contest.id)
+        }
+        return delivered.contains(deliveryKey(id, contest.startTimeSeconds))
+    }
+
+    @Synchronized
+    private fun post(id: Int, notification: Notification, occurrence: Long? = null) {
+        val key = occurrence?.let { deliveryKey(id, it) }
+        if (key != null && delivered.contains(key)) return
+        try {
+            val manager = checkNotNull(systemManager) { "Notification service unavailable" }
+            if (!canPost(manager, notification.channelId)) return
+            manager.notify(id, notification)
+        } catch (error: SecurityException) {
+            Log.i("IceNotifications", "Android denied delivery to ${notification.channelId}", error)
+            return
+        } catch (error: RuntimeException) {
+            Log.w("IceNotifications", "Could not post to ${notification.channelId}", error)
+            // Scheduled work can retry. A failed confirmation must not undo a saved bell.
+            if (occurrence != null) throw IOException("Notification service rejected the post", error)
+            return
+        }
+        if (key != null) {
+            val now = System.currentTimeMillis()
+            val editor = delivered.edit()
+            delivered.all.forEach { (entry, timestamp) ->
+                if (timestamp is Long && now - timestamp > 7 * 24 * 60 * 60 * 1000L) editor.remove(entry)
+            }
+            if (!editor.putLong(key, now).commit()) {
+                Log.w("IceNotifications", "Could not persist delivery receipt for ${notification.channelId}")
+            }
+        }
+        Log.d("IceNotifications", "Posted to ${notification.channelId}")
+    }
 
     fun canPostPromotedNotifications(): Boolean =
         runCatching { systemManager?.canPostPromotedNotifications() ?: false }.getOrDefault(false)
@@ -103,21 +167,20 @@ class IceNotificationManager(private val context: Context) {
 
     // Type 1: Eligible Contest in 24 Hours
     fun postEligible24hReminder(contest: Contest) {
-        if (!hasPermission()) return
-        ensureChannels()
-        val manager = systemManager ?: return
 
         val notifId = eligible24hNotificationId(contest.id)
         val localTime = formatLocalTime(contest.startTimeSeconds)
+        val date = Instant.ofEpochSecond(contest.startTimeSeconds).atZone(ZoneId.systemDefault()).toLocalDate()
+        val day = if (date == java.time.LocalDate.now()) "today" else "tomorrow"
         val platformName = platformLabel(contest.platform)
 
         val builder = NotificationCompat.Builder(context, CHANNEL_ELIGIBLE)
             .setSmallIcon(R.drawable.ic_stat_ice)
-            .setContentTitle("$platformName • Starts tomorrow at $localTime")
-            .setContentText("${contest.name} starts tomorrow at $localTime")
+            .setContentTitle("$platformName • Starts $day at $localTime")
+            .setContentText("${contest.name} starts $day at $localTime")
             .setStyle(
                 NotificationCompat.BigTextStyle()
-                    .bigText("${contest.name} starts tomorrow at $localTime")
+                    .bigText("${contest.name} starts $day at $localTime")
             )
             .setContentIntent(contestsTabPendingIntent(notifId))
             .setAutoCancel(true)
@@ -127,14 +190,12 @@ class IceNotificationManager(private val context: Context) {
         addRegisterAction(builder, contest.registerUrl, notifId + 1)
         addRemindMeAction(builder, contest.id, notifId, notifId + 2)
 
-        runCatching { manager.notify(notifId, builder.build()) }
+        post(notifId, builder.build(), contest.startTimeSeconds)
     }
 
     // Type 2: Daily Digest (InboxStyle)
-    fun postDailyDigest(contestsToday: List<Contest>) {
-        if (contestsToday.isEmpty() || !hasPermission()) return
-        ensureChannels()
-        val manager = systemManager ?: return
+    fun postDailyDigest(contestsToday: List<Contest>, day: Long) {
+        if (contestsToday.isEmpty()) return
 
         val count = contestsToday.size
         val title = if (count == 1) {
@@ -164,25 +225,23 @@ class IceNotificationManager(private val context: Context) {
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .build()
 
-        runCatching { manager.notify(DAILY_DIGEST_NOTIFICATION_ID, notification) }
+        post(DAILY_DIGEST_NOTIFICATION_ID, notification, day)
     }
 
     // Type 3: Eligible Contest in 30 Minutes
     fun postEligible30mReminder(contest: Contest) {
-        if (!hasPermission()) return
-        ensureChannels()
-        val manager = systemManager ?: return
 
         val notifId = eligible30mNotificationId(contest.id)
         val platformName = platformLabel(contest.platform)
+        val startTime = formatLocalTime(contest.startTimeSeconds)
 
         val builder = NotificationCompat.Builder(context, CHANNEL_ELIGIBLE)
             .setSmallIcon(R.drawable.ic_stat_ice)
-            .setContentTitle("$platformName • Starts in 30 min")
+            .setContentTitle("$platformName • Starts at $startTime")
             .setContentText(contest.name)
             .setStyle(
                 NotificationCompat.BigTextStyle()
-                    .bigText("${contest.name} starts in 30 min")
+                    .bigText("${contest.name} starts at $startTime")
             )
             .setContentIntent(contestsTabPendingIntent(notifId))
             .setAutoCancel(true)
@@ -192,26 +251,28 @@ class IceNotificationManager(private val context: Context) {
         addRegisterAction(builder, contest.registerUrl, notifId + 1)
         addRemindMeAction(builder, contest.id, notifId, notifId + 2)
 
-        runCatching { manager.notify(notifId, builder.build()) }
+        post(notifId, builder.build(), contest.startTimeSeconds)
     }
 
     // Type 4a: Confirmation when belled and timeLeft > leadTime
-    fun postReminderConfirmation(contest: Contest, leadMinutes: Long) {
-        if (!hasPermission()) return
-        ensureChannels()
-        val manager = systemManager ?: return
+    fun postReminderConfirmation(contest: Contest, leadMinutes: Long, showCountdown: Boolean) {
 
         val notifId = confirmationNotificationId(contest.id)
         val platformName = platformLabel(contest.platform)
         val leadLabel = formatLeadTime(leadMinutes)
+        val message = if (showCountdown) {
+            "Live countdown starts $leadLabel before ${contest.name}"
+        } else {
+            "Reminder set for $leadLabel before ${contest.name}"
+        }
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ELIGIBLE)
             .setSmallIcon(R.drawable.ic_stat_ice)
             .setContentTitle("Reminder set • $platformName")
-            .setContentText("Live countdown starts $leadLabel before ${contest.name}")
+            .setContentText(message)
             .setStyle(
                 NotificationCompat.BigTextStyle()
-                    .bigText("Live countdown starts $leadLabel before ${contest.name}")
+                    .bigText(message)
             )
             .setContentIntent(contestsTabPendingIntent(notifId))
             .setAutoCancel(true)
@@ -219,7 +280,35 @@ class IceNotificationManager(private val context: Context) {
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .build()
 
-        runCatching { manager.notify(notifId, notification) }
+        post(notifId, notification)
+    }
+
+    fun postBelledReminder(contest: Contest, nowMillis: Long, leadMinutes: Long, showCountdown: Boolean, promote: Boolean) {
+        val startMillis = contest.startTimeSeconds * 1000L
+        val remaining = startMillis - nowMillis
+        if (remaining <= 0L) return
+        val id = liveNotificationId(contest.id)
+        val label = platformLabel(contest.platform)
+        val window = leadMinutes * 60_000L
+        val notification = if (showCountdown) {
+            buildLiveCountdownNotification(
+                contest.id, label, contest.name, contest.registerUrl, contestPageUrl = contest.contestPageUrl(),
+                contestStartTimeMillis = startMillis, totalMillis = window,
+                elapsedMillis = (window - remaining).coerceAtLeast(0), remainingMillis = remaining,
+                liveUpdatesEnabled = promote, systemManagedCountdown = true
+            )
+        } else {
+            NotificationCompat.Builder(context, CHANNEL_LIVE_COUNTDOWN)
+                .setSmallIcon(R.drawable.ic_stat_ice)
+                .setContentTitle("$label • Upcoming contest")
+                .setContentText(contest.name)
+                .setContentIntent(contestsTabPendingIntent(id))
+                .setCategory(NotificationCompat.CATEGORY_REMINDER)
+                .setTimeoutAfter(remaining)
+                .setAutoCancel(true)
+                .build()
+        }
+        post(id, notification, contest.startTimeSeconds)
     }
 
     // Type 4b: Live Countdown Progress Bar Notification (with Android 16+ Live Updates / Samsung Now Bar)
@@ -233,7 +322,8 @@ class IceNotificationManager(private val context: Context) {
         totalMillis: Long,
         elapsedMillis: Long,
         remainingMillis: Long,
-        liveUpdatesEnabled: Boolean
+        liveUpdatesEnabled: Boolean,
+        systemManagedCountdown: Boolean = false
     ): Notification {
         ensureChannels()
         val notifId = liveNotificationId(contestId)
@@ -267,6 +357,7 @@ class IceNotificationManager(private val context: Context) {
             remainingSeconds >= 60L -> "${remainingSeconds / 60L}m"
             else -> "${remainingSeconds}s"
         }
+        val title = if (systemManagedCountdown) "$platformName • Starts soon" else "$platformName • Starts in $timeLabel"
 
         if (liveUpdatesEnabled) {
             val progressStyle = Notification.ProgressStyle()
@@ -281,7 +372,7 @@ class IceNotificationManager(private val context: Context) {
 
             val builder = Notification.Builder(context, CHANNEL_LIVE_COUNTDOWN)
                 .setSmallIcon(R.drawable.ic_stat_ice)
-                .setContentTitle("$platformName • Starts in $timeLabel")
+                .setContentTitle(title)
                 .setContentText(contestName)
                 .setContentIntent(contestsTabPendingIntent(notifId))
                 .setWhen(contestStartTimeMillis)
@@ -292,8 +383,12 @@ class IceNotificationManager(private val context: Context) {
                 .setOngoing(true)
                 .setAutoCancel(false)
                 .setCategory(Notification.CATEGORY_PROGRESS)
-                .setShortCriticalText(shortCountdown)
                 .setStyle(progressStyle)
+            if (systemManagedCountdown) {
+                builder.setTimeoutAfter(safeRemainingMillis)
+            } else {
+                builder.setShortCriticalText(shortCountdown)
+            }
 
             if (Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.BAKLAVA_1) {
                 try {
@@ -327,7 +422,7 @@ class IceNotificationManager(private val context: Context) {
 
         val builder = NotificationCompat.Builder(context, CHANNEL_LIVE_COUNTDOWN)
             .setSmallIcon(R.drawable.ic_stat_ice)
-            .setContentTitle("$platformName • Starts in $timeLabel")
+            .setContentTitle(title)
             .setContentText(contestName)
             .setContentIntent(contestsTabPendingIntent(notifId))
             .setWhen(contestStartTimeMillis)
@@ -339,6 +434,7 @@ class IceNotificationManager(private val context: Context) {
             .setAutoCancel(false)
             .setCategory(NotificationCompat.CATEGORY_EVENT)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
+        if (systemManagedCountdown) builder.setTimeoutAfter(safeRemainingMillis)
             .setProgress(LIVE_PROGRESS_MAX, progressValue, false)
 
         if (registerUrl.isNotBlank()) {
@@ -357,13 +453,10 @@ class IceNotificationManager(private val context: Context) {
         contestId: String,
         platformName: String,
         contestName: String,
-        contestPageUrl: String
+        contestPageUrl: String,
+        occurrence: Long? = null
     ) {
-        ensureChannels()
-        val manager = systemManager ?: return
-        manager.cancel(liveNotificationId(contestId))
-
-        if (!hasPermission()) return
+        cancelNotification(liveNotificationId(contestId))
 
         val notifId = startedNotificationId(contestId)
         val bodyIntent = if (contestPageUrl.isNotBlank()) {
@@ -386,14 +479,11 @@ class IceNotificationManager(private val context: Context) {
             builder.addAction(0, "Go to Contest", urlPendingIntent(contestPageUrl, notifId + 1))
         }
 
-        runCatching { manager.notify(notifId, builder.build()) }
+        post(notifId, builder.build(), occurrence)
     }
 
     // Type 6: Daily Practice Reminder
-    fun showPracticeReminderNotification(remainingCount: Int, streakDays: Int) {
-        if (!hasPermission()) return
-        ensureChannels()
-        val manager = systemManager ?: return
+    fun showPracticeReminderNotification(remainingCount: Int, streakDays: Int, day: Long) {
 
         val title = if (remainingCount > 0) {
             "$remainingCount practice ${if (remainingCount == 1) "problem" else "problems"} remaining"
@@ -417,7 +507,7 @@ class IceNotificationManager(private val context: Context) {
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .build()
 
-        runCatching { manager.notify(PRACTICE_REMINDER_NOTIFICATION_ID, notification) }
+        post(PRACTICE_REMINDER_NOTIFICATION_ID, notification, day)
     }
 
     fun cancelNotification(notificationId: Int) {
@@ -431,6 +521,12 @@ class IceNotificationManager(private val context: Context) {
         manager.cancel(confirmationNotificationId(contestId))
         manager.cancel(liveNotificationId(contestId))
         manager.cancel(startedNotificationId(contestId))
+    }
+
+    internal fun clearBellDelivery(contest: Contest) {
+        delivered.edit()
+            .remove(deliveryKey(liveNotificationId(contest.id), contest.startTimeSeconds))
+            .apply()
     }
 
     private fun contestsTabPendingIntent(requestCode: Int): PendingIntent {

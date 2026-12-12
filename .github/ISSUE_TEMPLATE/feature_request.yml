@@ -1,0 +1,10 @@
+name: Feature request
+description: Suggest an improvement for Ice
+body:
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would you like to do in Ice?
+      description: Describe the problem and the behavior that would help.
+    validations:
+      required: true

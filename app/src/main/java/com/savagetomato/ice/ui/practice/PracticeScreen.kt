@@ -71,9 +71,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.savagetomato.ice.IceApplication
-import com.savagetomato.ice.data.repository.IceRepository
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.savagetomato.ice.domain.model.Platform
 import com.savagetomato.ice.domain.model.PracticeProblem
 import com.savagetomato.ice.domain.model.PracticeViewMode
@@ -123,21 +121,11 @@ private val LocalPracticeHostControls = staticCompositionLocalOf<PracticeHostCon
 @Composable
 fun PracticeTabHost(
     navController: NavHostController,
-    repository: IceRepository,
     showReminderTarget: Boolean,
     onDismissReminderTarget: () -> Unit,
 ) {
-    val context = LocalContext.current
-    val container = remember(context) {
-        (context.applicationContext as IceApplication).container
-    }
-
-    val problemsetViewModel: PracticeViewModel = viewModel(
-        factory = PracticeViewModel.Factory(repository)
-    )
-    val trainingViewModel: PracticeTrainingViewModel = viewModel(
-        factory = PracticeTrainingViewModel.Factory(container, repository)
-    )
+    val problemsetViewModel: PracticeViewModel = hiltViewModel()
+    val trainingViewModel: PracticeTrainingViewModel = hiltViewModel()
 
     val haptics = LocalIceHaptics.current
     val snackbarHostState = LocalSnackbarHostState.current

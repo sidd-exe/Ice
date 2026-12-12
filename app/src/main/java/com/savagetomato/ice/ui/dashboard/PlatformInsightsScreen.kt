@@ -42,8 +42,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.savagetomato.ice.data.repository.IceRepository
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.savagetomato.ice.domain.model.ThemeMode
 import com.savagetomato.ice.ui.theme.IceTheme
 import com.savagetomato.ice.domain.model.Platform
@@ -59,14 +58,10 @@ import com.savagetomato.ice.ui.theme.RatingRed
 @Composable
 fun PlatformInsightsRoute(
     platform: Platform,
-    repository: IceRepository,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val viewModel: PlatformInsightsViewModel = viewModel(
-        key = "platform_insights_${platform.name}",
-        factory = PlatformInsightsViewModel.Factory(platform, repository)
-    )
+    val viewModel: PlatformInsightsViewModel = hiltViewModel(key = "platform_insights_${platform.name}")
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     PlatformInsightsScreen(

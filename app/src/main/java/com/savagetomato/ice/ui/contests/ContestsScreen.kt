@@ -69,15 +69,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.savagetomato.ice.data.repository.IceRepository
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.savagetomato.ice.domain.model.Contest
 import com.savagetomato.ice.domain.model.Platform
 import com.savagetomato.ice.domain.model.PlatformFilter
 import com.savagetomato.ice.domain.model.ThemeMode
 import com.savagetomato.ice.ui.theme.IceTheme
 import com.savagetomato.ice.domain.model.contestPageUrl
-import com.savagetomato.ice.notification.ContestNotificationScheduler
 import com.savagetomato.ice.ui.components.ConnectedButtonGroup
 import com.savagetomato.ice.ui.components.ExpressivePullToRefreshBox
 import com.savagetomato.ice.ui.components.LocalLinkOpenMode
@@ -111,14 +109,9 @@ private data class TimelineSection(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ContestsRoute(repository: IceRepository) {
+fun ContestsRoute() {
     val context = LocalContext.current
-    val scheduler = remember(context) {
-        ContestNotificationScheduler(context.applicationContext)
-    }
-    val viewModel: ContestsViewModel = viewModel(
-        factory = ContestsViewModel.Factory(repository, scheduler)
-    )
+    val viewModel: ContestsViewModel = hiltViewModel()
 
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val nowSeconds by viewModel.nowSeconds.collectAsStateWithLifecycle()

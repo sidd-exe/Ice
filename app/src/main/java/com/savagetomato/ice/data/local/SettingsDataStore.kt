@@ -421,6 +421,16 @@ class SettingsDataStore(private val context: Context) {
         }
     }
 
+    suspend fun invalidateSyncTimestamps() {
+        context.settingsDataStore.edit { prefs ->
+            prefs.remove(Keys.LAST_SYNCED_MILLIS)
+            prefs.remove(Keys.CONTESTS_SYNCED_MILLIS)
+            prefs.remove(Keys.PROBLEM_MODELS_SYNCED_MILLIS)
+            prefs.remove(Keys.CF_CATALOG_SYNCED_MILLIS)
+            prefs.remove(Keys.AC_CATALOG_SYNCED_MILLIS)
+        }
+    }
+
     suspend fun setLastSyncedMillis(millis: Long?) {
         context.settingsDataStore.edit { prefs ->
             if (millis == null) {

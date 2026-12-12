@@ -3,7 +3,8 @@ package com.savagetomato.ice.ui.settings
 import android.content.ContentResolver
 import android.net.Uri
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import androidx.lifecycle.viewModelScope
 import com.savagetomato.ice.data.local.SettingsDataStore
 import com.savagetomato.ice.data.preferences.AnimationFeel
@@ -78,11 +79,12 @@ data class SettingsUiState(
     val isError: Boolean = false
 )
 
-class SettingsViewModel(
+@HiltViewModel
+class SettingsViewModel @Inject constructor(
     private val repository: IceRepository,
-    private val notificationScheduler: ContestNotificationScheduler? = null,
-    private val autoSyncScheduler: AutoSyncScheduler? = null,
-    private val settingsDataStore: SettingsDataStore? = null
+    private val notificationScheduler: ContestNotificationScheduler,
+    private val autoSyncScheduler: AutoSyncScheduler,
+    private val settingsDataStore: SettingsDataStore
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SettingsUiState())
@@ -254,62 +256,62 @@ class SettingsViewModel(
     fun setReminderLeadTime(leadTime: ReminderLeadTime) {
         viewModelScope.launch {
             repository.setReminderLeadTime(leadTime)
-            notificationScheduler?.rescheduleAll()
+            notificationScheduler.rescheduleAll()
         }
     }
 
     fun setLiveNotificationsEnabled(enabled: Boolean) {
         viewModelScope.launch {
             repository.setLiveNotificationsEnabled(enabled)
-            notificationScheduler?.rescheduleAll()
+            notificationScheduler.rescheduleAll()
         }
     }
 
     fun setLiveUpdatesEnabled(enabled: Boolean) {
         viewModelScope.launch {
             repository.setLiveUpdatesEnabled(enabled)
-            notificationScheduler?.rescheduleAll()
+            notificationScheduler.rescheduleAll()
         }
     }
 
     fun setEligible24hReminderEnabled(enabled: Boolean) {
         viewModelScope.launch {
             repository.setEligible24hReminderEnabled(enabled)
-            notificationScheduler?.rescheduleAll()
+            notificationScheduler.rescheduleAll()
         }
     }
 
     fun setEligible30mReminderEnabled(enabled: Boolean) {
         viewModelScope.launch {
             repository.setEligible30mReminderEnabled(enabled)
-            notificationScheduler?.rescheduleAll()
+            notificationScheduler.rescheduleAll()
         }
     }
 
     fun setDailyDigestEnabled(enabled: Boolean) {
         viewModelScope.launch {
             repository.setDailyDigestEnabled(enabled)
-            notificationScheduler?.rescheduleAll()
+            notificationScheduler.rescheduleAll()
         }
     }
 
     fun setDailyDigestTime(hour: Int, minute: Int) {
         viewModelScope.launch {
             repository.setDailyDigestTime(hour, minute)
-            notificationScheduler?.rescheduleAll()
+            notificationScheduler.rescheduleAll()
         }
     }
 
     fun setContestStartedAlertEnabled(enabled: Boolean) {
         viewModelScope.launch {
             repository.setContestStartedAlertEnabled(enabled)
-            notificationScheduler?.rescheduleAll()
+            notificationScheduler.rescheduleAll()
         }
     }
 
     fun rescheduleNotifications() {
         viewModelScope.launch {
-            notificationScheduler?.rescheduleAll()
+            notificationScheduler.rescheduleAll()
         }
     }
 
@@ -318,15 +320,15 @@ class SettingsViewModel(
     }
 
     fun setHapticIntensity(intensity: HapticIntensity) {
-        viewModelScope.launch { settingsDataStore?.setHapticIntensity(intensity) }
+        viewModelScope.launch { settingsDataStore.setHapticIntensity(intensity) }
     }
 
     fun setExpressiveAnimationsEnabled(enabled: Boolean) {
-        viewModelScope.launch { settingsDataStore?.setExpressiveAnimationsEnabled(enabled) }
+        viewModelScope.launch { settingsDataStore.setExpressiveAnimationsEnabled(enabled) }
     }
 
     fun setAnimationFeel(feel: AnimationFeel) {
-        viewModelScope.launch { settingsDataStore?.setAnimationFeel(feel) }
+        viewModelScope.launch { settingsDataStore.setAnimationFeel(feel) }
     }
 
     fun setBlurredNavBar(enabled: Boolean) {
@@ -367,7 +369,7 @@ class SettingsViewModel(
     fun setSyncMode(syncMode: SyncMode) {
         viewModelScope.launch {
             repository.setSyncMode(syncMode)
-            autoSyncScheduler?.updateSchedule(
+            autoSyncScheduler.updateSchedule(
                 syncMode = syncMode,
                 frequency = _uiState.value.autoSyncFrequency,
                 wifiOnly = _uiState.value.syncWifiOnly
@@ -378,7 +380,7 @@ class SettingsViewModel(
     fun setAutoSyncFrequency(frequency: AutoSyncFrequency) {
         viewModelScope.launch {
             repository.setAutoSyncFrequency(frequency)
-            autoSyncScheduler?.updateSchedule(
+            autoSyncScheduler.updateSchedule(
                 syncMode = _uiState.value.syncMode,
                 frequency = frequency,
                 wifiOnly = _uiState.value.syncWifiOnly
@@ -389,7 +391,7 @@ class SettingsViewModel(
     fun setSyncWifiOnly(wifiOnly: Boolean) {
         viewModelScope.launch {
             repository.setSyncWifiOnly(wifiOnly)
-            autoSyncScheduler?.updateSchedule(
+            autoSyncScheduler.updateSchedule(
                 syncMode = _uiState.value.syncMode,
                 frequency = _uiState.value.autoSyncFrequency,
                 wifiOnly = wifiOnly
@@ -399,22 +401,22 @@ class SettingsViewModel(
 
     fun setPracticeReminderEnabled(enabled: Boolean) {
         viewModelScope.launch {
-            settingsDataStore?.setPracticeReminderEnabled(enabled)
-            notificationScheduler?.reschedulePracticeReminder()
+            settingsDataStore.setPracticeReminderEnabled(enabled)
+            notificationScheduler.reschedulePracticeReminder()
         }
     }
 
     fun setPracticeReminderTime(hour: Int, minute: Int) {
         viewModelScope.launch {
-            settingsDataStore?.setPracticeReminderTime(hour, minute)
-            notificationScheduler?.reschedulePracticeReminder()
+            settingsDataStore.setPracticeReminderTime(hour, minute)
+            notificationScheduler.reschedulePracticeReminder()
         }
     }
 
     fun setPracticeReminderDays(days: Set<Int>) {
         viewModelScope.launch {
-            settingsDataStore?.setPracticeReminderDays(days)
-            notificationScheduler?.reschedulePracticeReminder()
+            settingsDataStore.setPracticeReminderDays(days)
+            notificationScheduler.reschedulePracticeReminder()
         }
     }
 
@@ -462,8 +464,8 @@ class SettingsViewModel(
                 onSuccess = { restored ->
                     isCfDirty = false
                     isAcDirty = false
-                    notificationScheduler?.rescheduleAll()
-                    autoSyncScheduler?.updateSchedule(
+                    notificationScheduler.rescheduleAll()
+                    autoSyncScheduler.updateSchedule(
                         syncMode = restored.syncMode,
                         frequency = restored.autoSyncFrequency,
                         wifiOnly = restored.syncWifiOnly
@@ -543,20 +545,4 @@ class SettingsViewModel(
         _uiState.update { it.copy(statusMessage = null, isError = false) }
     }
 
-    class Factory(
-        private val repository: IceRepository,
-        private val notificationScheduler: ContestNotificationScheduler? = null,
-        private val autoSyncScheduler: AutoSyncScheduler? = null,
-        private val settingsDataStore: SettingsDataStore? = null
-    ) : ViewModelProvider.Factory {
-        @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return SettingsViewModel(
-                repository = repository,
-                notificationScheduler = notificationScheduler,
-                autoSyncScheduler = autoSyncScheduler,
-                settingsDataStore = settingsDataStore
-            ) as T
-        }
-    }
 }

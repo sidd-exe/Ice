@@ -32,15 +32,11 @@ import androidx.compose.ui.unit.dp
 import com.savagetomato.ice.domain.model.ThemeMode
 import com.savagetomato.ice.ui.theme.IceTheme
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.createGraph
-import com.savagetomato.ice.data.repository.IceRepository
-import com.savagetomato.ice.di.AppContainer
-import com.savagetomato.ice.notification.AutoSyncScheduler
-import com.savagetomato.ice.notification.ContestNotificationScheduler
 import com.savagetomato.ice.ui.components.SettingsNavRow
 import com.savagetomato.ice.ui.components.SettingsSectionHeader
 import com.savagetomato.ice.ui.components.groupedCardShape
@@ -53,27 +49,11 @@ import com.savagetomato.ice.ui.theme.LocalIceMotionConfig
 
 @Composable
 fun SettingsTabHost(
-    navController: NavHostController,
-    container: AppContainer,
-    repository: IceRepository
+    navController: NavHostController
 ) {
     val context = LocalContext.current
     val appContext = context.applicationContext
-    val settingsDataStore = container.settingsDataStore
-    val notificationScheduler = remember(appContext) {
-        ContestNotificationScheduler(appContext)
-    }
-    val autoSyncScheduler = remember(appContext) {
-        AutoSyncScheduler(appContext)
-    }
-    val viewModel: SettingsViewModel = viewModel(
-        factory = SettingsViewModel.Factory(
-            repository = repository,
-            notificationScheduler = notificationScheduler,
-            autoSyncScheduler = autoSyncScheduler,
-            settingsDataStore = settingsDataStore
-        )
-    )
+    val viewModel: SettingsViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = LocalSnackbarHostState.current
     val motionConfig = LocalIceMotionConfig.current
@@ -162,8 +142,6 @@ fun SettingsTabHost(
                 }
                 composable(IceRoutes.SETTINGS_PRACTICE_GENERATOR) {
                     PracticeSettingsRoute(
-                        container = container,
-                        repository = repository,
                         onBack = { navController.popBackStack() }
                     )
                 }

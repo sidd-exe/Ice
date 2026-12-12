@@ -3,4 +3,5 @@
     <exclude domain="database" path="ice.db" />
     <exclude domain="database" path="ice.db-wal" />
     <exclude domain="database" path="ice.db-shm" />
+    <exclude domain="sharedpref" path="notification_delivery.xml" />
 </full-backup-content>

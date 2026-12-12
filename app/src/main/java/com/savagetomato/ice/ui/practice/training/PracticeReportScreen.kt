@@ -66,10 +66,8 @@ import androidx.graphics.shapes.RoundedPolygon
 import androidx.graphics.shapes.star
 import androidx.graphics.shapes.toPath
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.savagetomato.ice.data.local.PracticeHistoryEntity
-import com.savagetomato.ice.data.repository.IceRepository
-import com.savagetomato.ice.di.AppContainer
 import com.savagetomato.ice.domain.model.Platform
 import com.savagetomato.ice.ui.components.LocalLinkOpenMode
 import com.savagetomato.ice.ui.components.SettingsSectionHeader
@@ -124,13 +122,9 @@ private data class PracticeReportMetrics(
 
 @Composable
 fun PracticeReportRoute(
-    container: AppContainer,
-    repository: IceRepository,
     onBack: () -> Unit
 ) {
-    val viewModel: PracticeTrainingViewModel = viewModel(
-        factory = PracticeTrainingViewModel.Factory(container, repository)
-    )
+    val viewModel: PracticeTrainingViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     PracticeReportScreen(
         uiState = uiState,
