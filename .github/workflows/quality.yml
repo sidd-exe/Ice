@@ -16,7 +16,7 @@ jobs:
       - uses: ./.github/actions/android
       - name: Check debug lint and collect unit coverage
         run: ./gradlew --continue -PiceCoverage=true lintDebug createDebugUnitTestCoverageReport
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: android-quality
@@ -61,7 +61,7 @@ jobs:
             echo "::error::Median startup exceeded $LIMIT_MS ms"
             exit 1
           fi
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: api-36-results
