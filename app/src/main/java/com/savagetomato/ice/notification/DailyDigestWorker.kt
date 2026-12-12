@@ -21,14 +21,14 @@ class EligibleContestReminderWorker @AssistedInject constructor(
     private val delivery: ContestAlertDelivery
 ) : CoroutineWorker(context, params) {
 
-    override suspend fun doWork(): Result {
+    override suspend fun doWork(): Result = runBackgroundWork {
         val alert = when (inputData.getString(KEY_REMINDER_TYPE)) {
             TYPE_24H -> ContestAlert.ELIGIBLE_24H
             TYPE_30M -> ContestAlert.ELIGIBLE_30M
-            else -> return Result.success()
+            else -> return@runBackgroundWork Result.failure()
         }
         delivery.deliver(alert, inputData.getString(KEY_CONTEST_ID).orEmpty(), inputData.scheduledStart())
-        return Result.success()
+        Result.success()
     }
 
     companion object {
@@ -50,14 +50,14 @@ class DailyDigestWorker @AssistedInject constructor(
     private val notifications: IceNotificationManager
 ) : CoroutineWorker(context, params) {
 
-    override suspend fun doWork(): Result {
+    override suspend fun doWork(): Result = runBackgroundWork {
         val settings = settingsDataStore.getSettings()
-        if (!settings.dailyDigestEnabled) return Result.success()
+        if (!settings.dailyDigestEnabled) return@runBackgroundWork Result.success()
 
         val now = ZonedDateTime.now()
         scheduler.scheduleDailyDigest(settings, now)
         if (!inputData.matchesReminderOccurrence(now, settings.dailyDigestHour, settings.dailyDigestMinute)) {
-            return skipped("digest occurrence changed or expired")
+            return@runBackgroundWork skipped("digest occurrence changed or expired")
         }
         val (cfRating, acRating) = repository.notificationRatings(settings)
         val contests = repository.getCachedContests()
@@ -83,11 +83,11 @@ class DailyDigestWorker @AssistedInject constructor(
         if (eligibleToday.isNotEmpty()) {
             notifications.postDailyDigest(eligibleToday, today.toEpochDay())
         }
-        return Result.success()
+        Result.success()
     }
 }
 
-// Type 4 Scheduled Trigger: Launches LiveContestService at T - leadTime
+// Type 4: Post the system-managed countdown or a plain reminder.
 @HiltWorker
 class LiveCountdownStartWorker @AssistedInject constructor(
     @Assisted context: Context,
@@ -95,14 +95,14 @@ class LiveCountdownStartWorker @AssistedInject constructor(
     private val delivery: ContestAlertDelivery
 ) : CoroutineWorker(context, params) {
 
-    override suspend fun doWork(): Result {
+    override suspend fun doWork(): Result = runBackgroundWork {
         delivery.deliver(
             ContestAlert.BELLED,
             inputData.getString(KEY_CONTEST_ID).orEmpty(),
             inputData.scheduledStart(),
             inputData.getLong(ContestNotificationScheduler.KEY_LEAD_MINUTES, 0L)
         )
-        return Result.success()
+        Result.success()
     }
 
     companion object {
@@ -118,9 +118,9 @@ class ContestStartedWorker @AssistedInject constructor(
     private val delivery: ContestAlertDelivery
 ) : CoroutineWorker(context, params) {
 
-    override suspend fun doWork(): Result {
+    override suspend fun doWork(): Result = runBackgroundWork {
         delivery.deliver(ContestAlert.STARTED, inputData.getString(KEY_CONTEST_ID).orEmpty(), inputData.scheduledStart())
-        return Result.success()
+        Result.success()
     }
 
     companion object {

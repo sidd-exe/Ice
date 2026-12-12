@@ -26,6 +26,9 @@ class ContestAlarmScheduler @Inject constructor(@ApplicationContext private val 
             manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerMillis, action)
         } catch (error: SecurityException) {
             Log.i("IceNotifications", "Exact alarm unavailable; using scheduled work", error)
+        } catch (error: IllegalStateException) {
+            // Android may reject additional alarms when the per-app quota is exhausted.
+            Log.w("IceNotifications", "Alarm scheduling rejected; using scheduled work", error)
         }
     }
 

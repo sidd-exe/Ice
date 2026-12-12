@@ -86,7 +86,11 @@ class AtCoderContestScraper(
             )
             .build()
         okHttpClient.newCall(request).execute().use { response ->
-            response.isSuccessful
+            when {
+                response.isSuccessful -> true
+                response.code == 404 -> false
+                else -> throw IOException("Could not verify AtCoder account (HTTP ${response.code})")
+            }
         }
     }
 

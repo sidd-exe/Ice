@@ -19,6 +19,7 @@ import com.savagetomato.ice.domain.model.Contest
 import com.savagetomato.ice.domain.model.Platform
 import com.savagetomato.ice.domain.model.contestPageUrl
 import com.savagetomato.ice.ui.navigation.IceRoutes
+import java.io.IOException
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -38,14 +39,17 @@ class IceNotificationManager @Inject constructor(@ApplicationContext private val
         Manifest.permission.POST_NOTIFICATIONS
     ) == PackageManager.PERMISSION_GRANTED
 
-    private fun canPost(channel: String): Boolean {
+    private fun canPost(manager: NotificationManager, channel: String): Boolean {
         ensureChannels()
-        val manager = systemManager ?: return false
-        val importance = manager.getNotificationChannel(channel)?.importance ?: NotificationManager.IMPORTANCE_NONE
-        val allowed = hasPermission() && manager.areNotificationsEnabled() &&
-            importance != NotificationManager.IMPORTANCE_NONE
-        if (!allowed) Log.i("IceNotifications", "Notification blocked for channel $channel")
-        return allowed
+        val reason = when {
+            !hasPermission() -> "permission denied"
+            !manager.areNotificationsEnabled() -> "app notifications disabled"
+            manager.getNotificationChannel(channel)?.importance == NotificationManager.IMPORTANCE_NONE ->
+                "channel disabled"
+            else -> return true
+        }
+        Log.i("IceNotifications", "Skipped $channel: $reason")
+        return false
     }
 
     private val delivered by lazy { context.getSharedPreferences("notification_delivery", Context.MODE_PRIVATE) }
@@ -64,14 +68,19 @@ class IceNotificationManager @Inject constructor(@ApplicationContext private val
 
     @Synchronized
     private fun post(id: Int, notification: Notification, occurrence: Long? = null) {
-        if (!canPost(notification.channelId)) return
-        val manager = systemManager ?: return
         val key = occurrence?.let { deliveryKey(id, it) }
         if (key != null && delivered.contains(key)) return
         try {
+            val manager = checkNotNull(systemManager) { "Notification service unavailable" }
+            if (!canPost(manager, notification.channelId)) return
             manager.notify(id, notification)
+        } catch (error: SecurityException) {
+            Log.i("IceNotifications", "Android denied delivery to ${notification.channelId}", error)
+            return
         } catch (error: RuntimeException) {
             Log.w("IceNotifications", "Could not post to ${notification.channelId}", error)
+            // Scheduled work can retry. A failed confirmation must not undo a saved bell.
+            if (occurrence != null) throw IOException("Notification service rejected the post", error)
             return
         }
         if (key != null) {
@@ -80,7 +89,9 @@ class IceNotificationManager @Inject constructor(@ApplicationContext private val
             delivered.all.forEach { (entry, timestamp) ->
                 if (timestamp is Long && now - timestamp > 7 * 24 * 60 * 60 * 1000L) editor.remove(entry)
             }
-            editor.putLong(key, now).apply()
+            if (!editor.putLong(key, now).commit()) {
+                Log.w("IceNotifications", "Could not persist delivery receipt for ${notification.channelId}")
+            }
         }
         Log.d("IceNotifications", "Posted to ${notification.channelId}")
     }
@@ -159,15 +170,17 @@ class IceNotificationManager @Inject constructor(@ApplicationContext private val
 
         val notifId = eligible24hNotificationId(contest.id)
         val localTime = formatLocalTime(contest.startTimeSeconds)
+        val date = Instant.ofEpochSecond(contest.startTimeSeconds).atZone(ZoneId.systemDefault()).toLocalDate()
+        val day = if (date == java.time.LocalDate.now()) "today" else "tomorrow"
         val platformName = platformLabel(contest.platform)
 
         val builder = NotificationCompat.Builder(context, CHANNEL_ELIGIBLE)
             .setSmallIcon(R.drawable.ic_stat_ice)
-            .setContentTitle("$platformName • Starts tomorrow at $localTime")
-            .setContentText("${contest.name} starts tomorrow at $localTime")
+            .setContentTitle("$platformName • Starts $day at $localTime")
+            .setContentText("${contest.name} starts $day at $localTime")
             .setStyle(
                 NotificationCompat.BigTextStyle()
-                    .bigText("${contest.name} starts tomorrow at $localTime")
+                    .bigText("${contest.name} starts $day at $localTime")
             )
             .setContentIntent(contestsTabPendingIntent(notifId))
             .setAutoCancel(true)
@@ -220,14 +233,15 @@ class IceNotificationManager @Inject constructor(@ApplicationContext private val
 
         val notifId = eligible30mNotificationId(contest.id)
         val platformName = platformLabel(contest.platform)
+        val startTime = formatLocalTime(contest.startTimeSeconds)
 
         val builder = NotificationCompat.Builder(context, CHANNEL_ELIGIBLE)
             .setSmallIcon(R.drawable.ic_stat_ice)
-            .setContentTitle("$platformName • Starts in 30 min")
+            .setContentTitle("$platformName • Starts at $startTime")
             .setContentText(contest.name)
             .setStyle(
                 NotificationCompat.BigTextStyle()
-                    .bigText("${contest.name} starts in 30 min")
+                    .bigText("${contest.name} starts at $startTime")
             )
             .setContentIntent(contestsTabPendingIntent(notifId))
             .setAutoCancel(true)

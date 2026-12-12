@@ -11,6 +11,6 @@ inline fun <T> runSuspendCatching(block: () -> T): Result<T> =
         Result.success(block())
     } catch (e: CancellationException) {
         throw e
-    } catch (t: Throwable) {
-        Result.failure(t)
+    } catch (error: Exception) {
+        Result.failure(error)
     }

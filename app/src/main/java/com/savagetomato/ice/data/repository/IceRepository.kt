@@ -11,15 +11,14 @@ import com.savagetomato.ice.data.local.ContestEntity
 import com.savagetomato.ice.data.local.ProblemDifficultyDao
 import com.savagetomato.ice.data.local.ProblemDifficultyEntity
 import com.savagetomato.ice.data.local.ProfileDao
-import com.savagetomato.ice.data.local.ProfileEntity
+import com.savagetomato.ice.data.local.SyncStore
 import com.savagetomato.ice.data.local.RatingPointDao
-import com.savagetomato.ice.data.local.RatingPointEntity
 import com.savagetomato.ice.data.local.SettingsDataStore
 import com.savagetomato.ice.data.local.SolvedProblemDao
-import com.savagetomato.ice.data.local.SolvedProblemEntity
 import com.savagetomato.ice.data.remote.AtCoderApi
 import com.savagetomato.ice.data.remote.AtCoderContestScraper
 import com.savagetomato.ice.data.remote.CodeforcesApi
+import com.savagetomato.ice.data.remote.requireResult
 import com.savagetomato.ice.data.remote.KenkooooApi
 import com.savagetomato.ice.data.remote.KenkooooSubmissionDto
 import com.savagetomato.ice.domain.util.runSuspendCatching
@@ -46,7 +45,6 @@ import com.savagetomato.ice.domain.model.UserSettings
 import com.savagetomato.ice.domain.model.classifyAtCoderCategory
 import com.savagetomato.ice.domain.model.classifyCodeforcesCategory
 import com.savagetomato.ice.domain.model.inferCodeforcesRatingRange
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -78,6 +76,7 @@ class IceRepository(
     private val catalogProblemDao: CatalogProblemDao,
     private val attemptedProblemDao: AttemptedProblemDao,
     private val settingsDataStore: SettingsDataStore,
+    private val syncStore: SyncStore,
     private val onContestsSynced: (suspend () -> Unit)? = null,
     private val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 ) {
@@ -141,8 +140,10 @@ class IceRepository(
         )
 
     suspend fun syncAll(force: Boolean = false): Result<Unit> {
-        val settings = settingsDataStore.getSettings()
-        val langVersion = settingsDataStore.getProblemsetLangVersion()
+        val settings = runSuspendCatching { settingsDataStore.getSettings() }
+            .getOrElse { return Result.failure(it) }
+        val langVersion = runSuspendCatching { settingsDataStore.getProblemsetLangVersion() }
+            .getOrElse { return Result.failure(it) }
         val needsLangMigration = langVersion < SettingsDataStore.CURRENT_PROBLEMSET_LANG_VERSION
         val effectiveForce = force || needsLangMigration
         val now = System.currentTimeMillis()
@@ -206,7 +207,8 @@ class IceRepository(
         syncContestCache(force).onSuccess { onContestsSynced?.invoke() }
 
     private suspend fun syncContestCache(force: Boolean): Result<Unit> {
-        val lastContestsSync = settingsDataStore.getContestsSyncedMillis()
+        val lastContestsSync = runSuspendCatching { settingsDataStore.getContestsSyncedMillis() }
+            .getOrElse { return Result.failure(it) }
         val now = System.currentTimeMillis()
         if (!force && lastContestsSync != null && (now - lastContestsSync) < CACHE_TTL_MILLIS) {
             return Result.success(Unit)
@@ -250,15 +252,10 @@ class IceRepository(
             val trimmedAc = acHandle.trim()
 
             if (trimmedCf.isNotBlank()) {
-                val cfValid = try {
-                    val response = codeforcesApi.getUserInfo(trimmedCf)
-                    response.status == "OK" && !response.result.isNullOrEmpty()
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Throwable) {
-                    false
-                }
-                if (!cfValid) {
+                val users = runSuspendCatching {
+                    codeforcesApi.getUserInfo(trimmedCf).requireResult("account")
+                }.getOrElse { return@withContext Result.failure(it) }
+                if (users.isEmpty()) {
                     return@withContext Result.failure(
                         IllegalArgumentException("Codeforces handle \"$trimmedCf\" was not found.")
                     )
@@ -266,20 +263,14 @@ class IceRepository(
             }
 
             if (trimmedAc.isNotBlank()) {
-                val acValid = try {
-                    atCoderApi.getUserHistory(trimmedAc)
-                    true
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Throwable) {
-                    try {
-                        atCoderScraper.userExists(trimmedAc)
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (_: Throwable) {
-                        false
-                    }
-                }
+                val acValid = runSuspendCatching { atCoderApi.getUserHistory(trimmedAc) }
+                    .fold(
+                        onSuccess = { true },
+                        onFailure = {
+                            runSuspendCatching { atCoderScraper.userExists(trimmedAc) }
+                                .getOrElse { return@withContext Result.failure(it) }
+                        }
+                    )
                 if (!acValid) {
                     return@withContext Result.failure(
                         IllegalArgumentException("AtCoder handle \"$trimmedAc\" was not found.")
@@ -287,8 +278,10 @@ class IceRepository(
                 }
             }
 
-            settingsDataStore.setHandles(trimmedCf, trimmedAc)
-            syncAll(force = true)
+            runSuspendCatching {
+                settingsDataStore.setHandles(trimmedCf, trimmedAc)
+                syncAll(force = true).getOrThrow()
+            }
         }
 
     suspend fun setThemeMode(themeMode: ThemeMode) {
@@ -409,20 +402,9 @@ class IceRepository(
     }
 
     suspend fun clearCache() {
-        profileDao.deleteAll()
-        ratingPointDao.deleteAll()
-        solvedProblemDao.deleteAll()
-        attemptedProblemDao.deleteAll()
-        contestDao.deleteAll()
-        problemDifficultyDao.deleteAll()
-        catalogContestDao.deleteAll()
-        catalogProblemDao.deleteAll()
-
-        settingsDataStore.setLastSyncedMillis(null)
-        settingsDataStore.setContestsSyncedMillis(null)
-        settingsDataStore.setProblemModelsSyncedMillis(null)
-        settingsDataStore.setCfCatalogSyncedMillis(null)
-        settingsDataStore.setAcCatalogSyncedMillis(null)
+        // If interrupted between stores, a redundant refresh is safer than a fresh-looking empty cache.
+        settingsDataStore.invalidateSyncTimestamps()
+        syncStore.clearCache()
     }
 
     fun observePracticeContests(platform: Platform): Flow<List<PracticeContestRow>> =
@@ -569,8 +551,7 @@ class IceRepository(
                 )
             }
 
-        catalogContestDao.replaceForPlatform(Platform.CODEFORCES.name, contestEntities)
-        catalogProblemDao.replaceForPlatform(Platform.CODEFORCES.name, problemEntities)
+        syncStore.replaceCatalog(Platform.CODEFORCES, contestEntities, problemEntities)
         settingsDataStore.setCfCatalogSyncedMillis(System.currentTimeMillis())
     }
 
@@ -611,87 +592,60 @@ class IceRepository(
                 )
             }
 
-        catalogContestDao.replaceForPlatform(Platform.ATCODER.name, contestEntities)
-        catalogProblemDao.replaceForPlatform(Platform.ATCODER.name, problemEntities)
+        syncStore.replaceCatalog(Platform.ATCODER, contestEntities, problemEntities)
         settingsDataStore.setAcCatalogSyncedMillis(System.currentTimeMillis())
     }
 
-    private suspend fun clearPlatformUser(platform: Platform) {
-        profileDao.deleteByPlatform(platform.name)
-        ratingPointDao.deleteByPlatform(platform.name)
-        solvedProblemDao.deleteByPlatform(platform.name)
-        attemptedProblemDao.deleteByPlatform(platform.name)
-        if (platform == Platform.CODEFORCES) {
-
-        }
-    }
+    private suspend fun clearPlatformUser(platform: Platform) = syncStore.clearUser(platform)
 
     private suspend fun syncCodeforcesUser(handle: String) = coroutineScope {
         val infoDeferred = async { codeforcesApi.getUserInfo(handle) }
         val ratingDeferred = async { codeforcesApi.getUserRating(handle) }
         val statusDeferred = async { codeforcesApi.getUserStatus(handle, from = 1, count = 1000) }
 
-        val infoResponse = infoDeferred.await()
-        if (infoResponse.status != "OK" || infoResponse.result.isNullOrEmpty()) {
-            throw IllegalStateException(infoResponse.comment ?: "Failed to load Codeforces user")
-        }
-        val user = infoResponse.result.first()
+        val user = infoDeferred.await().requireResult("user").firstOrNull()
+            ?: error("Codeforces returned no user")
 
-        val ratingResponse = ratingDeferred.await()
-        val ratingPoints = if (ratingResponse.status == "OK" && ratingResponse.result != null) {
-            ratingResponse.result.map { item ->
-                RatingPoint(
+        val ratingPoints = ratingDeferred.await().requireResult("rating history").map { item ->
+            RatingPoint(
+                platform = Platform.CODEFORCES,
+                contestId = item.contestId.toString(),
+                contestName = item.contestName,
+                timestampSeconds = item.ratingUpdateTimeSeconds,
+                newRating = item.newRating,
+                oldRating = item.oldRating,
+                rank = item.rank
+            )
+        }
+
+        val submissions = statusDeferred.await().requireResult("submissions")
+        val solvedProblems = submissions.asSequence()
+            .filter { it.verdict == "OK" }
+            .sortedBy { it.creationTimeSeconds }
+            .distinctBy { "${it.problem.contestId ?: it.contestId ?: 0}_${it.problem.index}" }
+            .map { sub ->
+                val cid = sub.problem.contestId ?: sub.contestId ?: 0
+                SolvedProblem(
+                    id = "cf_${cid}_${sub.problem.index}",
                     platform = Platform.CODEFORCES,
-                    contestId = item.contestId.toString(),
-                    contestName = item.contestName,
-                    timestampSeconds = item.ratingUpdateTimeSeconds,
-                    newRating = item.newRating,
-                    oldRating = item.oldRating,
-                    rank = item.rank
+                    problemName = sub.problem.name.ifBlank { "${cid}${sub.problem.index}" },
+                    rating = sub.problem.rating,
+                    solvedAtSeconds = sub.creationTimeSeconds
                 )
             }
-        } else {
-            emptyList()
-        }
-
-        val statusResponse = statusDeferred.await()
-        val solvedProblems = if (statusResponse.status == "OK" && statusResponse.result != null) {
-            statusResponse.result
-                .asSequence()
-                .filter { it.verdict == "OK" }
-                .sortedBy { it.creationTimeSeconds }
-                .distinctBy { "${it.problem.contestId ?: it.contestId ?: 0}_${it.problem.index}" }
-                .map { sub ->
-                    val cid = sub.problem.contestId ?: sub.contestId ?: 0
-                    SolvedProblem(
-                        id = "cf_${cid}_${sub.problem.index}",
-                        platform = Platform.CODEFORCES,
-                        problemName = sub.problem.name.ifBlank { "${cid}${sub.problem.index}" },
-                        rating = sub.problem.rating,
-                        solvedAtSeconds = sub.creationTimeSeconds
-                    )
-                }
-                .toList()
-        } else {
-            emptyList()
-        }
+            .toList()
 
         val cfSolvedIds = solvedProblems.mapTo(HashSet()) { it.id }
-        val cfAttemptedEntities = if (statusResponse.status == "OK" && statusResponse.result != null) {
-            statusResponse.result
-                .asSequence()
-                .filter { it.verdict != "OK" }
-                .mapNotNull { sub ->
-                    val cid = sub.problem.contestId ?: sub.contestId ?: return@mapNotNull null
-                    val id = "cf_${cid}_${sub.problem.index}"
-                    if (id in cfSolvedIds) null else id
-                }
-                .distinct()
-                .map { AttemptedProblemEntity(id = it, platform = Platform.CODEFORCES.name) }
-                .toList()
-        } else {
-            emptyList()
-        }
+        val cfAttemptedEntities = submissions.asSequence()
+            .filter { it.verdict != "OK" }
+            .mapNotNull { sub ->
+                val cid = sub.problem.contestId ?: sub.contestId ?: return@mapNotNull null
+                val id = "cf_${cid}_${sub.problem.index}"
+                if (id in cfSolvedIds) null else id
+            }
+            .distinct()
+            .map { AttemptedProblemEntity(id = it, platform = Platform.CODEFORCES.name) }
+            .toList()
 
         val rawAvatar = user.titlePhoto ?: user.avatar
         val avatarUrl = rawAvatar?.let { url ->
@@ -708,25 +662,11 @@ class IceRepository(
             solvedCount = solvedProblems.size
         )
 
-        ratingPointDao.replaceForPlatform(
-            Platform.CODEFORCES.name,
-            ratingPoints.map { RatingPointEntity.fromDomain(it) }
-        )
-        solvedProblemDao.replaceForPlatform(
-            Platform.CODEFORCES.name,
-            solvedProblems.map { SolvedProblemEntity.fromDomain(it) }
-        )
-        attemptedProblemDao.replaceForPlatform(
-            Platform.CODEFORCES.name,
-            cfAttemptedEntities
-        )
-        profileDao.upsert(ProfileEntity.fromDomain(profile))
+        syncStore.replaceUser(profile, ratingPoints, solvedProblems, cfAttemptedEntities)
     }
 
     private suspend fun syncAtCoderUser(handle: String) = coroutineScope {
-        val historyDeferred = async {
-            runSuspendCatching { atCoderApi.getUserHistory(handle) }.getOrElse { emptyList() }
-        }
+        val historyDeferred = async { atCoderApi.getUserHistory(handle) }
         val difficultyMapDeferred = async { getProblemDifficultyMap() }
         val submissionsDeferred = async { fetchAllAtCoderSubmissions(handle) }
 
@@ -791,19 +731,7 @@ class IceRepository(
             .map { AttemptedProblemEntity(id = it, platform = Platform.ATCODER.name) }
             .toList()
 
-        ratingPointDao.replaceForPlatform(
-            Platform.ATCODER.name,
-            ratingPoints.map { RatingPointEntity.fromDomain(it) }
-        )
-        solvedProblemDao.replaceForPlatform(
-            Platform.ATCODER.name,
-            solvedProblems.map { SolvedProblemEntity.fromDomain(it) }
-        )
-        attemptedProblemDao.replaceForPlatform(
-            Platform.ATCODER.name,
-            acAttemptedEntities
-        )
-        profileDao.upsert(ProfileEntity.fromDomain(profile))
+        syncStore.replaceUser(profile, ratingPoints, solvedProblems, acAttemptedEntities)
     }
 
     private suspend fun fetchAllAtCoderSubmissions(handle: String): List<KenkooooSubmissionDto> {
@@ -833,6 +761,7 @@ class IceRepository(
 
         return runSuspendCatching {
             val models = kenkooooApi.getProblemModels()
+            check(models.isNotEmpty()) { "Empty AtCoder difficulty model response" }
             val entities = models.map { (problemId, model) ->
                 ProblemDifficultyEntity(
                     problemId = problemId,
@@ -848,11 +777,7 @@ class IceRepository(
     }
 
     private suspend fun fetchCodeforcesUpcomingContests(): List<Contest> {
-        val response = codeforcesApi.getContestList(gym = false)
-        if (response.status != "OK" || response.result == null) {
-            throw IllegalStateException(response.comment ?: "Failed to load Codeforces contests")
-        }
-        return response.result
+        return codeforcesApi.getContestList(gym = false).requireResult("contests")
             .filter { it.phase == "BEFORE" && it.startTimeSeconds != null }
             .sortedBy { it.startTimeSeconds }
             .map { dto ->

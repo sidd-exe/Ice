@@ -4,6 +4,7 @@ import android.util.Log
 import com.savagetomato.ice.data.local.CatalogContestDao
 import com.savagetomato.ice.data.local.IceDatabase
 import com.savagetomato.ice.data.local.SettingsDataStore
+import com.savagetomato.ice.data.local.SyncStore
 import com.savagetomato.ice.data.remote.AtCoderApi
 import com.savagetomato.ice.data.remote.AtCoderContestScraper
 import com.savagetomato.ice.data.remote.CodeforcesApi
@@ -31,6 +32,7 @@ object RepositoryModule {
         database: IceDatabase,
         catalogContestDao: CatalogContestDao,
         settingsDataStore: SettingsDataStore,
+        syncStore: SyncStore,
         notificationScheduler: ContestNotificationScheduler,
         @ApplicationScope appScope: CoroutineScope
     ): IceRepository = IceRepository(
@@ -47,6 +49,7 @@ object RepositoryModule {
         catalogProblemDao = database.catalogProblemDao(),
         attemptedProblemDao = database.attemptedProblemDao(),
         settingsDataStore = settingsDataStore,
+        syncStore = syncStore,
         onContestsSynced = {
             runSuspendCatching { notificationScheduler.rescheduleAll() }
                 .onFailure { Log.w("IceNotifications", "Could not reconcile alerts after sync", it) }

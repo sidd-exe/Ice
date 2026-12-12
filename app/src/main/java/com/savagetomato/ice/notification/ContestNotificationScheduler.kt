@@ -1,9 +1,12 @@
 package com.savagetomato.ice.notification
 
 import android.content.Context
+import android.util.Log
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.Operation
 import androidx.work.WorkManager
+import androidx.work.await
 import androidx.work.workDataOf
 import com.savagetomato.ice.data.local.IceDatabase
 import com.savagetomato.ice.data.local.ContestEntity
@@ -13,11 +16,13 @@ import com.savagetomato.ice.domain.model.Contest
 import com.savagetomato.ice.domain.model.Platform
 import com.savagetomato.ice.domain.model.UserSettings
 import com.savagetomato.ice.domain.model.isEligibleForUser
+import com.savagetomato.ice.domain.util.runSuspendCatching
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.io.IOException
 import java.time.Duration
 import java.time.LocalTime
 import java.time.ZoneId
@@ -87,11 +92,10 @@ class ContestNotificationScheduler @Inject constructor(
             )
             alarms.schedule(ContestAlert.BELLED, contest, contestStartMillis - leadTimeMillis, leadTimeMinutes)
         }
-        if (postConfirmation) {
+        scheduleStartedAlert(contest, settings, nowMillis)
+        if (postConfirmation && timeLeftMillis > leadTimeMillis) {
             notifManager.postReminderConfirmation(contest, leadTimeMinutes, settings.liveNotificationsEnabled)
         }
-
-        scheduleStartedAlert(contest, settings, nowMillis)
     }
 
     private fun scheduleStartedAlert(contest: Contest, settings: UserSettings, nowMillis: Long) {
@@ -131,7 +135,7 @@ class ContestNotificationScheduler @Inject constructor(
         notifManager.clearBellDelivery(contest)
     }
 
-    fun scheduleDailyDigest(
+    suspend fun scheduleDailyDigest(
         settings: UserSettings,
         now: ZonedDateTime = ZonedDateTime.now()
     ) {
@@ -153,16 +157,18 @@ class ContestNotificationScheduler @Inject constructor(
             calendarWorkName(DAILY_DIGEST_WORK_NAME, target, settings.dailyDigestHour, settings.dailyDigestMinute),
             ExistingWorkPolicy.KEEP,
             request
-        )
+        ).awaitScheduled()
     }
 
     fun reschedulePracticeReminder() {
         appScope.launch {
-            reschedulePracticeReminder(settingsDataStore.getSettings())
+            runSuspendCatching {
+                reconciliation.withLock { reschedulePracticeReminder(settingsDataStore.getSettings()) }
+            }.onFailure { Log.w("IceNotifications", "Unable to update practice schedule", it) }
         }
     }
 
-    fun reschedulePracticeReminder(
+    suspend fun reschedulePracticeReminder(
         settings: UserSettings,
         now: ZonedDateTime = ZonedDateTime.now(ZoneId.systemDefault())
     ) {
@@ -194,7 +200,7 @@ class ContestNotificationScheduler @Inject constructor(
             ),
             ExistingWorkPolicy.KEEP,
             request
-        )
+        ).awaitScheduled()
     }
 
     fun cancelPracticeReminder() {
@@ -288,13 +294,16 @@ class ContestNotificationScheduler @Inject constructor(
 
     suspend fun rescheduleAll() = reconciliation.withLock {
         val settings = settingsDataStore.getSettings()
+        runSuspendCatching { scheduleDailyDigest(settings) }
+            .onFailure { Log.w("IceNotifications", "Unable to schedule digest", it) }
+        runSuspendCatching { reschedulePracticeReminder(settings) }
+            .onFailure { Log.w("IceNotifications", "Unable to schedule practice reminder", it) }
+
         val contests = database.contestDao().getAll().map { it.toDomain() }
         val profiles = database.profileDao()
         val cfRating = profiles.getRating(Platform.CODEFORCES.name, settings.cfHandle.trim())
         val acRating = profiles.getRating(Platform.ATCODER.name, settings.acHandle.trim())
 
-        scheduleDailyDigest(settings)
-        reschedulePracticeReminder(settings)
         rescheduleEligibleAlerts(contests, settings, cfRating, acRating)
 
         val nowMillis = System.currentTimeMillis()
@@ -351,6 +360,11 @@ class ContestNotificationScheduler @Inject constructor(
         private const val TWENTY_FOUR_HOURS_MILLIS = 24L * 60L * 60L * 1000L
         private const val THIRTY_MINUTES_MILLIS = 30L * 60L * 1000L
     }
+}
+
+// A recurring worker must not finish until WorkManager has persisted its successor.
+private suspend fun Operation.awaitScheduled() {
+    runSuspendCatching { await() }.exceptionOrNull()?.let { throw IOException("Could not persist reminder", it) }
 }
 
 internal fun computeNextPracticeReminderDelayMillis(

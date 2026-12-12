@@ -99,3 +99,11 @@ The 30-minute, bell, and start alerts also use `AlarmManager` when Android grant
 Room stores bells in `contest_reminders`, separately from the contest cache. The v1-to-v2 migration imports existing bells. Sync refreshes their metadata when the contest is still present. Daily digest and practice work schedule the next local calendar occurrence; time and time-zone changes trigger reconciliation.
 
 Hilt provides application-scoped dependencies. Compose and WorkManager use Hilt's ViewModel and worker factories; Glance calls `WidgetEntryPoint`. The practice reminder worker receives the queue and history DAOs from `DatabaseModule`.
+
+## 6. Failure recovery
+
+`SyncStore` commits a platform's profile, rating history, solves, and attempts together. Catalog contests and problems also update in a single Room transaction. Failed requests and missing payloads must not be passed off as empty histories. Cache clearing invalidates DataStore timestamps before deleting Room cache rows, so an interruption leaves the cache eligible for refresh.
+
+Background workers allow up to three attempts per occurrence for I/O failures, temporary database locks, HTTP 408/429, and server errors. Permission and channel blocks are logged without recording delivery. Calendar workers wait for WorkManager to persist their successor before finishing. Inspect `IceNotifications` and `IceBackground` in logcat.
+
+Robolectric tests exercise Room rollback, bell persistence, and notification delivery on simulated Android API 36. Device testing is still needed for Doze timing and manufacturer-specific restrictions.

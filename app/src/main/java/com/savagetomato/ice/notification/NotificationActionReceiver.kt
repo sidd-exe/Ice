@@ -3,8 +3,10 @@ package com.savagetomato.ice.notification
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 import com.savagetomato.ice.data.repository.IceRepository
 import com.savagetomato.ice.di.ApplicationScope
+import com.savagetomato.ice.domain.util.runSuspendCatching
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -23,15 +25,15 @@ class NotificationActionReceiver : BroadcastReceiver() {
         val notificationId = intent.getIntExtra(EXTRA_NOTIFICATION_ID, 0)
         if (contestId.isBlank()) return
 
-        if (notificationId != 0) {
-            notifications.cancelNotification(notificationId)
-        }
-
         val pendingResult = goAsync()
         appScope.launch {
             try {
-                val contest = repository.getCachedContestById(contestId) ?: return@launch
-                scheduler.setContestReminder(contest, true)
+                runSuspendCatching {
+                    val contest = repository.getCachedContestById(contestId) ?: return@runSuspendCatching
+                    if (contest.startTimeSeconds <= System.currentTimeMillis() / 1000L) return@runSuspendCatching
+                    scheduler.setContestReminder(contest, true)
+                    if (notificationId != 0) notifications.cancelNotification(notificationId)
+                }.onFailure { Log.w("IceNotifications", "Unable to save reminder from notification", it) }
             } finally {
                 pendingResult.finish()
             }

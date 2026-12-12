@@ -31,18 +31,18 @@ class PracticeReminderWorker @AssistedInject constructor(
     private val notifications: IceNotificationManager
 ) : CoroutineWorker(context, params) {
 
-    override suspend fun doWork(): Result {
+    override suspend fun doWork(): Result = runBackgroundWork {
         val settings = settingsDataStore.getSettings()
 
         if (!settings.practiceReminderEnabled || settings.practiceReminderDays.isEmpty()) {
-            return Result.success()
+            return@runBackgroundWork Result.success()
         }
 
         val zone = ZoneId.systemDefault()
         val now = ZonedDateTime.now(zone)
         scheduler.reschedulePracticeReminder(settings, now)
         if (!inputData.matchesReminderOccurrence(now, settings.practiceReminderHour, settings.practiceReminderMinute)) {
-            return Result.success()
+            return@runBackgroundWork Result.success()
         }
         val today = now.toLocalDate()
         val todayIsoDay = today.dayOfWeek.value
@@ -78,7 +78,7 @@ class PracticeReminderWorker @AssistedInject constructor(
             }
         }
 
-        return Result.success()
+        Result.success()
     }
 
 }
