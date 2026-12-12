@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Help using Ice
+    url: https://github.com/sidd-exe/Ice/blob/main/SUPPORT.md
+    about: Find setup instructions, common questions and troubleshooting steps.
+  - name: Security concern
+    url: https://github.com/sidd-exe/Ice/security/policy
+    about: Read how to report a vulnerability privately.

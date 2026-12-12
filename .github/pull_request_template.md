@@ -1,14 +1,27 @@
 ## Summary
 
-<!-- Use a title like fix(practice): preserve queue after refresh -->
+<!-- What was hard or broken, what changed, and why? -->
 
-Closes #<!-- issue number -->
+## Related work
 
-- [ ] Assigned the target milestone and relevant labels.
-- [ ] Added user-facing changes to CHANGELOG.md under Unreleased, if applicable.
+<!-- Refs #123 for dev. Closes #123 when merging to main. Mention a milestone if known. -->
+
+## Type of change
+
+- [ ] Bug fix
+- [ ] Feature or improvement
+- [ ] Performance
+- [ ] Documentation
+- [ ] Tests, refactoring or automation
 
 ## Verification
 
-- [ ] `./gradlew compileDebugKotlin testDebugUnitTest`
+<!-- List the commands and results, device/API if relevant, and anything untested. -->
 
-For changes to background work, include any Android device or emulator checks.
+- [ ] `./gradlew compileDebugKotlin testDebugUnitTest` passed.
+- [ ] Checked the affected behavior, including a failure or edge case where relevant.
+- [ ] Updated the guides and CHANGELOG.md under Unreleased for user-visible changes.
+
+## Screenshots
+
+<!-- For visible UI changes, include before and after images with private details removed. Otherwise remove this section. -->

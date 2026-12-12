@@ -1,0 +1,14 @@
+changelog:
+  categories:
+    - title: New features and improvements
+      labels: ["type: feature", "type: enhancement", enhancement]
+    - title: Bug fixes
+      labels: ["type: bug", bug]
+    - title: Performance
+      labels: ["type: performance"]
+    - title: Documentation
+      labels: [documentation]
+    - title: Maintenance and automation
+      labels: ["type: ci", "type: refactor", dependencies]
+    - title: Other changes
+      labels: ["*"]

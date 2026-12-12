@@ -1,22 +1,24 @@
 # AGENTS.md — Canonical Engineering Guide for Ice
 
-> **Repository:** `ice` (`com.savagetomato.ice`) — `v0.0.3-alpha` (`versionCode = 3`)  
+> **Repository:** `ice` (`com.savagetomato.ice`) — [current build and version](app/build.gradle.kts) · [release history](CHANGELOG.md)
 > **Scope:** Authoritative architectural reference, conventions, and non-negotiable guardrails for AI coding agents and engineers working inside this repository.
 
 ---
 
 ## 1. Tech Stack, Tooling & Verification Commands
 
+Use the [version catalog](gradle/libs.versions.toml) for dependency versions and [build guide](docs/BUILDING.md) for SDK setup. Avoid duplicating release and dependency numbers in documentation.
+
 | Layer | Technology / Contract |
 | :--- | :--- |
-| **Language & JVM** | Kotlin `2.2.10` (JVM target `11`) |
-| **Build System** | Android Gradle Plugin `9.5.3` (`compileSdk = 37`, `minSdk = 36`, `targetSdk = 37`) |
-| **UI & Styling** | Jetpack Compose (BOM `2026.02.01`), **Material 3 Expressive**, `androidx.graphics.shapes` `1.0.1`, `dev.chrisbanes.haze` `1.5.1` |
-| **Navigation** | `androidx.navigation:navigation-compose` `2.9.0` (Per-Tab `NavHostController` architecture) |
-| **Persistence** | Room `2.7.1` (KSP `2.3.13`, `JournalMode.WRITE_AHEAD_LOGGING`), DataStore Preferences `1.1.7` |
-| **Networking** | Retrofit `2.11.0`, OkHttp `4.12.0` (with 20 MB disk HTTP `Cache`), `kotlinx-serialization-json` `1.8.1`, Jsoup `1.19.1` |
+| **Language & JVM** | Kotlin, Gradle daemon JDK 25, Java target 11 |
+| **Build System** | Android Gradle Plugin (`compileSdk = 37`, `minSdk = 36`, `targetSdk = 37`) |
+| **UI & Styling** | Jetpack Compose, **Material 3 Expressive**, AndroidX Graphics Shapes, Haze, Glance |
+| **Navigation** | Navigation Compose (per-tab `NavHostController` architecture) |
+| **Persistence** | Room (KSP, `JournalMode.WRITE_AHEAD_LOGGING`), DataStore Preferences |
+| **Networking** | Retrofit, OkHttp (20 MiB disk HTTP `Cache`), Kotlinx Serialization JSON, Jsoup |
 | **Background Work** | WorkManager + optional exact alarms + `ContestNotificationScheduler` |
-| **Splash / Browser** | `androidx.core:core-splashscreen` `1.0.1`, Chrome Custom Tabs (`androidx.browser` `1.8.0`) |
+| **Splash / Browser** | AndroidX SplashScreen and Browser Custom Tabs |
 
 ### Verification Rule (Mandatory After Every Code Edit)
 Never build or package an APK unless explicitly requested. Verify every change strictly with:
@@ -44,9 +46,9 @@ $env:JAVA_HOME = "$env:LOCALAPPDATA\Programs\Android Studio\jbr"
 - **`data/local/`**
   - `IceDatabase.kt` — Room database v2; `MIGRATION_1_2` creates `contest_reminders` and imports existing bells without resetting other data.
   - `Entities.kt`, `IceDaos.kt` — Room entities, indices, and `@Transaction` DAOs.
-  - `SettingsDataStore.kt` — Preferences DataStore backing `UserSettings`, Contest Ladder category cursors JSON, backup restore, and language cache versioning (`CURRENT_PROBLEMSET_LANG_VERSION`).
+  - `SettingsDataStore.kt` — Preferences DataStore backing `UserSettings`, backup restore and catalog language versioning. `SyncStore.kt` groups local writes into transactions.
 - **`data/preferences/`**
-  - `IcePreferencesContracts.kt` — Typed contracts for `PracticeSourceMode`, `ParticipatedContestPolicy`, `PartiallySolvedContestPolicy`, `ContestLadderCategory`, `ContestCategoryCursor`, `PracticeGeneratorPreferences`, `RevisitPreferences`, `PracticeReminderPreferences`, `MotionHapticsPreferences`, and `IcePreferenceKeys`.
+  - `IcePreferencesContracts.kt` — Typed contracts for practice generation, Revisit, practice reminders, motion, haptics and preference keys.
 - **`data/remote/`**
   - `CodeforcesApi.kt`, `CodeforcesDtos.kt` — Codeforces API service & DTOs.
   - `AtCoderApi.kt`, `AtCoderDtos.kt`, `KenkooooApi.kt` — AtCoder user history & Kenkoooo problems/submissions APIs.
@@ -56,7 +58,7 @@ $env:JAVA_HOME = "$env:LOCALAPPDATA\Programs\Android Studio\jbr"
   - `IceRepository.kt` — Single source of truth coordinating Room, DataStore, and remote APIs. Shares `settingsFlow`, `dashboardDataFlow`, `upcomingContestsFlow`, and `observePracticeContests(platform)` via hot `shareIn(..., replay = 1)` flows on `Dispatchers.Default`.
 - **`domain/`**
   - `domain/model/` — `Platform.kt` (including all 12 `ThemePalette` values), `Contest.kt`, `PracticeModels.kt`, `UserSettings.kt`, `UserStats.kt`, `SettingsBackup.kt`, `AppLinks.kt`.
-  - `domain/practice/ContestProgressionResolver.kt` — Deterministic sequential **Contest Ladder** engine evaluating category order, direction, live participation, out-of-contest solve hiding, and partially solved contest policies.
+- **`widget/`** — Glance widgets for upcoming contests, ratings and activity.
 - **`notification/`**
   - `IceNotificationManager.kt`, `ContestNotificationScheduler.kt`, `DailyDigestWorker.kt` (Type 1/2/3/4/5), `PracticeReminderWorker.kt` (Type 6), `LiveContestService.kt`, `NotificationActionReceiver.kt`.
   - `AutoSyncWorker.kt` & `AutoSyncScheduler` — Periodic background sync under optional Wi-Fi constraints.
@@ -68,12 +70,13 @@ $env:JAVA_HOME = "$env:LOCALAPPDATA\Programs\Android Studio\jbr"
   - `ExpressiveShapes.kt` (`ExpressivePullToRefreshBox`, morphing `RoundedPolygon` loader, `ExpressivePagerIndicator`), `IceModalBottomSheet.kt`, `SettingsComponents.kt` (`ConnectedButtonGroup`, `SettingsNavRow`, `SettingsToggleRow`, `ExpressiveSwitch`), `AppHelpers.kt`.
   - `Routes.kt` (`IceRoutes`), `IceNavGraph.kt` (`IceAppShell`, 4 per-tab `NavHostController` backstacks).
 - **`ui/dashboard/`**
-  - `DashboardScreen.kt`, `DashboardViewModel.kt`, `ActivityHeatmap.kt`, `RatingProgressionChart.kt`, `RatingHeatmap.kt`, `SolvedBreakdownChart.kt`, `PlatformInsightsScreen.kt`, `PlatformInsightsViewModel.kt`.
+  - `DashboardScreen.kt`, `DashboardViewModel.kt`, `ActivityHeatmap.kt`, `RatingProgressionChart.kt`, `RatingHeatmap.kt`, `PlatformInsightsScreen.kt`, `PlatformInsightsViewModel.kt`.
 - **`ui/practice/`**
   - `PracticeScreen.kt` (`PracticeTabHost`), `PracticeViewModel.kt`, `PracticeUiState.kt`.
   - `problemset/` — `ProblemsetFilterModels.kt` (decoupled `DecoupledProblemsetFilters`), `ProblemsetSearchBar.kt` (synchronous `TextFieldValue` input).
   - `components/` — `PracticeTopBar.kt` (Headline + `SwapHoriz` button), `PracticeFilterSheet.kt`, `PracticeListView.kt`, `PracticeTableView.kt`, `ProblemPreviewSheet.kt`, `PracticeCommon.kt`.
-  - `training/` — `PracticeModeContent.kt`, `PracticeTrainingViewModel.kt`, `PracticeQueueSelector.kt` (includes `ALL_CF_TAGS` and `resolveQueueVerifications`), `ContestLadderSetupSheet.kt`, `PracticeSettingsScreen.kt`, `PracticeReportScreen.kt`.
+  - `training/` — `PracticeModeContent.kt`, `PracticeTrainingViewModel.kt`, `PracticeQueueSelector.kt`, `PracticeSettingsScreen.kt`, `PracticeReportScreen.kt`.
+  - `revisit/` — Saved problem review, mastery, grouping and filters.
 - **`ui/contests/`**
   - `ContestsScreen.kt`, `ContestsViewModel.kt`, `SpotlightPalette.kt`.
 - **`ui/settings/`**
@@ -104,7 +107,7 @@ Never revert navigation back to a single flat `NavHost` with `saveState = false`
    - Switching tabs preserves both the origin and destination tabs' backstacks, ViewModels, and scroll positions.
 5. **Routes Breakdown (`IceRoutes`):**
    - **Dashboard:** `dashboard/root` → `dashboard/insights/{platform}`
-   - **Practice:** `practice/root` → `practice/report` / `practice/settings`
+   - **Practice:** `practice/root` → `practice/revisit` / `practice/report` / `practice/settings`
    - **Contests:** `contests/root`
    - **Settings:** `settings/root` → `settings/accounts`, `settings/appearance`, `settings/notifications`, `settings/practice_contests`, `settings/practice_generator`, `settings/data_sync`, `settings/about`, `settings/debug`
 
@@ -112,7 +115,7 @@ Never revert navigation back to a single flat `NavHost` with `saveState = false`
 - **Zero-Flash Cold Start:** `MainActivity` keeps the splash on screen until `StartupCaches.settingsSnapshotFlow` contains settings, preventing theme flicker on startup.
 - **Eager Cache Warmup:** `IceApplication.onCreate()` triggers `StartupCaches.warmUpCaches()`, priming `dashboardDataFlow`, `upcomingContestsFlow`, and cached practice catalogs.
 - **Shared Hot Flows:** `IceRepository` shares `settingsFlow`, `dashboardDataFlow`, `upcomingContestsFlow`, and `observePracticeContests(platform)` using `.flowOn(Dispatchers.Default).shareIn(appScope, SharingStarted.WhileSubscribed(..., Long.MAX_VALUE), replay = 1)`.
-- **Pre-Grouped Catalogs:** `PracticeTrainingViewModel` computes `problems.groupBy { it.contestId }`, `solvedIds`, and `participatedContestIds` inside `ladderCatalogBundleFlow` (never inside per-spinner/UI `combine` blocks).
+- **Catalogs:** Keep expensive catalog grouping and filtering out of composition and per-control UI updates.
 - **Network Disk Cache & Room WAL:** The Hilt network and storage modules configure the shared 20 MB OkHttp cache and Room WAL.
 
 ---
@@ -132,28 +135,18 @@ Agents MUST satisfy all of the following rules on every UI change:
 
 ---
 
-## 5. Practice Engine, Contest Ladder & Problemset Rules
+## 5. Practice Engine, Revisit & Problemset Rules
 
 ### Practice Mode (`PracticeModeContent` & `PracticeTrainingViewModel`)
-- **Unified Practice UI:** Source selection (`Contest Ladder` | `Smart Mix`) lives **exclusively in `PracticeSettingsScreen`**—never add a mode pill switcher above the Practice queue. Do not reintroduce `"Random Roll"` or `"Random Unsolved"` labels.
-- **`Contest Ladder` (`CONTEST_ORDER`):**
-  - Powered by `ContestProgressionResolver.resolveActiveContest(...)`.
-  - Loads **100% of qualifying problems** from the single active contest in sequence (`A, B, C...`) — **ignore `questionCount` and never spill over into multiple contests**.
-  - `PracticeSettingsScreen` hides `"Number of Questions"` (`1–10`) whenever `Contest Ladder` is selected.
-  - Exposes three orthogonal conditions:
-    1. `ParticipatedContestPolicy`: `SKIP_CONTEST` (`Skip Contest`) | `UNSOLVED_ONLY` (`Upsolve Remaining`, default) | `SHOW_ALL` (`Show All`)
-    2. `hideSolvedInContestLadder`: Boolean toggle (default `true`) excluding problems already solved out-of-contest
-    3. `PartiallySolvedContestPolicy`: `UNSOLVED_ONLY` (`Remaining Unsolved`, default) | `SKIP_CONTEST` (`Skip Contest`)
-  - Fully completed contests automatically advance to the next eligible contest in the category cursor.
-  - Top bar shows `ContestContextRibbon` directly **above** `DailyGoalBentoHeader` (`X / M solved in contest`, segmented pills for `<= 8` items or smooth `LinearProgressIndicator` for `> 8` items, sculptural `RoundedPolygon` clover `Next` tile).
-- **`Smart Mix` (`RANDOM_UNSOLVED`):** Uses `PracticeQueueSelector.selectQueueProblems(...)` (`1–10` problems, `Both`/`CF`/`AC`, difficulty auto-scale or manual `RangeSlider`, `skipAttempted`, CF include/exclude tags from `ALL_CF_TAGS`, clover `Shuffle` tile).
+- **Unified Practice UI:** Keep generation controls in `PracticeSettingsScreen`. Never add a mode pill switcher above the queue or reintroduce `"Random Roll"` or `"Random Unsolved"` labels. Contest Ladder was removed in `0.0.3-alpha`; legacy preference keys are not active features.
+- **Smart Mix:** Use `PracticeQueueSelector.selectQueueProblems(...)` (1–10 problems, Both/CF/AC, difficulty auto-scale or manual range, skip attempted, include/exclude tags, Shuffle tile).
 - **Pull-to-Refresh & Full Verification (`PracticeTrainingViewModel.refreshPractice()`):**
-  - Pull-to-refresh on Practice mode syncs user data/ratings/submissions (`syncAll(force = true)`) + CF/AC catalogs in parallel, checks **Smart Mix queue**, **active Contest Ladder items**, and **Revisit Deck** items via `PracticeQueueSelector.resolveQueueVerifications(...)` + live judge submissions, records newly solved items into `PracticeHistoryEntity`, and tops up an empty `Smart Mix` queue.
+  - Refresh profiles, submissions and catalogs. Check the queue and Revisit items against judge data, record newly solved items in practice history and replenish an empty queue. Keep verification distinct from reversible Revisit mastery.
 
 ### Problemset Mode (`PracticeViewModel` & `ProblemsetSearchBar`)
 - **Synchronous Search Text State:** Search fields MUST update local `TextFieldValue` synchronously (`ProblemsetSearchBar`) so IME composition and cursor position never jump back to offset `0`.
 - **Search Clear on Exit:** Collapse and clear search both when switching `Problemset` → `Practice` and when navigating away from the Practice tab (`DisposableEffect`).
-- **Decoupled `C` | `A` Filters:** `DecoupledProblemsetFilters` isolates Codeforces (`CfCategory` + full **37-tag `ALL_CF_TAGS` catalog unioned with cached tags** + inline tag search) from AtCoder (`AcCategory`, no CF tag leakage).
+- **Decoupled `C` | `A` Filters:** `DecoupledProblemsetFilters` isolates Codeforces categories, `ALL_CODEFORCES_TAGS`, cached tags and inline tag search from AtCoder categories.
 
 ---
 
@@ -185,8 +178,8 @@ Agents MUST satisfy all of the following rules on every UI change:
 ## 8. Unit Tests Overview
 
 Run all tests via `./gradlew compileDebugKotlin testDebugUnitTest`:
-- `ContestProgressionResolverTest` — Category sorting, direction, `ParticipatedContestPolicy`, `PartiallySolvedContestPolicy`, full-contest display ignoring `questionCount`, and `hideSolvedProblems` toggle.
-- `PracticeQueueSelectorTest` — Tag/difficulty/scope filtering, auto-scale around rating, question count caps, and `resolveQueueVerifications` across Smart Mix, Contest Ladder, and Revisit Deck.
+- `SyncStoreTest`, `NotificationDeliveryTest`, `NotificationScheduleTest` — Transaction integrity, delivery and scheduling. See [Testing](docs/TESTING.md) for device migration tests.
+- `PracticeQueueSelectorTest` — Tag/difficulty/scope filtering, auto-scale around rating, question count caps and verification. `RevisitGroupingTest` and `RevisitJudgeAndGroupingTest` cover the review deck.
 - `DecoupledProblemsetFiltersTest` — Independent CF vs AC filter isolation and full 37-tag catalog verification.
 - `DashboardViewModelTest` — Platform filter transitions (`All | C | A`) across tab pause/resume cycles.
 - `PlatformInsightsCalculatorTest` — Timeframe windows (`1W`–`All`), percentiles, consistency streaks, and tag insights.

@@ -1,14 +1,10 @@
-# Builds and releases
+# Publishing a signed Ice APK
 
-## Daily development
+[Docs](README.md) / [Automation](CI_CD.md) / Releases
 
-Push to `dev` or open a PR to run checks. Pushes to `dev` and `main` also
-produce **Ice Dev** (`com.savagetomato.ice.debug`, Android 16+). Open
-[Android CI](https://github.com/sidd-exe/Ice/actions/workflows/android-ci.yml),
-select a run and unzip `Ice-Dev-…` to install the APK. Unzip `debug-unit-tests`
-and open `index.html` to inspect tests. Downloads expire after 14 days.
-Local commits, pulls and fetches don't start workflows. A new push supersedes
-an in-progress build of the same branch.
+**Release from a reviewed `main` commit.** A tag uses the workflow in that commit. Check that the intended publishing changes have reached `main` before tagging.
+
+## Debug signing
 
 For updateable debug builds, set repository Actions secret `ICE_DEBUG_KEYSTORE_BASE64`
 to a dedicated Android debug keystore (alias `androiddebugkey`, both passwords
@@ -36,19 +32,12 @@ Ice Dev has its own data; older debug installs under the production ID aren't mi
    ```
 
    Paste only into the corresponding GitHub secret. Clear the clipboard afterward.
-   This pipeline publishes only a signed APK for direct installation. If Ice
-   later goes to Google Play, add a separate AAB build and configure Play
-   signing before uploading.
 
-## Quality checks
+## Version and notes contract
 
-**Android quality** runs Mondays at 04:23 UTC on the default branch and on
-manual request. Download `android-quality` for lint, unit and coverage reports;
-`api-36-results` includes instrumentation results and startup samples. The
-emulator times are a smoke test, not a device benchmark. Optional repository
-Actions variables: set `ICE_STARTUP_LIMIT_MS` to fail a slow median after
-establishing a baseline, and `ICE_DEBUG_APK_BYTES` to compare each CI APK
-to a reference size from the summary. Release lint always gates publication.
+- [release.py](../.github/scripts/release.py) accepts stable `vX.Y.Z` and numbered `-alpha.N`, `-beta.N` or `-rc.N` tags. The next version must exceed both the current build and the highest recognized tag. Preparation increments the larger Android version code.
+- Keep exactly one `## Unreleased` heading in [CHANGELOG.md](../CHANGELOG.md). Preparation combines that section with grouped non-merge commit subjects since the previous tag. Keep the dated heading `## [X.Y.Z] - YYYY-MM-DD` and use `###` subheadings within it. Verification extracts that section for publication.
+- [GitHub's generated notes](../.github/release.yml) group labeled PRs when using **Generate release notes** manually. The publishing workflow uses the reviewed changelog instead.
 
 ## Plan and publish
 
