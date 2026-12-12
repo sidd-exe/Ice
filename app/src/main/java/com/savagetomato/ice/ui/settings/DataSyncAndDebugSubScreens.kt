@@ -487,7 +487,7 @@ internal fun DebugSubScreen(
                         action = LiveContestService.ACTION_CANCEL
                         putExtra(LiveContestService.EXTRA_CONTEST_ID, DEBUG_TEST_CONTEST_ID)
                     }
-                    runCatching { context.startService(cancelIntent) }
+                    runCatching { context.startService(cancelIntent) }.getOrNull()
                     isTestNotificationActive = false
                     showDebugSnackbar("Test notification cancelled.")
                 }

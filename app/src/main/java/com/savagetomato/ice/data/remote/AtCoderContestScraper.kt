@@ -33,7 +33,7 @@ class AtCoderContestScraper(
             if (!response.isSuccessful) {
                 throw IOException("AtCoder contests page returned HTTP ${response.code}")
             }
-            response.body?.string().orEmpty()
+            response.body.string()
         }
 
         val doc = Jsoup.parse(html, "https://atcoder.jp")

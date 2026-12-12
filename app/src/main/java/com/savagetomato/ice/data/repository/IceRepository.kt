@@ -197,7 +197,7 @@ class IceRepository(
                 settingsDataStore.setProblemsetLangVersion(SettingsDataStore.CURRENT_PROBLEMSET_LANG_VERSION)
             }
             if (firstFailure != null) {
-                throw firstFailure!!
+                throw firstFailure
             }
             settingsDataStore.setLastSyncedMillis(System.currentTimeMillis())
         }

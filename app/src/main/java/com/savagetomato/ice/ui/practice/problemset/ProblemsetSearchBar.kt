@@ -76,7 +76,7 @@ fun ProblemsetSearchBar(
                 textFieldValue = TextFieldValue("")
             }
             if (isSearchVisible) {
-                runCatching { focusRequester.requestFocus() }
+                runCatching { focusRequester.requestFocus() }.getOrNull()
             } else {
                 focusManager.clearFocus()
             }

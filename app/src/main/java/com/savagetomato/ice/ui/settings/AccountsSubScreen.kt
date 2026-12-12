@@ -127,7 +127,7 @@ internal fun AccountsSubScreen(
         val closeSheetCleanly: () -> Unit = {
             showHandleDialogPlatform = null
             scope.launch {
-                runCatching { sheetState.hide() }
+                runCatching { sheetState.hide() }.getOrNull()
             }.invokeOnCompletion {
                 onDismissHandleModal()
             }
