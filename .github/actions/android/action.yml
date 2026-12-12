@@ -1,0 +1,15 @@
+name: Configure Android
+description: Install the JDK and Android SDK used by Ice
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@v5
+      with:
+        distribution: temurin
+        java-version: '25'
+    - uses: gradle/actions/setup-gradle@v5
+    - name: Install Android SDK platform
+      shell: bash
+      run: |
+        "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+          'platforms;android-37.0' 'build-tools;36.0.0'
