@@ -13,7 +13,8 @@
 Your competitive programming edge in one clean space — track rating arcs, build daily practice sets, verify live judge ACs in a tap, and never sleep through another rated round.
 
 <p>
-  <img src="https://img.shields.io/badge/Version-0.0.3--alpha-006493?style=for-the-badge&logo=android&logoColor=white" alt="Version 0.0.3-alpha" />
+  <a href="https://github.com/sidd-exe/Ice/releases"><img src="https://img.shields.io/github/v/release/sidd-exe/Ice?include_prereleases&style=for-the-badge" alt="Latest release including prereleases" /></a>
+  <a href="https://github.com/sidd-exe/Ice/actions/workflows/android-ci.yml"><img src="https://github.com/sidd-exe/Ice/actions/workflows/android-ci.yml/badge.svg?branch=dev" alt="Development CI" /></a>
   <img src="https://img.shields.io/badge/Android-16%2B%20(API%2036)-006B5A?style=for-the-badge&logo=android&logoColor=white" alt="Android 16+" />
   <img src="https://img.shields.io/badge/Kotlin-2.2.10-6750A4?style=for-the-badge&logo=kotlin&logoColor=white" alt="Kotlin 2.2.10" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-9C3D58?style=for-the-badge&logo=gnu&logoColor=white" alt="License GPL-3.0" /></a>
@@ -24,6 +25,7 @@ Your competitive programming edge in one clean space — track rating arcs, buil
   <a href="#features">Features</a> •
   <a href="#themes">Themes</a> •
   <a href="#build--verify">Build</a> •
+  <a href="docs/RELEASING.md">Builds &amp; releases</a> •
   <a href="CONTRIBUTING.md">Contributing</a> •
   <a href="docs/ARCHITECTURE.md">Docs</a>
 </p>

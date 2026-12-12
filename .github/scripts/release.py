@@ -30,6 +30,17 @@ def fields(text):
     return f"v{name}", int(code)
 
 
+def changes(previous):
+    categories = {"feat": "Added", "fix": "Fixed", "perf": "Performance",
+                  "ci": "Automation", "docs": "Documentation"}
+    groups = {}
+    for subject in git("log", "--no-merges", "--format=%s", f"{previous}..HEAD").splitlines():
+        match = re.match(r"^(\w+)(?:\([^)]+\))?!?: (.+)", subject)
+        kind, title = match.groups() if match else ("", subject)
+        groups.setdefault(categories.get(kind, "Changed"), []).append(f"- {title}")
+    return "\n\n".join(f"### {group}\n\n" + "\n".join(items) for group, items in groups.items())
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("operation", choices=["prepare", "verify"])
@@ -59,9 +70,7 @@ def main():
         source = source.replace(f"versionCode = {code}", f"versionCode = {new_code}")
         before, unreleased = log.split("## Unreleased\n")
         notes, separator, history = unreleased.partition("\n## ")
-        if not notes.strip():
-            notes = "\n".join(f"- {line}" for line in git(
-                "log", "--no-merges", "--format=%s", f"{previous}..HEAD").splitlines())
+        notes = "\n\n".join(filter(None, [notes.strip(), changes(previous)]))
         if not notes.strip():
             parser.error("No changes to release")
         log = (f"{before}## Unreleased\n\n{heading} - {datetime.date.today()}\n\n"

@@ -27,6 +27,10 @@ $env:JAVA_HOME = "$env:LOCALAPPDATA\Programs\Android Studio\jbr"
 
 GitHub Actions runs these checks on Linux. For notification changes, test with Ice backgrounded and with exact-alarm access disabled. Use `adb logcat -s IceNotifications` to see delivery and skip reasons.
 
+Use `feat(scope):`, `fix(scope):`, `perf:`, `ci:`, `docs:` or `refactor:` in commit
+and PR titles. Release preparation groups commits since the last tag and includes
+curated `CHANGELOG.md` notes. See [Builds and releases](docs/RELEASING.md).
+
 ---
 
 ## 2. Project Primer
