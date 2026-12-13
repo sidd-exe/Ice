@@ -27,6 +27,8 @@ For new tests, use a fixed date, explicit time zone and seeded random source whe
 
 Robolectric runs Android behavior on the JVM. It doesn't reproduce Doze, launcher behavior or manufacturer-specific notification restrictions.
 
+Android quality runs lint and unit-test coverage only. Its hosted emulator job has been removed; passing CI does not establish device compatibility. Connected tests and manual device checks remain available below.
+
 - **Device tests:** On an Android 16+ test device, check `adb devices`, then run `./gradlew connectedDebugAndroidTest`. The [migration test](../app/src/androidTest/java/com/savagetomato/ice/ContestReminderMigrationTest.kt) checks that an existing bell survives both upgrade and deletion of cached contests.
 - **Lint and coverage:** `./gradlew --continue -PiceCoverage=true lintDebug createDebugUnitTestCoverageReport` generates reports under `app/build/reports/`. Review uncovered behavior rather than relying on a percentage alone.
 - **Notification diagnostics:** `adb logcat -s IceNotifications IceBackground` shows delivery and retry decisions. Remove private data before sharing. Seven taps on the version card under **Settings → About ice** open debug tools. A simulated countdown tests presentation, not real scheduling.

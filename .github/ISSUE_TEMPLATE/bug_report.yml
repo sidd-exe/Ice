@@ -34,9 +34,19 @@ body:
     id: environment
     attributes:
       label: Ice version, device model, and Android version
-      description: Include the build number from About ice and whether this is Ice Dev.
+      description: Include the version and build number from About ice, Android/API, and device or emulator model.
     validations:
       required: true
+  - type: textarea
+    id: distribution
+    attributes:
+      label: Build source and channel
+      placeholder: "Example: GitHub APK, Ice Nightly, or local Ice Dev; Stable / RC / Beta / Alpha / Nightly."
+  - type: textarea
+    id: frequency
+    attributes:
+      label: Frequency and workarounds
+      description: Does this happen every time? Did an update introduce it? Mention the last working version if known.
   - type: textarea
     id: notifications
     attributes:

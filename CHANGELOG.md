@@ -4,6 +4,11 @@ Notable changes to Ice, newest first. Inspired by [Keep a Changelog](https://kee
 
 ## Unreleased
 
+### Repository maintenance
+
+- Expand reusable issue and pull request templates, including integration and release checklists.
+- Remove hosted emulator checks from Android quality while retaining lint, unit coverage and manual device tests.
+
 ### Added
 
 - Check for GitHub updates, choose a release channel and download verified APKs in **Settings → App updates**.

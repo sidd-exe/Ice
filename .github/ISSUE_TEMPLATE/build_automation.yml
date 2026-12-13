@@ -1,0 +1,39 @@
+name: Build or automation problem
+description: Report a local Gradle build, GitHub Actions or release publishing failure
+title: "[Build] "
+body:
+  - type: markdown
+    attributes:
+      value: Never share keystores, passwords, tokens, signing secrets or local.properties. Remove personal paths and private data from logs.
+  - type: input
+    id: workflow
+    attributes:
+      label: Workflow or Gradle command
+      placeholder: "Example: Ice Nightly / publish, or ./gradlew compileDebugKotlin"
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Branch, commit and run link
+      description: Include the failing Actions run URL if applicable.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: For local builds include OS, JDK, Android SDK and variant. For Actions include runner and trigger (push, schedule or manual).
+  - type: textarea
+    id: failure
+    attributes:
+      label: Failed step and relevant error
+      description: Include the first useful error, not the entire log. Remove credentials.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result and attempted fixes
+      description: Note whether it worked before and whether retrying changes the result.

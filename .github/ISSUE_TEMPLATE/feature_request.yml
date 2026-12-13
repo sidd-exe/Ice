@@ -22,3 +22,13 @@ body:
     attributes:
       label: Alternatives or workarounds
       description: What have you tried, and why doesn't it meet your needs?
+  - type: textarea
+    id: scope
+    attributes:
+      label: Affected screens and acceptance criteria
+      description: Where should it live? What observable result would show that the feature works? Consider offline behavior and accessibility where relevant.
+  - type: textarea
+    id: references
+    attributes:
+      label: References or mockups
+      description: Optional links or images. Remove personal details before uploading.

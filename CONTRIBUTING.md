@@ -36,6 +36,17 @@ You can help without building the app. Reproduce an [open issue](https://github.
 
 ## Code review checklist
 
+### Reusable GitHub templates
+
+Once merged into the default branch (`main`), issue forms appear under [New issue](https://github.com/sidd-exe/Ice/issues/new/choose): bugs, crashes, feature requests, documentation corrections and build/automation failures. Security reports must use the private process instead. The default PR checklist loads automatically for ordinary changes; GitHub does not automatically choose different PR templates based on the base branch.
+
+Use these links when starting a maintainer PR:
+
+- [Integrate dev into main](https://github.com/sidd-exe/Ice/compare/main...dev?expand=1&template=integration.md).
+- [Release preparation template](.github/PULL_REQUEST_TEMPLATE/release.md): the **Prepare release** workflow inserts this automatically. For a manual release PR, append `&template=release.md` to its compare URL (after `?expand=1`).
+
+Open these links before entering a PR description. Templates are reusable checklists, not evidence that tests passed; fill in results and leave unperformed checks unchecked. Existing PR descriptions are not changed automatically.
+
 | Area | What reviewers look for |
 | --- | --- |
 | UI | Material 3 Expressive controls, light/dark contrast, readable text at larger font sizes, reduced motion and haptic preferences |

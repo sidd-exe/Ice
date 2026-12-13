@@ -5,12 +5,22 @@ labels: ["type: bug"]
 body:
   - type: markdown
     attributes:
-      value: Review the public report and remove private details before submitting.
+      value: Review the public report and remove private details before submitting. Find saved reports in Settings → Diagnostics. Report security concerns privately through SECURITY.md.
   - type: textarea
     id: steps
     attributes:
       label: What were you doing before Ice closed?
       placeholder: Include the screen, actions and whether it happens again.
+  - type: textarea
+    id: environment
+    attributes:
+      label: Version, build source and device
+      description: Include the app version/build, Ice or Ice Nightly or Ice Dev, device/emulator model and Android version if not already in the report.
+  - type: textarea
+    id: frequency
+    attributes:
+      label: Frequency and last working version
+      description: Does the app crash every time? Can you open it again? Include any workaround.
   - type: textarea
     id: report
     attributes:
