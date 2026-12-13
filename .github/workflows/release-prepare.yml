@@ -22,17 +22,30 @@ jobs:
       - run: python3 .github/scripts/release.py prepare "$TAG"
       - uses: ./.github/actions/android
       - run: ./gradlew compileDebugKotlin testDebugUnitTest
-      - name: Open version PR
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Push tested release branch
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git switch -c "release/$TAG"
           git commit -m "chore(release): prepare $TAG" -- app/build.gradle.kts CHANGELOG.md
           git push origin "HEAD:refs/heads/release/$TAG"
+      - name: Open version PR or provide a manual link
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
           body="$RUNNER_TEMP/release-pr.md"
           printf 'Prepare Ice `%s`.\n\n' "$TAG" > "$body"
           cat .github/PULL_REQUEST_TEMPLATE/release.md >> "$body"
-          gh pr create --base main --head "release/$TAG" --title "Prepare Ice $TAG" \
-            --body-file "$body"
+          if result=$(gh pr create --base main --head "release/$TAG" --title "Prepare Ice $TAG" \
+              --body-file "$body" 2>&1); then
+            echo "$result"
+            echo "[Review the release PR]($result)" >> "$GITHUB_STEP_SUMMARY"
+          elif [[ "$result" == *"GitHub Actions is not permitted to create or approve pull requests"* ]]; then
+            url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/main...release/$TAG?expand=1&template=release.md"
+            echo "::warning::GitHub blocked automated PR creation. Open the prepared PR manually: $url"
+            echo "### Manual step required" >> "$GITHUB_STEP_SUMMARY"
+            echo "[Open the release PR for $TAG]($url). The tested branch is already pushed; do not rerun preparation." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "$result" >&2
+            exit 1
+          fi

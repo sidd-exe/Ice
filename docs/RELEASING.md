@@ -16,7 +16,9 @@ Local `debug` builds remain Ice Dev with their own data and no self-updates.
 2. Under **Settings → Rules → Rulesets**, protect `main`: require a PR, require
    the `verify` check, prevent deletion and force pushes. Restrict creation,
    updates and deletion of `v*` tags to release maintainers.
-3. In **Settings → Actions → General** allow GitHub Actions to create PRs.
+3. For automatic release PRs, go to **Settings → Actions → General → Workflow permissions**,
+   select **Allow GitHub Actions to create and approve pull requests** and save.
+   If this is disabled or locked by policy, use the manual link in the run summary.
    Under **Settings → Environments**, create `production`, restrict deployments
    to tags `v*` only and configure a trusted reviewer where available.
 4. Add environment secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`,
@@ -46,7 +48,11 @@ Local `debug` builds remain Ice Dev with their own data and no self-updates.
    with the **full** intended tag. Example progression: `v0.1.0-alpha.1`,
    `v0.1.0-beta.1`, `v0.1.0-rc.1`, `v0.1.0`. Each increments the Android code.
    Use a complete tag history; don't use a shallow clone for local preparation.
-3. Review the generated PR. Edit `CHANGELOG.md` to consolidate generated and
+3. If GitHub blocked PR creation after the push, open the comparison from the
+   run summary or select `main` as base and `release/<tag>` as compare in
+   **Pull requests → New pull request**. Reuse the pushed branch; rerunning
+   preparation can conflict with the existing commit.
+   Review the PR. Edit `CHANGELOG.md` to consolidate generated and
    curated entries before merging. If a bot-created PR lacks checks, push
    your edits to its branch or approve pending checks in GitHub. Alternatively
    run `python3 .github/scripts/release.py prepare v0.1.0-alpha.1` on a new
