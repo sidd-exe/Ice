@@ -29,7 +29,7 @@ jobs:
         run: python3 .github/scripts/summary.py >> "$GITHUB_STEP_SUMMARY"
       - name: Upload unit test report
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: debug-unit-tests
           path: app/build/reports/tests/testDebugUnitTest/

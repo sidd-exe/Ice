@@ -16,7 +16,7 @@ jobs:
       - uses: ./.github/actions/android
       - name: Check debug lint and collect unit coverage
         run: ./gradlew --continue -PiceCoverage=true lintDebug createDebugUnitTestCoverageReport
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: android-quality

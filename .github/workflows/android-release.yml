@@ -25,12 +25,12 @@ jobs:
       - name: Collect unsigned outputs
         run: |
           cp app/build/outputs/apk/release/*-unsigned.apk dist/unsigned.apk
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         with:
           name: unsigned-release
           path: dist/
           retention-days: 1
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: release-diagnostics
