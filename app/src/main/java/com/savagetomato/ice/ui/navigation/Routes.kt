@@ -26,6 +26,9 @@ object IceRoutes {
     const val SETTINGS_PRACTICE_GENERATOR = "settings/practice_generator"
     const val SETTINGS_DATA_SYNC = "settings/data_sync"
     const val SETTINGS_ABOUT = "settings/about"
+    const val SETTINGS_UPDATES = "settings/updates"
+    const val SETTINGS_NIGHTLY = "settings/nightly"
+    const val SETTINGS_DIAGNOSTICS = "settings/diagnostics"
     const val SETTINGS_DEBUG = "settings/debug"
 
     // Deep-link extras

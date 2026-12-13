@@ -1,0 +1,148 @@
+name: Ice Nightly
+on:
+  schedule:
+    - cron: '0 0 * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Rebuild even if dev has not changed
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency: ice-nightly
+jobs:
+  select:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.select.outputs.sha }}
+      previous: ${{ steps.select.outputs.previous }}
+    steps:
+      - id: select
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/dev" --jq .sha)
+          previous=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/nightly" \
+            --jq '.[] | select(.ref == "refs/tags/nightly") | .object.sha')
+          if [[ "$sha" == "$previous" && "$FORCE" != true ]]; then
+            echo "No new dev commits since $previous. Skipping." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "previous=$previous" >> "$GITHUB_OUTPUT"
+  build:
+    needs: select
+    if: needs.select.outputs.sha != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.select.outputs.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/android
+      - name: Test and build unsigned Nightly
+        env:
+          PREVIOUS: ${{ needs.select.outputs.previous }}
+        run: |
+          mkdir dist
+          now=$(date -u +%s)
+          stamp="$(date -u -d "@$now" +%Y%m%d)+$(git rev-parse --short=8 HEAD)"
+          ./gradlew compileDebugKotlin testDebugUnitTest assembleNightly \
+            -PiceNightlyStamp="$stamp" -PiceNightlyCode="$((now - 1700000000))" \
+            -PiceBuiltAt="$(date -u -d "@$now" +%FT%TZ)"
+          cp app/build/outputs/apk/nightly/*-unsigned.apk dist/unsigned.apk
+          cp app/build/outputs/apk/nightly/output-metadata.json dist/build.json
+          if [[ -n "$PREVIOUS" ]]; then
+            PYTHONPATH=.github/scripts python3 -c 'import os,release; print(release.changes(os.environ["PREVIOUS"])[:100000])' > dist/changes.md
+          else
+            echo 'First Nightly build.' > dist/changes.md
+          fi
+      - uses: actions/upload-artifact@v6
+        with:
+          name: unsigned-nightly
+          path: dist/
+          retention-days: 1
+      - uses: actions/upload-artifact@v6
+        with:
+          name: nightly-mapping
+          path: app/build/outputs/mapping/nightly/mapping.txt
+          retention-days: 30
+  publish:
+    needs: [select, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: nightly
+    permissions:
+      contents: write
+    env:
+      SHA: ${{ needs.select.outputs.sha }}
+      PREVIOUS: ${{ needs.select.outputs.previous }}
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: unsigned-nightly
+      - name: Sign and verify in isolation
+        env:
+          KEY: ${{ secrets.NIGHTLY_KEYSTORE_BASE64 }}
+          STORE_PASS: ${{ secrets.NIGHTLY_KEYSTORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.NIGHTLY_KEY_PASSWORD }}
+          ALIAS: ${{ secrets.NIGHTLY_KEY_ALIAS }}
+        run: |
+          : "${KEY:?Missing keystore}" "${STORE_PASS:?Missing store password}" "${KEY_PASS:?Missing key password}" "${ALIAS:?Missing alias}"
+          umask 077
+          store="$RUNNER_TEMP/nightly.jks"
+          trap 'rm -f "$store"' EXIT
+          printf '%s' "$KEY" | base64 --decode > "$store"
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          if [[ ! -x "$tools/apksigner" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'build-tools;36.0.0'
+          fi
+          version=$(jq -er '.elements[0].versionName' build.json)
+          code=$(jq -er '.elements[0].versionCode' build.json)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-nightly\.([0-9]{8})\+([0-9a-f]{8,40})$ ]]
+          day="${BASH_REMATCH[1]}"
+          short="${BASH_REMATCH[2]}"
+          [[ "$SHA" == "$short"* && "$code" =~ ^[1-9][0-9]*$ ]]
+          apk="Ice-Nightly-$day-$short.apk"
+          "$tools/apksigner" sign --ks "$store" --ks-key-alias "$ALIAS" --ks-pass env:STORE_PASS \
+            --key-pass env:KEY_PASS --out "$apk" unsigned.apk
+          "$tools/apksigner" verify --print-certs "$apk"
+          "$tools/aapt" dump badging "$apk" > badging.txt
+          grep -F "package: name='com.savagetomato.ice.nightly' versionCode='$code' versionName='$version'" badging.txt
+          sha256sum "$apk" > SHA256SUMS.txt
+          jq -n --arg version "$version" --argjson code "$code" --arg apk "$apk" --arg commit "$SHA" \
+            --arg sha256 "$(cut -d' ' -f1 SHA256SUMS.txt)" \
+            '{version:$version,code:$code,apk:$apk,commit:$commit,sha256:$sha256}' > nightly.json
+          echo "APK=$apk" >> "$GITHUB_ENV"
+          echo "DAY=$(date -u -d "$day" +%F)" >> "$GITHUB_ENV"
+      - name: Publish rolling prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          current=$(gh api "repos/$GH_REPO/git/matching-refs/tags/nightly" \
+            --jq '.[] | select(.ref == "refs/tags/nightly") | .object.sha')
+          [[ "$current" == "$PREVIOUS" ]] || exit 1
+          title="Ice Nightly — $DAY"
+          echo "Experimental development build from [${SHA:0:8}](https://github.com/$GH_REPO/commit/$SHA). Installs alongside Ice." > notes.md
+          echo >> notes.md
+          cat changes.md >> notes.md
+          if [[ -z "$PREVIOUS" ]]; then
+            gh release create nightly --target "$SHA" --prerelease --latest=false \
+              --title "$title" --notes-file notes.md "$APK" SHA256SUMS.txt nightly.json
+          else
+            old=$(gh release view nightly --json assets --jq '.assets[].name')
+            gh release upload nightly --clobber "$APK" SHA256SUMS.txt nightly.json
+            gh release edit nightly --prerelease --latest=false --title "$title" --notes-file notes.md
+            gh api --method PATCH "repos/$GH_REPO/git/refs/tags/nightly" -f sha="$SHA" -F force=true
+            while read -r asset; do
+              if [[ "$asset" == Ice-Nightly-*.apk && "$asset" != "$APK" ]]; then
+                gh release delete-asset nightly "$asset" --yes
+              fi
+            done <<< "$old"
+          fi

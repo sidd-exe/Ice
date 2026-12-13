@@ -11,6 +11,7 @@ import com.savagetomato.ice.domain.util.runSuspendCatching
 import com.savagetomato.ice.notification.AutoSyncScheduler
 import com.savagetomato.ice.notification.ContestNotificationScheduler
 import com.savagetomato.ice.widget.WidgetUpdates
+import com.savagetomato.ice.diagnostics.CrashReports
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
@@ -32,6 +33,7 @@ class IceApplication : Application(), WorkConfiguration.Provider {
 
     override fun onCreate() {
         super.onCreate()
+        CrashReports.install(this) { startupCaches.settingsSnapshotFlow.value?.updates?.saveCrashes == true }
         startupCaches.warmUpCaches()
         appScope.launch {
             runSuspendCatching {

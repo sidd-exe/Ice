@@ -41,6 +41,7 @@ data class SettingsBackup(
     val syncMode: String = SyncMode.ON_APP_OPEN.name,
     val autoSyncFrequencyHours: Long = AutoSyncFrequency.SIX_HOURS.hours,
     val syncWifiOnly: Boolean = false,
+    val updates: UpdatePreferences = UpdatePreferences(),
     // Practice Generator (Smart Mix)
     val practiceQuestionCount: Int = 3,
     val practicePlatformScope: String = PracticePlatformScope.BOTH.name,
@@ -97,6 +98,7 @@ data class SettingsBackup(
             syncMode = settings.syncMode.name,
             autoSyncFrequencyHours = settings.autoSyncFrequency.hours,
             syncWifiOnly = settings.syncWifiOnly,
+            updates = settings.updates,
             practiceQuestionCount = settings.practiceQuestionCount,
             practicePlatformScope = settings.practicePlatformScope.name,
             practiceMinDifficulty = settings.practiceMinDifficulty,
@@ -166,6 +168,7 @@ data class SettingsBackup(
             syncMode = SyncMode.fromName(syncMode),
             autoSyncFrequency = AutoSyncFrequency.fromHours(autoSyncFrequencyHours),
             syncWifiOnly = syncWifiOnly,
+            updates = updates,
             lastSyncedMillis = existingLastSyncedMillis,
             practiceQuestionCount = practiceQuestionCount.coerceIn(1, 10),
             practicePlatformScope = PracticePlatformScope.fromName(practicePlatformScope),

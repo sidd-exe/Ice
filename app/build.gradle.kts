@@ -18,6 +18,7 @@ android {
         targetSdk = 37
         versionCode = 4
         versionName = "0.0.4-alpha.1"
+        buildConfigField("String", "BUILT_AT", "\"\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -34,6 +35,12 @@ android {
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
             }
         }
+        create("nightly") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".nightly"
+            matchingFallbacks += "release"
+            buildConfigField("String", "BUILT_AT", "\"${providers.gradleProperty("iceBuiltAt").orNull.orEmpty()}\"")
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
@@ -42,6 +49,15 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+}
+
+androidComponents.onVariants(androidComponents.selector().withBuildType("nightly")) { variant ->
+    variant.outputs.forEach { output ->
+        val base = android.defaultConfig.versionName!!.substringBefore('-')
+        val stamp = providers.gradleProperty("iceNightlyStamp").getOrElse("19700101+local")
+        output.versionName.set("$base-nightly.$stamp")
+        output.versionCode.set(providers.gradleProperty("iceNightlyCode").getOrElse("1").toInt())
     }
 }
 

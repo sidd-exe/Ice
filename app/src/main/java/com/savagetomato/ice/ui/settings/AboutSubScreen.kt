@@ -44,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -144,7 +145,7 @@ fun AboutSubScreen(
                 }
 
                 Text(
-                    text = "ice",
+                    text = stringResource(R.string.app_name),
                     style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.ExtraBold),
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -229,6 +230,9 @@ fun AboutSubScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    if (BuildConfig.BUILT_AT.isNotEmpty()) {
+                        Text("Built ${BuildConfig.BUILT_AT}", style = MaterialTheme.typography.bodySmall)
+                    }
                 }
                 Surface(
                     shape = CircleShape,
@@ -248,6 +252,12 @@ fun AboutSubScreen(
         SettingsSectionHeader(title = "Open Source & Community")
 
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            if (BuildConfig.BUILD_TYPE == "nightly") {
+                val sha = BuildConfig.VERSION_NAME.substringAfter('+')
+                SettingsNavRow(Icons.Outlined.Code, "Source commit", sha, groupedCardShape(0, 1), {
+                    openExternalUrl(context, "${AppLinks.GITHUB_REPO_URL}/commit/$sha", linkOpenMode)
+                })
+            }
             SettingsNavRow(
                 icon = Icons.Outlined.Code,
                 title = "Source Code",

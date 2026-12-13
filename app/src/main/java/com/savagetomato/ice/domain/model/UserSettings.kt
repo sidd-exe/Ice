@@ -39,6 +39,7 @@ data class UserSettings(
     val syncMode: SyncMode = SyncMode.ON_APP_OPEN,
     val autoSyncFrequency: AutoSyncFrequency = AutoSyncFrequency.SIX_HOURS,
     val syncWifiOnly: Boolean = false,
+    val updates: UpdatePreferences = UpdatePreferences(),
     val lastSyncedMillis: Long? = null,
     // Practice Generator Settings
     val practiceQuestionCount: Int = 3,

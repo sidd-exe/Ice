@@ -15,6 +15,7 @@ import com.savagetomato.ice.domain.model.ThemeMode
 import com.savagetomato.ice.domain.model.ThemePalette
 import com.savagetomato.ice.domain.model.TimeFormatPreference
 import com.savagetomato.ice.domain.model.UserSettings
+import com.savagetomato.ice.domain.model.UpdatePreferences
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -68,6 +69,8 @@ class SettingsBackupTest {
             syncMode = SyncMode.AUTO,
             autoSyncFrequency = AutoSyncFrequency.TWELVE_HOURS,
             syncWifiOnly = true,
+            updates = UpdatePreferences("RC", checkOnStartup = false, automaticDownload = true,
+                wifiOnly = false, saveCrashes = false),
             lastSyncedMillis = 123456789L,
             hapticIntensity = HapticIntensity.CRISP,
             expressiveAnimationsEnabled = false,
@@ -121,6 +124,7 @@ class SettingsBackupTest {
         assertEquals(original.syncMode, restored.syncMode)
         assertEquals(original.autoSyncFrequency, restored.autoSyncFrequency)
         assertEquals(original.syncWifiOnly, restored.syncWifiOnly)
+        assertEquals(original.updates, restored.updates)
         assertEquals(999L, restored.lastSyncedMillis)
         assertEquals(original.hapticIntensity, restored.hapticIntensity)
         assertEquals(original.expressiveAnimationsEnabled, restored.expressiveAnimationsEnabled)
