@@ -4,6 +4,8 @@ Notable changes to Ice, newest first. Inspired by [Keep a Changelog](https://kee
 
 ## Unreleased
 
+## [0.1.0] - 2026-12-13
+
 ### Repository maintenance
 
 - Expand reusable issue and pull request templates, including integration and release checklists.
@@ -20,6 +22,28 @@ Notable changes to Ice, newest first. Inspired by [Keep a Changelog](https://kee
 - Future releases publish a signed APK and SHA-256 checksum for direct installation. Previously published assets remain available.
 - Push and PR checks run tests without publishing Ice Dev APKs.
 - Added guides for first-time users, contributors and release maintainers.
+
+### Added
+
+- simplify release channels and redesign downloads and crash reports
+- add in-app updates, scheduled nightly builds and crash reporting
+
+### Automation
+
+- expand GitHub templates and remove hosted emulator checks
+- publish APK only, without Play bundle
+- let emulator runner manage Android 16 boot
+
+### Changed
+
+- simplify Kotlin null handling and share Compose and Glance preview inspections
+
+### Documentation
+
+- focus AGENTS.md on coding rules and link the developer handbook
+- align first stable release roadmap with v0.1.0 milestone
+- showcase Ice with real screenshots and map the app for contributors
+- refresh Ice guides, release history and GitHub contribution forms
 
 ## [0.0.4-alpha.1] - 2026-12-12
 
