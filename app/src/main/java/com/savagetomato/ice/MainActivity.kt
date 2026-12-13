@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -26,6 +27,7 @@ import com.savagetomato.ice.ui.settings.SettingsTabHost
 import com.savagetomato.ice.ui.settings.AppUpdatesViewModel
 import com.savagetomato.ice.ui.settings.LocalUpdates
 import com.savagetomato.ice.ui.settings.StartupSheets
+import com.savagetomato.ice.update.OPEN_UPDATE
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.savagetomato.ice.ui.theme.IceMotionConfig
 import com.savagetomato.ice.ui.theme.IceTheme
@@ -41,6 +43,7 @@ class MainActivity : ComponentActivity() {
     private var pendingDeepLink by mutableStateOf<IceDestination?>(null)
 
     private var pendingDashboardCard by mutableStateOf<String?>(null)
+    private var pendingUpdate by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
@@ -70,6 +73,12 @@ class MainActivity : ComponentActivity() {
                 themePalette = settings.themePalette
             ) {
                 val updates: AppUpdatesViewModel = hiltViewModel()
+                LaunchedEffect(pendingUpdate) {
+                    if (pendingUpdate) {
+                        updates.prompt = true
+                        pendingUpdate = false
+                    }
+                }
                 CompositionLocalProvider(
                     LocalUpdates provides updates,
                     LocalIceMotionConfig provides motionConfig,
@@ -125,6 +134,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleNavigationIntent(intent: Intent?) {
+        if (intent?.action == OPEN_UPDATE) {
+            pendingUpdate = true
+            intent.action = null
+            return
+        }
         val dest = intent?.getStringExtra(IceRoutes.EXTRA_NAV_DESTINATION)
             ?: intent?.getStringExtra(IceNotificationManager.EXTRA_NAV_DESTINATION)
         when (dest) {

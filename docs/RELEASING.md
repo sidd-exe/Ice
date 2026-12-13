@@ -4,15 +4,9 @@
 
 **Release from a reviewed `main` commit.** A tag uses the workflow in that commit. Check that the intended publishing changes have reached `main` before tagging.
 
-## Nightly signing
+## Build variants and channels
 
-1. Merge [Ice Nightly](../.github/workflows/nightly.yml) into `main` and make sure `dev` contains the Nightly build type. Protect both branches. The scheduled workflow runs from `main` and checks out a pinned `dev` commit in an unprivileged build job.
-2. Create a dedicated Android signing keystore for `com.savagetomato.ice.nightly`. Back it up offline. Never reuse production or debug keys. Configure a GitHub Actions environment named `nightly` restricted to the `main` branch. For unattended publication, allow deployments from that branch without manual approval.
-3. Set **environment** secrets `NIGHTLY_KEYSTORE_BASE64`, `NIGHTLY_KEYSTORE_PASSWORD`, `NIGHTLY_KEY_ALIAS` and `NIGHTLY_KEY_PASSWORD`. Use the PowerShell conversion below with the nightly keystore path. Allow the workflow to maintain the rolling `nightly` tag and mutable prerelease; keep production `v*` tags protected separately.
-4. Run **Ice Nightly** manually on `main` to bootstrap. Check the [nightly prerelease](https://github.com/sidd-exe/Ice/releases/tag/nightly), certificate, `SHA256SUMS.txt` and `nightly.json`. Rerun without **force** to check that unchanged source is skipped. Select **force** for an intentional rebuild.
-
-The daily 00:00 UTC check compares the full `dev` SHA to the last published lightweight `nightly` tag. GitHub may delay the start. Failed tests, builds or signing leave the prior release intact. After a publication interruption, inspect the assets and rerun on `main`. The workflow groups commit subjects since the previous tag. It uses UTC seconds since Unix timestamp `1700000000` for a separately increasing Android code, including same-day rebuilds. Keep the matching mapping from that workflow run for crash analysis.
-
+All published versions use the `release` build type, `com.savagetomato.ice` application ID and production signing key. Use a reviewed `main` commit and version tag. **Release** follows GitHub releases with the pre-release checkbox off. **Pre-release** accepts both. The workflow marks alpha, beta and RC tags as prereleases automatically. Check that flag after publishing: the app uses GitHub’s classification, not the suffix, to filter offers.
 Local `debug` builds remain Ice Dev with their own data and no self-updates.
 
 ## One-time GitHub setup

@@ -9,4 +9,10 @@ data class UpdatePreferences(
     val automaticDownload: Boolean = false,
     val wifiOnly: Boolean = true,
     val saveCrashes: Boolean = true
-)
+) {
+    fun migrated(): UpdatePreferences = when (channel) {
+        "STABLE" -> copy(channel = "RELEASE")
+        "ALPHA", "BETA", "RC" -> copy(channel = "PRERELEASE")
+        else -> this
+    }
+}

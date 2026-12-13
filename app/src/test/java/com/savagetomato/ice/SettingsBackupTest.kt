@@ -69,7 +69,7 @@ class SettingsBackupTest {
             syncMode = SyncMode.AUTO,
             autoSyncFrequency = AutoSyncFrequency.TWELVE_HOURS,
             syncWifiOnly = true,
-            updates = UpdatePreferences("RC", checkOnStartup = false, automaticDownload = true,
+            updates = UpdatePreferences("PRERELEASE", checkOnStartup = false, automaticDownload = true,
                 wifiOnly = false, saveCrashes = false),
             lastSyncedMillis = 123456789L,
             hapticIntensity = HapticIntensity.CRISP,

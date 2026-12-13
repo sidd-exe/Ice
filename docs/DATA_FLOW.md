@@ -23,6 +23,10 @@ sequenceDiagram
 
 [StartupCaches](../app/src/main/java/com/savagetomato/ice/StartupCaches.kt) also primes repository flows. The splash condition in [MainActivity](../app/src/main/java/com/savagetomato/ice/MainActivity.kt) waits for settings, not fresh judge data. If the first frame uses the wrong palette, inspect the settings snapshot before investigating networking.
 
+## Updates and diagnostics
+
+The activity-scoped [AppUpdatesViewModel](../app/src/main/java/com/savagetomato/ice/ui/settings/AppUpdatesViewModel.kt) reads private crash reports and update preferences independently of the splash condition. A fresh crash report takes priority over an automatic update sheet. Notification taps reopen the shared sheet. The last matching release snapshot allows the app to reconnect to unique download work and verified files after recreation, even when startup checks are disabled. Older settings and exports map Stable to Release and Alpha/Beta/RC to Pre-release.
+
 ## Dashboard refresh
 
 ```mermaid

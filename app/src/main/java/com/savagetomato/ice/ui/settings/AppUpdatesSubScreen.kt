@@ -1,34 +1,53 @@
 package com.savagetomato.ice.ui.settings
 
-import android.content.ClipData
-import android.content.ClipboardManager
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.provider.Settings
+import android.text.format.DateUtils
+import android.text.format.Formatter
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.graphics.shapes.Morph
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.savagetomato.ice.BuildConfig
 import com.savagetomato.ice.domain.model.AppLinks
 import com.savagetomato.ice.domain.model.LinkOpenMode
 import com.savagetomato.ice.ui.components.*
 import com.savagetomato.ice.ui.haptics.LocalIceHaptics
 import com.savagetomato.ice.ui.navigation.LocalBottomBarPadding
+import com.savagetomato.ice.ui.theme.IceMotion
+import com.savagetomato.ice.ui.theme.LocalIceMotionConfig
 import com.savagetomato.ice.ui.theme.expressivePress
 import com.savagetomato.ice.update.*
-import java.text.DateFormat
-import java.util.Date
 
 @Composable
-private fun SettingsPage(title: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun SettingsPage(title: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = LocalBottomBarPadding.current + 20.dp),
@@ -40,212 +59,273 @@ private fun SettingsPage(title: String, onBack: () -> Unit, content: @Composable
 }
 
 @Composable
-private fun PrimaryAction(label: String, enabled: Boolean = true, action: () -> Unit) {
+internal fun PrimaryAction(label: String, icon: ImageVector, action: () -> Unit) {
     val source = remember { MutableInteractionSource() }
     val haptics = LocalIceHaptics.current
     Button(
-        onClick = { haptics.click(); action() }, enabled = enabled, interactionSource = source,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).expressivePress(source, enabled)
-    ) { Text(label) }
+        onClick = { haptics.click(); action() }, interactionSource = source,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp).expressivePress(source)
+    ) {
+        Icon(icon, null, Modifier.size(20.dp))
+        Spacer(Modifier.width(10.dp))
+        Text(label, textAlign = TextAlign.Center)
+    }
 }
 
 @Composable
-private fun SheetContent(content: @Composable ColumnScope.() -> Unit) {
+internal fun SheetContent(content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ReleaseDetails(update: Update) {
-    Text(update.version, style = MaterialTheme.typography.titleMedium)
-    Text("${update.date}  ·  %.1f MB".format(update.asset.size / 1_000_000.0),
-        color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-    if (update.notes.isNotBlank()) {
-        var expanded by rememberSaveable(update.hash) { mutableStateOf(false) }
-        var overflow by remember(update.hash) { mutableStateOf(false) }
-        Text(update.notes.replace("### ", "").trim(), maxLines = if (expanded) Int.MAX_VALUE else 5,
-            onTextLayout = { overflow = it.hasVisualOverflow }, style = MaterialTheme.typography.bodyMedium)
-        if (expanded || overflow) {
-            TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "Show less" else "Show more") }
+internal fun StatusEmblem(
+    icon: ImageVector, busy: Boolean = false, percent: Int? = null,
+    problem: Boolean = false, diagnostic: Boolean = false
+) {
+    val colors = MaterialTheme.colorScheme
+    val motion = LocalIceMotionConfig.current
+    val fill = when {
+        problem -> colors.errorContainer
+        diagnostic -> colors.tertiaryContainer
+        else -> colors.primaryContainer
+    }
+    val ink = when {
+        problem -> colors.onErrorContainer
+        diagnostic -> colors.onTertiaryContainer
+        else -> colors.onPrimaryContainer
+    }
+    val morph = remember(diagnostic) {
+        val flower = if (diagnostic) MaterialShapes.Clover4Leaf else MaterialShapes.Cookie9Sided
+        Morph(MaterialShapes.Circle.normalized(), flower.normalized())
+    }
+    val path = remember { android.graphics.Path() }
+    val matrix = remember { android.graphics.Matrix() }
+    val bounds = remember { android.graphics.RectF() }
+    val shape by animateFloatAsState(if (busy || percent != null) 0f else 1f,
+        IceMotion.defaultSpatial(motion), label = "statusFlower")
+    Box(Modifier.size(104.dp), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            drawPath(buildCenteredPath(morph, shape.coerceIn(0f, 1f), size.minDimension * .92f,
+                center.x, center.y, path, matrix, bounds), fill)
+        }
+        when {
+            busy && !motion.isReducedMotion -> LoadingIndicator(modifier = Modifier.size(52.dp), color = ink)
+            percent != null && percent in 0..99 -> {
+                CircularProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxSize(),
+                    strokeWidth = 5.dp)
+                Text("$percent%", style = MaterialTheme.typography.titleMedium, color = ink)
+            }
+            else -> Icon(icon, null, Modifier.size(44.dp), tint = ink)
         }
     }
 }
 
 @Composable
-private fun UpdateStatus(vm: AppUpdatesViewModel) {
+internal fun Caption(text: String) {
+    Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center)
+}
+
+@Composable
+private fun UpdateStatus(vm: AppUpdatesViewModel, inSheet: Boolean) {
     val context = LocalContext.current
-    val update = vm.snapshot?.update
+    val candidate = vm.snapshot?.update
     val percent = vm.progress
-    val title = when {
-        vm.checking -> "Checking for updates…"
-        vm.ready -> "Ready to install"
-        update != null -> "Update available"
-        vm.error != null -> "Update check failed"
-        vm.snapshot != null -> "You’re up to date"
-        else -> "Ice ${BuildConfig.VERSION_NAME}"
+    val busy = vm.checking || vm.installing || percent == 100
+    val (title, icon) = when {
+        BuildConfig.DEBUG -> "Ice Dev" to Icons.Outlined.Code
+        vm.checking -> "Checking for updates…" to Icons.Outlined.Refresh
+        vm.installing || percent == 100 -> "Verifying update…" to Icons.Outlined.VerifiedUser
+        percent == -1 && vm.retrying -> "Waiting to retry" to Icons.Outlined.Schedule
+        percent == -1 -> "Download queued" to Icons.Outlined.Schedule
+        percent != null -> "Downloading update" to Icons.Outlined.Download
+        vm.ready -> "Ready to install" to Icons.Outlined.Verified
+        vm.error != null -> "Update interrupted" to Icons.Outlined.ErrorOutline
+        candidate != null -> "An update is here" to Icons.Outlined.Download
+        vm.snapshot != null -> "You’re up to date" to Icons.Outlined.Done
+        else -> "App updates" to Icons.Outlined.SystemUpdate
     }
-    Text(title, style = MaterialTheme.typography.headlineSmall)
-    if (update != null) ReleaseDetails(update)
-    vm.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-    when {
-        vm.checking || vm.installing -> LinearProgressIndicator(Modifier.fillMaxWidth())
-        percent != null -> {
-            if (percent < 0) Text(if (vm.preferences.wifiOnly) "Queued · Wi-Fi only" else "Queued for download")
-            else {
+    StatusEmblem(icon, busy, percent, problem = vm.error != null && !vm.ready)
+    Text(title, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+    if (candidate != null) {
+        Text("${BuildConfig.VERSION_NAME}  →  ${candidate.version}", textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.titleMedium)
+        val type = if (candidate.prerelease) Channel.PRERELEASE else Channel.RELEASE
+        val total = Formatter.formatShortFileSize(context, candidate.asset.size)
+        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer) {
+            Text("${type.label}  ·  $total  ·  ${candidate.date}", Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
+        }
+        when {
+            percent == -1 -> Caption(if (vm.preferences.wifiOnly) "Waiting for Wi-Fi and Android’s download scheduler."
+                else "Waiting for a connection and Android’s download scheduler.")
+            percent != null && percent < 100 -> {
+                Caption("${Formatter.formatShortFileSize(context, vm.transferred)} of $total")
                 LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth())
-                Text(if (percent == 100) "Verifying APK…" else "Downloading · $percent%")
             }
+            vm.ready -> Caption("APK and signing certificate verified. Android will ask you to confirm.")
+        }
+    } else {
+        Caption("Ice ${BuildConfig.VERSION_NAME}  ·  Build ${BuildConfig.VERSION_CODE}")
+        if (BuildConfig.DEBUG) Caption("Local builds are updated from Android Studio.")
+    }
+    vm.error?.let {
+        Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error,
+            textAlign = TextAlign.Center)
+    }
+    if (inSheet && candidate != null && percent == null && !busy) ReleaseNotes(candidate)
+    when {
+        BuildConfig.DEBUG || vm.checking || vm.installing -> Unit
+        percent != null -> {
+            Caption("You can keep using Ice while the download runs.")
             OutlinedButton(onClick = vm::cancel) { Text("Cancel download") }
         }
-        vm.ready -> PrimaryAction("Install update") { vm.install { context.startActivity(it) } }
-        update != null -> PrimaryAction("Download update") { vm.download() }
-        else -> PrimaryAction("Check for updates") { vm.check() }
+        vm.ready -> PrimaryAction("Install update", Icons.Outlined.SystemUpdate) {
+            vm.install { context.startActivity(it) }
+        }
+        candidate == null -> PrimaryAction(if (vm.error == null) "Check for updates" else "Try again",
+            Icons.Outlined.Refresh) { vm.check() }
+        !inSheet -> PrimaryAction("Review update", Icons.Outlined.Description) { vm.prompt = true }
+        else -> PrimaryAction(if (vm.error == null) "Download update" else "Retry download",
+            Icons.Outlined.Download) { vm.download() }
+    }
+    if (candidate != null && !busy && percent == null) {
+        if (!inSheet && vm.ready) TextButton(onClick = { vm.prompt = true }) { Text("What’s new") }
+        if (!inSheet || vm.error != null) TextButton(onClick = { vm.check() }) { Text("Check again") }
+    }
+    if (!inSheet) vm.snapshot?.let {
+        Caption("Last checked ${DateUtils.getRelativeTimeSpanString(it.checked, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)}")
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun AppUpdatesSubScreen(onBack: () -> Unit, onNightly: () -> Unit) {
+internal fun AppUpdatesSubScreen(onBack: () -> Unit) {
     val vm = LocalUpdates.current
     val prefs = vm.preferences
+    val context = LocalContext.current
+    val mode = LocalLinkOpenMode.current
     var choosing by rememberSaveable { mutableStateOf(false) }
     SettingsPage("App updates", onBack) {
         Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainer) {
-            Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Icon(Icons.Outlined.SystemUpdate, null, tint = MaterialTheme.colorScheme.primary)
-                Text("Installed · ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
-                    style = MaterialTheme.typography.labelLarge)
-                if (BuildConfig.DEBUG) Text("Local Ice Dev builds are updated from Android Studio.")
-                else {
-                    UpdateStatus(vm)
-                    if (vm.snapshot?.update != null && vm.progress == null) {
-                        TextButton(onClick = { vm.check() }, enabled = !vm.checking) { Text("Check again") }
-                    }
-                    vm.snapshot?.let {
-                        Text("Last checked ${DateFormat.getDateTimeInstance().format(Date(it.checked))}",
-                            style = MaterialTheme.typography.bodySmall)
-                    }
-                }
+            Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                UpdateStatus(vm, inSheet = false)
             }
         }
-        if (!BuildConfig.DEBUG) {
-            SettingsSectionHeader("Update preferences")
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                SettingsToggleRow("Check on startup", "Check GitHub at most once every six hours",
-                    prefs.checkOnStartup, { vm.change { p -> p.copy(checkOnStartup = it) } }, groupedCardShape(0, 4))
-                if (!isNightly) SettingsNavRow(Icons.Outlined.Tune, "Release channel", prefs.selectedChannel().label,
-                    groupedCardShape(1, 4), { choosing = true })
-                SettingsToggleRow("Download automatically", "Android will ask before installing",
-                    prefs.automaticDownload, { vm.change { p -> p.copy(automaticDownload = it) } }, groupedCardShape(2, 4))
-                SettingsToggleRow("Wi-Fi only", "Use Wi-Fi for APK downloads",
-                    prefs.wifiOnly, { vm.change { p -> p.copy(wifiOnly = it) } }, groupedCardShape(3, 4))
-            }
+        SettingsSectionHeader("Update preferences")
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            SettingsNavRow(Icons.Outlined.Tune, "Release channel", prefs.selectedChannel().label,
+                groupedCardShape(0, 4), { choosing = true })
+            SettingsToggleRow("Check on startup", "Check GitHub at most once every six hours",
+                prefs.checkOnStartup, { vm.change { p -> p.copy(checkOnStartup = it) } }, groupedCardShape(1, 4),
+                icon = Icons.Outlined.Refresh)
+            SettingsToggleRow("Download automatically", "Ask before installing",
+                prefs.automaticDownload, { vm.change { p -> p.copy(automaticDownload = it) } }, groupedCardShape(2, 4),
+                icon = Icons.Outlined.Download)
+            SettingsToggleRow("Wi-Fi only", "Wait for Wi-Fi before downloading",
+                prefs.wifiOnly, { vm.change { p -> p.copy(wifiOnly = it) } }, groupedCardShape(3, 4),
+                icon = Icons.Outlined.Wifi)
         }
-        if (isNightly) Text("Nightly builds are scheduled at 00:00 UTC when dev has new commits.")
-        else {
-            SettingsSectionHeader("Development")
-            SettingsNavRow(Icons.Outlined.NightsStay, "Ice Nightly", "Try upcoming features alongside Ice",
-                groupedCardShape(0, 1), onNightly)
-        }
+        if (!BuildConfig.DEBUG) UpdateNotificationAccess()
+        SettingsSectionHeader("About updates")
+        SettingsNavRow(Icons.Outlined.History, "Release history", "Browse previous releases on GitHub",
+            groupedCardShape(0, 1), { openExternalUrl(context, "${AppLinks.GITHUB_REPO_URL}/releases", mode) })
     }
-    if (choosing) IceModalBottomSheet(onDismissRequest = { choosing = false }) {
+    if (choosing && !vm.prompt && vm.report == null) IceModalBottomSheet(onDismissRequest = { choosing = false }) {
+        var selected by rememberSaveable { mutableStateOf(prefs.selectedChannel()) }
         SheetContent {
             Text("Release channel", style = MaterialTheme.typography.headlineSmall)
-            Text("Switching channels never downgrades Ice.")
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Channel.entries.reversed().forEachIndexed { index, channel ->
-                    val selected = prefs.selectedChannel() == channel
-                    SettingsNavRow(Icons.Outlined.SystemUpdate, channel.label, channel.description,
-                        groupedCardShape(index, Channel.entries.size), {
-                            vm.change { it.copy(channel = channel.name) }
-                            choosing = false
-                        }, modifier = Modifier.semantics { this.selected = selected },
-                        trailing = { RadioButton(selected, onClick = null) })
+            Caption("Choose which updates you receive. Switching never downgrades Ice.")
+            Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Channel.entries.forEach { channel ->
+                    ChannelOption(channel, channel == selected) { selected = channel }
                 }
+            }
+            PrimaryAction("Done", Icons.Outlined.Check) {
+                vm.change { it.copy(channel = selected.name) }
+                choosing = false
             }
         }
     }
 }
 
 @Composable
-internal fun NightlySubScreen(onBack: () -> Unit) {
-    val vm = LocalUpdates.current
-    val context = LocalContext.current
-    val mode = LocalLinkOpenMode.current
-    LaunchedEffect(vm) { vm.loadPreview() }
-    SettingsPage("Ice Nightly", onBack) {
-        Text("Try the latest changes from dev. Builds are scheduled at 00:00 UTC when new commits are available.")
-        Text("Nightly installs alongside Ice with its own data and updates. Experimental features may be unstable.")
-        val preview = vm.preview
-        if (preview != null) {
-            ReleaseDetails(preview)
-            PrimaryAction("Download Ice Nightly") { openExternalUrl(context, preview.url, mode) }
-        } else if (vm.previewError == null) LinearProgressIndicator(Modifier.fillMaxWidth())
-        vm.previewError?.let {
-            Text(it, color = MaterialTheme.colorScheme.error)
-            TextButton(onClick = vm::loadPreview) { Text("Retry") }
+private fun ChannelOption(channel: Channel, selected: Boolean, choose: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val haptics = LocalIceHaptics.current
+    val source = remember { MutableInteractionSource() }
+    val background by animateColorAsState(if (selected) colors.primaryContainer else colors.surfaceContainerHigh,
+        IceMotion.fastEffects(LocalIceMotionConfig.current), label = "channelTone")
+    Surface(shape = MaterialTheme.shapes.extraLarge, color = background,
+        contentColor = if (selected) colors.onPrimaryContainer else colors.onSurface,
+        modifier = Modifier.fillMaxWidth().expressivePress(source)) {
+        Row(Modifier.selectable(selected, interactionSource = source, indication = ripple(), role = Role.RadioButton) {
+            haptics.tick()
+            choose()
+        }.padding(20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(if (channel == Channel.RELEASE) Icons.Outlined.Verified else Icons.Outlined.Science, null)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(channel.label, style = MaterialTheme.typography.titleMedium)
+                Text(channel.description, style = MaterialTheme.typography.bodyMedium)
+            }
+            RadioButton(selected, onClick = null)
         }
-        SettingsNavRow(Icons.Outlined.Code, "View on GitHub", "Release notes and SHA-256 checksum",
-            groupedCardShape(0, 1), { openExternalUrl(context, "${AppLinks.GITHUB_REPO_URL}/releases/tag/nightly", mode) })
     }
 }
 
 @Composable
-internal fun DiagnosticsSubScreen(onBack: () -> Unit) {
-    val vm = LocalUpdates.current
+private fun UpdateNotificationAccess() {
     val context = LocalContext.current
-    val mode = LocalLinkOpenMode.current
-    SettingsPage("Diagnostics", onBack) {
-        SettingsToggleRow("Save crash reports locally", "Keep up to five reports for seven days. Nothing is sent automatically.",
-            vm.preferences.saveCrashes, { vm.change { p -> p.copy(saveCrashes = it) } }, groupedCardShape(0, 1))
-        SettingsSectionHeader("Previous crash reports")
-        if (vm.reports.isEmpty()) Text("No saved reports")
-        else {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                vm.reports.forEachIndexed { i, item ->
-                    SettingsNavRow(Icons.Outlined.BugReport, item.text.lineSequence().first().substringAfterLast('.'),
-                        DateFormat.getDateTimeInstance().format(Date(item.time)), groupedCardShape(i, vm.reports.size),
-                        { vm.report = item })
-                }
-            }
-            TextButton(onClick = vm::clearReports) { Text("Clear crash reports") }
-        }
-        SettingsNavRow(Icons.Outlined.Code, "Report a bug", "Open an issue on GitHub", groupedCardShape(0, 1),
-            { openExternalUrl(context, "${AppLinks.GITHUB_ISSUES_URL}/new/choose", mode) })
+    val notifications = remember(context) { UpdateNotifications(context) }
+    var enabled by remember { mutableStateOf(notifications.enabled()) }
+    var requested by rememberSaveable { mutableStateOf(false) }
+    LifecycleResumeEffect(context) {
+        enabled = notifications.enabled()
+        onPauseOrDispose {}
     }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        enabled = notifications.enabled()
+    }
+    if (!enabled) SettingsNavRow(Icons.Outlined.NotificationsOff, "Update notifications are off",
+        "Enable progress and ready-to-install alerts. Downloads still work here.", groupedCardShape(0, 1), {
+            if (!requested && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                requested = true
+                permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+            }
+        })
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun StartupSheets(mode: LinkOpenMode) {
     val vm = LocalUpdates.current
-    val context = LocalContext.current
     val report = vm.report
     if (report != null) {
         IceModalBottomSheet(onDismissRequest = { vm.report = null }) {
-            SheetContent {
-                Text("Ice closed unexpectedly", style = MaterialTheme.typography.headlineSmall)
-                Text("Review the report before opening a public GitHub issue. The full report will be copied for pasting if it’s too long.")
-                Text(report.text, style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.heightIn(max = 240.dp).verticalScroll(rememberScrollState()))
-                fun copy() {
-                    context.getSystemService(ClipboardManager::class.java)
-                        ?.setPrimaryClip(ClipData.newPlainText("Ice crash report", report.text))
-                }
-                PrimaryAction("Copy & report on GitHub") {
-                    copy()
-                    openExternalUrl(context, report.issueUrl(), mode)
-                }
-                TextButton(onClick = { copy() }) { Text("Copy report") }
-                TextButton(onClick = { vm.report = null }) { Text("Dismiss") }
-            }
+            CrashReportSheet(report, mode)
         }
-    } else if (vm.prompt) {
-        IceModalBottomSheet(onDismissRequest = { vm.prompt = false }) {
-            SheetContent {
-                UpdateStatus(vm)
-                TextButton(onClick = { vm.prompt = false }) { Text("Later") }
-                TextButton(onClick = vm::skip) { Text("Skip this version") }
+    } else if (vm.prompt && !BuildConfig.DEBUG) {
+        CompositionLocalProvider(LocalLinkOpenMode provides mode) {
+            IceModalBottomSheet(onDismissRequest = { vm.prompt = false }) {
+                SheetContent {
+                    UpdateStatus(vm, inSheet = true)
+                    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                        TextButton(onClick = { vm.prompt = false }) {
+                            Text(if (vm.progress == null) "Later" else "Continue in app")
+                        }
+                        if (vm.snapshot?.update != null && vm.progress == null && !vm.installing) {
+                            TextButton(onClick = vm::skip) { Text("Skip version") }
+                        }
+                    }
+                }
             }
         }
     }

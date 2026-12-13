@@ -5,6 +5,7 @@ You can help without building the app. Reproduce an [open issue](https://github.
 ## Pick the right place
 
 - **Question or bug?** Start with [support](SUPPORT.md). For a security concern, use the [private reporting process](SECURITY.md).
+- **Update or crash issue?** Include the installed version, Release or Pre-release preference and failed step. For a crash, review **Settings → Diagnostics** and use the prefilled issue draft.
 - **New feature?** [Describe the problem](https://github.com/sidd-exe/Ice/issues/new/choose) before a large change. Include an example of how you would use it between contests.
 - **Ready to contribute?** Check the [roadmap](ROADMAP.md) and existing PRs. Leave a comment on the issue to coordinate. Maintainers can assign a milestone.
 

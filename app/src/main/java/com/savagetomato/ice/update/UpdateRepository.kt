@@ -1,6 +1,7 @@
 package com.savagetomato.ice.update
 
 import android.content.Context
+import android.util.AtomicFile
 import com.savagetomato.ice.BuildConfig
 import com.savagetomato.ice.di.EnglishClient
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -23,14 +24,6 @@ private interface ReleasesApi {
     @Headers("Cache-Control: no-cache")
     @GET("repos/sidd-exe/Ice/releases?per_page=100")
     suspend fun releases(@Query("page") page: Int): List<Release>
-
-    @Headers("Cache-Control: no-cache")
-    @GET("repos/sidd-exe/Ice/releases/tags/nightly")
-    suspend fun nightly(): Release
-
-    @Headers("Cache-Control: no-cache")
-    @GET("https://github.com/sidd-exe/Ice/releases/download/nightly/nightly.json")
-    suspend fun metadata(): Nightly
 }
 
 @Serializable
@@ -47,7 +40,7 @@ internal class UpdateRepository @Inject constructor(
             .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
             .build().create(ReleasesApi::class.java)
     }
-    private val cache get() = File(context.cacheDir, "update.json")
+    private val cache by lazy { AtomicFile(File(context.noBackupFilesDir, "release-check.json")) }
     private val skipped get() = File(context.noBackupFilesDir, "skipped-update")
 
     suspend fun skip(update: Update) = withContext(Dispatchers.IO) { skipped.writeText(update.hash) }
@@ -56,27 +49,37 @@ internal class UpdateRepository @Inject constructor(
         skipped.exists() && skipped.readText() == update.hash
     }
 
-    suspend fun nightly() = withContext(Dispatchers.IO) { api.nightly().update(api.metadata()) }
+    private fun key(channel: Channel) = "${BuildConfig.VERSION_CODE}:$channel"
+
+    // Keep the last candidate available for notification taps, even offline or with checks disabled.
+    suspend fun cached(channel: Channel): Snapshot? = withContext(Dispatchers.IO) {
+        runCatching { json.decodeFromString<Snapshot>(cache.readFully().decodeToString()) }
+            .getOrNull()?.takeIf { it.key == key(channel) }
+    }
 
     suspend fun check(channel: Channel, manual: Boolean): Snapshot = withContext(Dispatchers.IO) {
-        val key = "${BuildConfig.VERSION_CODE}:$channel"
         val now = System.currentTimeMillis()
         if (!manual) {
-            val saved = runCatching { json.decodeFromString<Snapshot>(cache.readText()) }.getOrNull()
-            if (saved?.key == key && now - saved.checked in 0 until 6 * 3600_000L) return@withContext saved
+            val saved = cached(channel)
+            if (saved != null && now - saved.checked in 0 until 6 * 3600_000L) return@withContext saved
         }
-        val update = if (isNightly) {
-            nightly().takeIf { it.code!! > BuildConfig.VERSION_CODE }
-        } else {
-            val installed = requireNotNull(Version.parse(BuildConfig.VERSION_NAME))
-            var page = 1
-            var candidate: Release?
-            do {
-                val releases = api.releases(page++)
-                candidate = releases.newest(channel, installed)
-            } while (candidate == null && releases.size == 100)
-            candidate?.update()
+        val installed = requireNotNull(Version.parse(BuildConfig.VERSION_NAME))
+        var page = 1
+        var candidate: Release?
+        do {
+            val releases = api.releases(page++)
+            candidate = releases.newest(channel, installed)
+        } while (candidate == null && releases.size == 100)
+        val update = candidate?.update()
+        val snapshot = Snapshot(key(channel), now, update)
+        val output = cache.startWrite()
+        try {
+            output.write(json.encodeToString(snapshot).encodeToByteArray())
+            cache.finishWrite(output)
+        } catch (e: Exception) {
+            cache.failWrite(output)
+            throw e
         }
-        Snapshot(key, now, update).also { cache.writeText(json.encodeToString(it)) }
+        snapshot
     }
 }

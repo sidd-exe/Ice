@@ -23,6 +23,8 @@ flowchart LR
 
 ## Construction and lifetimes
 
+The [app update and diagnostics flow](DATA_FLOW.md#updates-and-diagnostics) belongs to the activity, so Settings and startup sheets observe the same state. WorkManager owns APK downloads across navigation and process changes. Neither release metadata nor private crash reports are stored in the judge database.
+
 ```mermaid
 flowchart TD
     App[IceApplication] --> Graph[Hilt application graph]
