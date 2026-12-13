@@ -332,7 +332,7 @@ class SettingsDataStore(private val context: Context) {
     }
 
     private fun updatePreferences(prefs: Preferences): UpdatePreferences =
-        prefs[Keys.UPDATES]?.let { runCatching { Json.decodeFromString<UpdatePreferences>(it) }.getOrNull() }
+        prefs[Keys.UPDATES]?.let { runCatching { Json.decodeFromString<UpdatePreferences>(it).migrated() }.getOrNull() }
             ?: UpdatePreferences()
 
     suspend fun changeUpdates(change: (UpdatePreferences) -> UpdatePreferences) {

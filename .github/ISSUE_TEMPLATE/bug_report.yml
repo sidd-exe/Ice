@@ -41,7 +41,7 @@ body:
     id: distribution
     attributes:
       label: Build source and channel
-      placeholder: "Example: GitHub APK, Ice Nightly, or local Ice Dev; Stable / RC / Beta / Alpha / Nightly."
+      placeholder: "Example: GitHub APK, Release or Pre-release; or local Ice Dev. Include the version and build number."
   - type: textarea
     id: frequency
     attributes:

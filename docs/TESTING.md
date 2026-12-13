@@ -19,7 +19,7 @@ For a focused run while developing:
 | Notifications | `NotificationDeliveryTest`, `NotificationScheduleTest`, `PracticeReminderLogicTest` | Deny permission, change time zone, then restore permission and set a future bell. |
 | Dashboard and widgets | `DashboardViewModelTest`, `PlatformInsightsCalculatorTest`, `WidgetHeatmapTest` | Compare a platform card and widget after syncing. |
 | Preferences and themes | `SettingsBackupTest`, `SpotlightPaletteTest` | Export, change palette, restore and relaunch. |
-| Updates and diagnostics | `UpdateTest`, `SettingsBackupTest` | With signed builds check channel changes, skipped versions, interrupted Wi-Fi, denial and retry of install permission, and side-by-side Nightly. Review a test crash on next launch, dismiss, reopen Diagnostics and verify the issue draft without submitting. |
+| Updates and diagnostics | `UpdateTest`, `SettingsBackupTest` | On signed builds, switch Release/Pre-release, expand notes, skip a version, interrupt Wi-Fi, cancel, retry, deny notifications and verify progress in-app. Tap a completion notification after process death, deny then allow installer access. Check that a crash sheet takes priority; inspect, dismiss, copy and delete a report and verify the GitHub draft without submitting. |
 
 For new tests, use a fixed date, explicit time zone and seeded random source where relevant. Test the observable outcome, including empty and failure cases. Avoid live judge requests and real user data.
 

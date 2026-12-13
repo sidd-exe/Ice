@@ -4,7 +4,11 @@
 
 Separate three questions when debugging an alert: **was it requested, was it still valid when work ran, and did Android display it?** A scheduled request can legitimately produce no notification.
 
-## Six alert types
+## App updates
+
+[UpdateNotifications](../app/src/main/java/com/savagetomato/ice/update/UpdateNotifications.kt) uses `ice_app_updates` for available, downloading, verifying, ready and failed states. Progress is silent and cancellable. A tap opens the update sheet, never an unattended install. If permission or the channel is disabled, progress and recovery actions remain in **Settings → App updates**. This flow runs independently of contest and practice schedules.
+
+## Six scheduled alert types
 
 | Alert | Policy at delivery | Android channel |
 | --- | --- | --- |

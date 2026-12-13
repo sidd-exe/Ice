@@ -230,9 +230,6 @@ fun AboutSubScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    if (BuildConfig.BUILT_AT.isNotEmpty()) {
-                        Text("Built ${BuildConfig.BUILT_AT}", style = MaterialTheme.typography.bodySmall)
-                    }
                 }
                 Surface(
                     shape = CircleShape,
@@ -252,12 +249,6 @@ fun AboutSubScreen(
         SettingsSectionHeader(title = "Open Source & Community")
 
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            if (BuildConfig.BUILD_TYPE == "nightly") {
-                val sha = BuildConfig.VERSION_NAME.substringAfter('+')
-                SettingsNavRow(Icons.Outlined.Code, "Source commit", sha, groupedCardShape(0, 1), {
-                    openExternalUrl(context, "${AppLinks.GITHUB_REPO_URL}/commit/$sha", linkOpenMode)
-                })
-            }
             SettingsNavRow(
                 icon = Icons.Outlined.Code,
                 title = "Source Code",

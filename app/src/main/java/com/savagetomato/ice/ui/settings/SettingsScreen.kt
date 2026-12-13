@@ -163,12 +163,8 @@ fun SettingsTabHost(
                 }
                 composable(IceRoutes.SETTINGS_UPDATES) {
                     AppUpdatesSubScreen(
-                        onBack = { navController.popBackStack() },
-                        onNightly = { navController.navigate(IceRoutes.SETTINGS_NIGHTLY) { launchSingleTop = true } }
+                        onBack = { navController.popBackStack() }
                     )
-                }
-                composable(IceRoutes.SETTINGS_NIGHTLY) {
-                    NightlySubScreen { navController.popBackStack() }
                 }
                 composable(IceRoutes.SETTINGS_DIAGNOSTICS) {
                     DiagnosticsSubScreen { navController.popBackStack() }
@@ -294,7 +290,7 @@ private fun SettingsHubContent(
         Spacer(modifier = Modifier.height(8.dp))
 
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            SettingsNavRow(Icons.Outlined.SystemUpdate, "App updates", "Release channel, downloads & Nightly",
+            SettingsNavRow(Icons.Outlined.SystemUpdate, "App updates", "Release channel & downloads",
                 groupedCardShape(0, 3), { onOpenRoute(IceRoutes.SETTINGS_UPDATES) })
             SettingsNavRow(Icons.Outlined.BugReport, "Diagnostics", "Local crash reports & bug reporting",
                 groupedCardShape(1, 3), { onOpenRoute(IceRoutes.SETTINGS_DIAGNOSTICS) })

@@ -1,5 +1,5 @@
 name: Crash report
-description: Report an unexpected exit from Ice or Ice Nightly
+description: Report an unexpected exit from Ice
 title: "[Crash] "
 labels: ["type: bug"]
 body:
@@ -15,7 +15,7 @@ body:
     id: environment
     attributes:
       label: Version, build source and device
-      description: Include the app version/build, Ice or Ice Nightly or Ice Dev, device/emulator model and Android version if not already in the report.
+      description: Include the app version/build, Ice or Ice Dev, device/emulator model and Android version if not already in the report.
   - type: textarea
     id: frequency
     attributes:

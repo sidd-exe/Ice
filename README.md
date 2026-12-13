@@ -63,19 +63,13 @@ Choose a palette or match your wallpaper. Adjust motion, haptics and navigation 
 2. Expand **Assets**, download the `.apk` and open it to install or update. If prompted, allow installation from your browser or file manager.
 3. Go to **Settings → Accounts** and add a public Codeforces or AtCoder handle. No judge password required.
 
-**Settings → App updates** checks GitHub on startup and lets you choose Stable, Release candidate, Beta or Alpha. Each channel includes more stable releases, and changing channels never downgrades Ice. Automatic APK downloads are optional. Tap **Install update** and confirm in Android. If asked, allow installs from Ice and tap **Install update** again.
+Open **Settings → App updates → Release channel**. Choose **Release** for regular releases only, or **Pre-release** to also get early builds. Ice uses GitHub’s pre-release flag. Switching channels never downgrades your app. Alpha, beta and RC are version labels, not separate settings.
 
-### Try Ice Nightly
-
-[Download Ice Nightly](https://github.com/sidd-exe/Ice/releases/tag/nightly) · [Nightly workflow](https://github.com/sidd-exe/Ice/actions/workflows/nightly.yml)
-
-Open **Settings → App updates → Ice Nightly** or download `Ice-Nightly-YYYYMMDD-<commit>.apk` from the link above. Open that APK to install it. Nightly (`com.savagetomato.ice.nightly`) runs alongside Ice with separate settings, history and updates. It may contain unfinished features. To leave Nightly, open the regular Ice app and uninstall Nightly if desired.
-
-At **00:00 UTC** each day, GitHub Actions checks `dev`. Only new commits since the last published build trigger a scheduled build. The date and commit in versions like `0.0.4-nightly.20261213+a0965e3` identify the source. The first download becomes available after maintainers [configure signing](docs/RELEASING.md#nightly-signing) and publish a build.
+Ice checks on startup by default. Tap **Review update** to read what’s new. Choose **Download update**, **Later** or **Skip version**. Automatic downloads are optional; Wi-Fi only is on by default. You can close the sheet while a download runs. Tap the notification or return to **App updates** to track progress, cancel or retry. Tap **Install update** and confirm in Android. If prompted, allow installs from Ice and tap **Install update** again. [Troubleshooting](SUPPORT.md#app-updates).
 
 ### Report a crash
 
-If Ice closes unexpectedly, reopen it to review the saved report, or go to **Settings → Diagnostics**. **Copy & report on GitHub** opens a public issue draft. Paste the clipboard contents into the report field if the trace is too long. Add reproduction steps and review before submitting. [Privacy details](PRIVACY.md).
+If Ice closes unexpectedly, reopen it to review the saved report, or go to **Settings → Diagnostics**. Expand **View technical details** to review the trace. Copy, delete or dismiss the report, or choose **Copy & report on GitHub** to open a public issue draft. Paste the clipboard contents into the report field if the trace is too long. Add reproduction steps and review before submitting. [Privacy details](PRIVACY.md).
 
 ## Build with us
 

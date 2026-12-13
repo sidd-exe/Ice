@@ -63,6 +63,11 @@ internal object CrashReports {
         }
     }
 
+    suspend fun delete(context: Context, item: CrashReport) = withContext(Dispatchers.IO) {
+        val file = File(directory(context), "${item.time}.txt")
+        !file.exists() || file.delete()
+    }
+
     suspend fun load(context: Context, clear: Boolean = false) = withContext(Dispatchers.IO) {
         val cutoff = System.currentTimeMillis() - 7 * 86400_000L
         directory(context).listFiles().orEmpty().sortedByDescending { it.name }.mapIndexedNotNull { i, file ->

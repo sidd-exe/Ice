@@ -6,6 +6,8 @@ import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.net.Network
+import android.os.storage.StorageManager
 import androidx.core.content.FileProvider
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
@@ -18,28 +20,52 @@ import com.savagetomato.ice.domain.util.runSuspendCatching
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
+import java.io.IOException
+import java.io.EOFException
 import java.security.MessageDigest
+import java.util.concurrent.TimeUnit
 
-internal fun Context.onWifi(): Boolean {
-    val manager = getSystemService(ConnectivityManager::class.java) ?: return false
-    return manager.getNetworkCapabilities(manager.activeNetwork)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
+private fun Context.activeWifi(): Network? {
+    val manager = getSystemService(ConnectivityManager::class.java) ?: return null
+    return manager.activeNetwork?.takeIf {
+        manager.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
+    }
 }
 
 internal fun Context.updateFile(hash: String) = File(cacheDir, "updates/$hash.apk")
 
+internal const val DOWNLOAD = "ice-apk-download"
+internal const val DOWNLOAD_ERROR = "download-error"
+private class DownloadRejected(message: String) : Exception(message)
+
+internal fun downloadFailure(error: Throwable, attempt: Int): String? = when {
+    error is DownloadRejected -> error.message
+    error is IOException && error.message?.contains("ENOSPC") == true -> "Not enough space. Free some storage and try again."
+    error is javax.net.ssl.SSLException -> "Secure connection failed. Check your network and device clock."
+    error is IOException && attempt < 2 -> null // Retry transient transport failures with WorkManager backoff.
+    error is IOException -> "Download interrupted. Check your connection and free space, then retry."
+    error is IllegalArgumentException -> "APK verification failed. Check for updates before downloading again."
+    else -> "Couldn’t save the update. Check available storage and retry."
+}
+
 internal fun validUpgrade(
     packageName: String, version: String, code: Long, signers: Set<String>,
-    expectedVersion: String, expectedCode: Int, installedCode: Long, installedSigners: Set<String>
+    expectedVersion: String, installedCode: Long, installedSigners: Set<String>
 ) = packageName == BuildConfig.APPLICATION_ID && version == expectedVersion &&
-    code > installedCode && (expectedCode == 0 || expectedCode.toLong() == code) &&
+    code > installedCode &&
     installedSigners.isNotEmpty() && installedSigners == signers
 
-internal fun Context.verifiedIntent(file: File, hash: String, version: String, code: Int): Intent {
+internal fun Context.verifiedIntent(file: File, hash: String, version: String): Intent {
     val digest = MessageDigest.getInstance("SHA-256")
     file.inputStream().use { input ->
         val buffer = ByteArray(65536)
@@ -56,7 +82,7 @@ internal fun Context.verifiedIntent(file: File, hash: String, version: String, c
     fun PackageInfo.signers() =
         requireNotNull(signingInfo).apkContentsSigners.map { it.toCharsString() }.toSet()
     require(validUpgrade(apk.packageName, apk.versionName.orEmpty(), apk.longVersionCode, apk.signers(),
-        version, code, installed.longVersionCode, installed.signers()))
+        version, installed.longVersionCode, installed.signers()))
     return Intent(Intent.ACTION_VIEW).apply {
         setDataAndType(FileProvider.getUriForFile(this@verifiedIntent, "$packageName.updates", file),
             "application/vnd.android.package-archive")
@@ -71,52 +97,105 @@ class UpdateDownloadWorker @AssistedInject constructor(
     @EnglishClient private val client: OkHttpClient,
     private val settings: SettingsDataStore
 ) : CoroutineWorker(context, params) {
+    private val notifications = UpdateNotifications(applicationContext)
+
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         val hash = inputData.getString("hash") ?: return@withContext Result.failure()
+        val version = inputData.getString("version") ?: return@withContext Result.failure()
+        val size = inputData.getLong("size", 0)
+        if (BuildConfig.DEBUG || !hash.matches(Regex("[0-9a-f]{64}")) || Version.parse(version) == null ||
+            size !in 1..256L * 1024 * 1024 || inputData.getInt("installed", -1) != BuildConfig.VERSION_CODE
+        ) return@withContext Result.failure()
         val file = applicationContext.updateFile(hash)
         val partial = File(file.parentFile, "$id.apk")
         try {
             runSuspendCatching {
                 val prefs = settings.getSettings().updates
-                require(!BuildConfig.DEBUG && (isNightly || prefs.selectedChannel().name == inputData.getString("channel")))
-                require(!inputData.getBoolean("automatic", false) || prefs.automaticDownload)
-                val wifiOnly = prefs.wifiOnly
-                if (wifiOnly && !applicationContext.onWifi()) return@withContext Result.retry()
-                val size = inputData.getLong("size", 0)
-                val request = Request.Builder().url(requireNotNull(inputData.getString("url"))).build()
+                if (prefs.selectedChannel().name != inputData.getString("channel") ||
+                    inputData.getBoolean("automatic", false) && !prefs.automaticDownload
+                ) return@withContext Result.failure()
+                val wifi = if (prefs.wifiOnly) applicationContext.activeWifi() ?: return@withContext Result.retry() else null
                 partial.parentFile!!.mkdirs()
-                client.newBuilder().cache(null).build().newCall(request).execute().use { response ->
-                    require(response.isSuccessful)
-                    response.body.byteStream().use { input ->
-                        partial.outputStream().use { output ->
-                            val buffer = ByteArray(65536)
-                            var total = 0L
-                            var progress = -1
-                            while (true) {
-                                ensureActive()
-                                val count = input.read(buffer)
-                                if (count < 0) break
-                                total += count
-                                require(total <= size)
-                                output.write(buffer, 0, count)
-                                val percent = (100 * total / size).toInt()
-                                if (percent != progress) {
-                                    if (wifiOnly && !applicationContext.onWifi()) return@withContext Result.retry()
-                                    progress = percent
-                                    setProgress(workDataOf("percent" to percent))
-                                }
-                            }
-                            require(total == size)
-                        }
-                    }
+                partial.delete()
+                val storage = applicationContext.getSystemService(StorageManager::class.java)
+                if (storage != null && storage.getAllocatableBytes(storage.getUuidForPath(applicationContext.cacheDir)) < size) {
+                    throw DownloadRejected("Not enough space. Free some storage and try again.")
                 }
-                applicationContext.verifiedIntent(partial, hash, inputData.getString("version")!!, inputData.getInt("code", 0))
+                notifications.clear()
+                transfer(partial, version, size, wifi)
+                applicationContext.verifiedIntent(partial, hash, version)
                 ensureActive()
                 check(partial.renameTo(file))
+                notifications.ready(version)
                 Result.success()
-            }.getOrElse { Result.failure() }
+            }.getOrElse { failure ->
+                ensureActive()
+                val message = downloadFailure(failure, runAttemptCount)
+                if (message == null) {
+                    notifications.retry(version)
+                    Result.retry()
+                } else {
+                    notifications.failed(message)
+                    Result.failure(workDataOf(DOWNLOAD_ERROR to message))
+                }
+            }
         } finally {
             partial.delete()
+            notifications.stop(id)
+        }
+    }
+
+    private suspend fun transfer(partial: File, version: String, size: Long, wifi: Network?) = coroutineScope {
+        val request = Request.Builder().url(apkUrl(version)).build()
+        val call = client.newBuilder().cache(null).followSslRedirects(false)
+            // Keep redirects and reconnects on the same Wi-Fi network if mobile data takes over.
+            .apply { if (wifi != null) socketFactory(wifi.socketFactory) }
+            .callTimeout(7, TimeUnit.MINUTES).build().newCall(request)
+        // Interrupt blocking reads as soon as WorkManager stops this job.
+        val cancellation = launch(start = CoroutineStart.UNDISPATCHED) {
+            try { awaitCancellation() } finally { call.cancel() }
+        }
+        try {
+            notifications.progress(id, version, 0)
+            call.execute().use { response ->
+                when (response.code) {
+                    200 -> Unit
+                    408, 429, in 500..599 -> throw IOException("HTTP ${response.code}")
+                    404, 410 -> throw DownloadRejected("This APK is no longer available. Check for updates again.")
+                    else -> throw DownloadRejected("GitHub declined the download (${response.code}). Try again later.")
+                }
+                val length = response.body.contentLength()
+                require(length < 0 || length == size)
+                partial.outputStream().buffered().use { output ->
+                    val input = response.body.byteStream()
+                    val buffer = ByteArray(65536)
+                    var total = 0L
+                    var progress = -1
+                    var notified = 0L
+                    while (true) {
+                        currentCoroutineContext().ensureActive()
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        require(total <= size)
+                        output.write(buffer, 0, count)
+                        val percent = (100 * total / size).toInt()
+                        if (percent != progress) {
+                            if (wifi != null && applicationContext.activeWifi() != wifi) throw IOException("Wi-Fi disconnected")
+                            progress = percent
+                            setProgress(workDataOf("percent" to percent, "bytes" to total))
+                            val now = android.os.SystemClock.elapsedRealtime()
+                            if (now - notified >= 750 || percent == 100) {
+                                notifications.progress(id, version, percent)
+                                notified = now
+                            }
+                        }
+                    }
+                    if (total != size) throw EOFException()
+                }
+            }
+        } finally {
+            cancellation.cancel()
         }
     }
 }
