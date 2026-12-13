@@ -31,5 +31,8 @@ jobs:
           git switch -c "release/$TAG"
           git commit -m "chore(release): prepare $TAG" -- app/build.gradle.kts CHANGELOG.md
           git push origin "HEAD:refs/heads/release/$TAG"
+          body="$RUNNER_TEMP/release-pr.md"
+          printf 'Prepare Ice `%s`.\n\n' "$TAG" > "$body"
+          cat .github/PULL_REQUEST_TEMPLATE/release.md >> "$body"
           gh pr create --base main --head "release/$TAG" --title "Prepare Ice $TAG" \
-            --body "Review version and notes. After merging, push $TAG on the merged main commit."
+            --body-file "$body"

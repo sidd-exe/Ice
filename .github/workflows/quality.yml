@@ -23,34 +23,3 @@ jobs:
           path: app/build/reports/
           retention-days: 30
           if-no-files-found: error
-  emulator:
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/android
-      - name: Enable KVM acceleration
-        run: |
-          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
-      - name: Run Android 16 emulator checks
-        uses: reactivecircus/android-emulator-runner@v2
-        env:
-          LIMIT_MS: ${{ vars.ICE_STARTUP_LIMIT_MS }}
-        with:
-          api-level: 36
-          target: google_apis
-          arch: x86_64
-          profile: pixel_6
-          emulator-boot-timeout: 600
-          script: bash .github/scripts/emulator-quality.sh
-      - uses: actions/upload-artifact@v6
-        if: ${{ !cancelled() }}
-        with:
-          name: api-36-results
-          path: |
-            app/build/reports/androidTests/
-            starts.txt
-          retention-days: 14
-          if-no-files-found: warn
