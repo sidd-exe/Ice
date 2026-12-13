@@ -9,7 +9,7 @@
 | [Android CI](../.github/workflows/android-ci.yml) | Any branch push, PR or manual dispatch | `verify` compiles Kotlin and runs JVM tests. |
 | [Android quality](../.github/workflows/quality.yml) | Monday 04:23 UTC on the default branch, or manually | Debug lint, JVM tests and unit-test coverage; no hosted emulator job |
 | [Plan milestone](../.github/workflows/milestone.yml) | Manual, `main` only | Creates missing labels and a milestone for the supplied title and goal. An existing title is reused, even if closed. |
-| [Prepare release](../.github/workflows/release-prepare.yml) | Manual, `main` only | Tests the version bump and opens `release/<tag>` → `main` for review. |
+| [Prepare release](../.github/workflows/release-prepare.yml) | Manual, `main` only | Tests and pushes `release/<tag>`, then opens a PR to `main` or provides a manual link if Actions policy blocks PR creation. |
 | [Publish Ice](../.github/workflows/android-release.yml) | Push a `v*` tag | Validates the source, runs tests and release lint, then signs and publishes an APK with checksums. |
 
 ```mermaid
