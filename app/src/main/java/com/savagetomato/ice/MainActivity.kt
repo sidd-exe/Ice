@@ -23,6 +23,10 @@ import com.savagetomato.ice.ui.navigation.IceDestination
 import com.savagetomato.ice.ui.navigation.IceRoutes
 import com.savagetomato.ice.ui.practice.PracticeTabHost
 import com.savagetomato.ice.ui.settings.SettingsTabHost
+import com.savagetomato.ice.ui.settings.AppUpdatesViewModel
+import com.savagetomato.ice.ui.settings.LocalUpdates
+import com.savagetomato.ice.ui.settings.StartupSheets
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.savagetomato.ice.ui.theme.IceMotionConfig
 import com.savagetomato.ice.ui.theme.IceTheme
 import com.savagetomato.ice.ui.theme.LocalIceMotionConfig
@@ -65,10 +69,13 @@ class MainActivity : ComponentActivity() {
                 dynamicColor = settings.dynamicColor,
                 themePalette = settings.themePalette
             ) {
+                val updates: AppUpdatesViewModel = hiltViewModel()
                 CompositionLocalProvider(
+                    LocalUpdates provides updates,
                     LocalIceMotionConfig provides motionConfig,
                     LocalIceHaptics provides iceHaptics
                 ) {
+                    if (loadedSettings != null) StartupSheets(settings.linkOpenMode)
                     IceAppShell(
                         blurredNavBar = settings.blurredNavBar,
                         linkOpenMode = settings.linkOpenMode,

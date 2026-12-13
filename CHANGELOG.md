@@ -4,9 +4,16 @@ Notable changes to Ice, newest first. Inspired by [Keep a Changelog](https://kee
 
 ## Unreleased
 
+### Added
+
+- Check for GitHub updates, choose a release channel and download verified APKs in **Settings → App updates**.
+- Install Ice Nightly alongside Ice. Scheduled builds publish changes from `dev` at midnight UTC after checks pass.
+- Review local crash reports on reopening Ice or in **Settings → Diagnostics** and prepare a GitHub issue.
+
 ### Changed
 
 - Future releases publish a signed APK and SHA-256 checksum for direct installation. Previously published assets remain available.
+- Push and PR checks run tests without publishing Ice Dev APKs.
 - Android quality now uses an emulator runner to manage boot, migration testing and startup sampling in one session.
 - Added guides for first-time users, contributors and release maintainers.
 

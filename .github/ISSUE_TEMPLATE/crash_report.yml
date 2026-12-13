@@ -1,0 +1,21 @@
+name: Crash report
+description: Report an unexpected exit from Ice or Ice Nightly
+title: "[Crash] "
+labels: ["type: bug"]
+body:
+  - type: markdown
+    attributes:
+      value: Review the public report and remove private details before submitting.
+  - type: textarea
+    id: steps
+    attributes:
+      label: What were you doing before Ice closed?
+      placeholder: Include the screen, actions and whether it happens again.
+  - type: textarea
+    id: report
+    attributes:
+      label: Crash report
+      description: Paste the report from Settings → Diagnostics if it did not fit in the link.
+      render: text
+    validations:
+      required: true

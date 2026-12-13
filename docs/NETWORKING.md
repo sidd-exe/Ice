@@ -13,6 +13,8 @@
 
 ## Request path
 
+[UpdateRepository](../app/src/main/java/com/savagetomato/ice/update/UpdateRepository.kt) uses the English client independently of judge synchronization. Startup checks reuse a six-hour snapshot keyed by installed code and channel. Manual checks revalidate with GitHub. Nightly uses its own manifest and increasing Android code. [UpdateDownloadWorker](../app/src/main/java/com/savagetomato/ice/update/UpdateDownloadWorker.kt) streams the APK to private cache, verifies GitHub’s SHA-256 asset digest, package ID, version, increasing code and installed signer set. Ice repeats verification before granting the Android installer read access. First installation of the separate Nightly package uses the browser.
+
 [NetworkModule](../app/src/main/java/com/savagetomato/ice/di/NetworkModule.kt) builds an OkHttp client with a 20 MiB disk cache, then derives qualified clients. [LanguageInterceptors](../app/src/main/java/com/savagetomato/ice/data/remote/LanguageInterceptors.kt) sets English headers and adds `lang=en` to Codeforces requests. Retrofit uses the appropriate base URL and Kotlinx Serialization converter. The scraper uses the English client directly.
 
 ```mermaid

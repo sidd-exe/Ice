@@ -4,13 +4,16 @@
 
 **Release from a reviewed `main` commit.** A tag uses the workflow in that commit. Check that the intended publishing changes have reached `main` before tagging.
 
-## Debug signing
+## Nightly signing
 
-For updateable debug builds, set repository Actions secret `ICE_DEBUG_KEYSTORE_BASE64`
-to a dedicated Android debug keystore (alias `androiddebugkey`, both passwords
-`android`). Otherwise each fresh runner may use a different certificate and
-require uninstalling Ice Dev, which clears its data. Never use a release key here.
-Ice Dev has its own data; older debug installs under the production ID aren't migrated.
+1. Merge [Ice Nightly](../.github/workflows/nightly.yml) into `main` and make sure `dev` contains the Nightly build type. Protect both branches. The scheduled workflow runs from `main` and checks out a pinned `dev` commit in an unprivileged build job.
+2. Create a dedicated Android signing keystore for `com.savagetomato.ice.nightly`. Back it up offline. Never reuse production or debug keys. Configure a GitHub Actions environment named `nightly` restricted to the `main` branch. For unattended publication, allow deployments from that branch without manual approval.
+3. Set **environment** secrets `NIGHTLY_KEYSTORE_BASE64`, `NIGHTLY_KEYSTORE_PASSWORD`, `NIGHTLY_KEY_ALIAS` and `NIGHTLY_KEY_PASSWORD`. Use the PowerShell conversion below with the nightly keystore path. Allow the workflow to maintain the rolling `nightly` tag and mutable prerelease; keep production `v*` tags protected separately.
+4. Run **Ice Nightly** manually on `main` to bootstrap. Check the [nightly prerelease](https://github.com/sidd-exe/Ice/releases/tag/nightly), certificate, `SHA256SUMS.txt` and `nightly.json`. Rerun without **force** to check that unchanged source is skipped. Select **force** for an intentional rebuild.
+
+The daily 00:00 UTC check compares the full `dev` SHA to the last published lightweight `nightly` tag. GitHub may delay the start. Failed tests, builds or signing leave the prior release intact. After a publication interruption, inspect the assets and rerun on `main`. The workflow groups commit subjects since the previous tag. It uses UTC seconds since Unix timestamp `1700000000` for a separately increasing Android code, including same-day rebuilds. Keep the matching mapping from that workflow run for crash analysis.
+
+Local `debug` builds remain Ice Dev with their own data and no self-updates.
 
 ## One-time GitHub setup
 

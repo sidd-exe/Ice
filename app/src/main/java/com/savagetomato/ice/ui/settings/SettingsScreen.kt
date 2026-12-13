@@ -14,6 +14,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.BugReport
+import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Person
@@ -159,6 +161,18 @@ fun SettingsTabHost(
                         onClearCache = viewModel::clearCache
                     )
                 }
+                composable(IceRoutes.SETTINGS_UPDATES) {
+                    AppUpdatesSubScreen(
+                        onBack = { navController.popBackStack() },
+                        onNightly = { navController.navigate(IceRoutes.SETTINGS_NIGHTLY) { launchSingleTop = true } }
+                    )
+                }
+                composable(IceRoutes.SETTINGS_NIGHTLY) {
+                    NightlySubScreen { navController.popBackStack() }
+                }
+                composable(IceRoutes.SETTINGS_DIAGNOSTICS) {
+                    DiagnosticsSubScreen { navController.popBackStack() }
+                }
                 composable(IceRoutes.SETTINGS_ABOUT) {
                     AboutSubScreen(
                         onBack = { navController.popBackStack() },
@@ -280,11 +294,15 @@ private fun SettingsHubContent(
         Spacer(modifier = Modifier.height(8.dp))
 
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            SettingsNavRow(Icons.Outlined.SystemUpdate, "App updates", "Release channel, downloads & Nightly",
+                groupedCardShape(0, 3), { onOpenRoute(IceRoutes.SETTINGS_UPDATES) })
+            SettingsNavRow(Icons.Outlined.BugReport, "Diagnostics", "Local crash reports & bug reporting",
+                groupedCardShape(1, 3), { onOpenRoute(IceRoutes.SETTINGS_DIAGNOSTICS) })
             SettingsNavRow(
                 icon = Icons.Outlined.Info,
                 title = "About ice",
                 subtitle = "Version, source code, license & credits",
-                shape = groupedCardShape(index = 0, count = 1),
+                shape = groupedCardShape(index = 2, count = 3),
                 onClick = { onOpenRoute(IceRoutes.SETTINGS_ABOUT) }
             )
         }

@@ -31,6 +31,7 @@ import com.savagetomato.ice.domain.model.ThemeMode
 import com.savagetomato.ice.domain.model.ThemePalette
 import com.savagetomato.ice.domain.model.TimeFormatPreference
 import com.savagetomato.ice.domain.model.UserSettings
+import com.savagetomato.ice.domain.model.UpdatePreferences
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -95,6 +96,7 @@ class SettingsDataStore(private val context: Context) {
         val SYNC_MODE = stringPreferencesKey("sync_mode")
         val AUTO_SYNC_FREQUENCY_HOURS = longPreferencesKey("auto_sync_frequency_hours")
         val SYNC_WIFI_ONLY = booleanPreferencesKey("sync_wifi_only")
+        val UPDATES = stringPreferencesKey("update_preferences")
         val LAST_SYNCED_MILLIS = longPreferencesKey("last_synced_millis")
         val CONTESTS_SYNCED_MILLIS = longPreferencesKey("contests_synced_millis")
         val PROBLEM_MODELS_SYNCED_MILLIS = longPreferencesKey("problem_models_synced_millis")
@@ -159,6 +161,7 @@ class SettingsDataStore(private val context: Context) {
             syncMode = SyncMode.fromName(prefs[Keys.SYNC_MODE]),
             autoSyncFrequency = AutoSyncFrequency.fromHours(prefs[Keys.AUTO_SYNC_FREQUENCY_HOURS]),
             syncWifiOnly = prefs[Keys.SYNC_WIFI_ONLY] ?: false,
+            updates = updatePreferences(prefs),
             lastSyncedMillis = prefs[Keys.LAST_SYNCED_MILLIS],
             practiceQuestionCount = (prefs[IcePreferenceKeys.PRACTICE_QUESTION_COUNT] ?: 3).coerceIn(1, 10),
             practicePlatformScope = PracticePlatformScope.fromName(prefs[IcePreferenceKeys.PRACTICE_PLATFORM_SCOPE]),
@@ -328,6 +331,16 @@ class SettingsDataStore(private val context: Context) {
         }
     }
 
+    private fun updatePreferences(prefs: Preferences): UpdatePreferences =
+        prefs[Keys.UPDATES]?.let { runCatching { Json.decodeFromString<UpdatePreferences>(it) }.getOrNull() }
+            ?: UpdatePreferences()
+
+    suspend fun changeUpdates(change: (UpdatePreferences) -> UpdatePreferences) {
+        context.settingsDataStore.edit { prefs ->
+            prefs[Keys.UPDATES] = Json.encodeToString(change(updatePreferences(prefs)))
+        }
+    }
+
     suspend fun setSyncWifiOnly(wifiOnly: Boolean) {
         context.settingsDataStore.edit { prefs ->
             prefs[Keys.SYNC_WIFI_ONLY] = wifiOnly
@@ -368,6 +381,7 @@ class SettingsDataStore(private val context: Context) {
             prefs[Keys.SYNC_MODE] = restored.syncMode.name
             prefs[Keys.AUTO_SYNC_FREQUENCY_HOURS] = restored.autoSyncFrequency.hours
             prefs[Keys.SYNC_WIFI_ONLY] = restored.syncWifiOnly
+            prefs[Keys.UPDATES] = Json.encodeToString(restored.updates)
             // Motion & Haptics
             prefs[IcePreferenceKeys.HAPTIC_INTENSITY] = restored.hapticIntensity.name
             prefs[IcePreferenceKeys.EXPRESSIVE_ANIMATIONS_ENABLED] = restored.expressiveAnimationsEnabled

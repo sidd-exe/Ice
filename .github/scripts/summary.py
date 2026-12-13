@@ -1,7 +1,5 @@
 """Report actual Gradle outputs, including test failures, in the Actions summary."""
-import json
 import os
-import shutil
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -18,18 +16,3 @@ if suites:
           f"{failures + errors} failed, {skipped} skipped.\n")
 else:
     print("Unit test results unavailable.\n")
-
-metadata = build / "outputs/apk/debug/output-metadata.json"
-if metadata.exists() and os.environ.get("BUILD_APK") == "true":
-    apk, = json.loads(metadata.read_text())["elements"]
-    source = metadata.parent / apk["outputFile"]
-    target = Path("dist") / f"Ice-{apk['versionName']}-{sha}.apk"
-    target.parent.mkdir(exist_ok=True)
-    shutil.copyfile(source, target)
-    size = target.stat().st_size
-    print(f"**Ice Dev:** `{target.name}` · {size / 2**20:.2f} MiB ({size} bytes)  ")
-    baseline = os.environ.get("APK_BASELINE_BYTES", "")
-    if baseline.isdigit() and int(baseline) > 0:
-        print(f"Change from reference APK: {size / int(baseline) - 1:+.1%}  ")
-    print(f"Android 16+ · `{os.environ['SIGNING']}`  ")
-    print("Download and unzip the APK artifact below. Artifacts expire after 14 days.")
