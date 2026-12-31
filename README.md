@@ -6,21 +6,50 @@ A native Android companion for **Codeforces** and **AtCoder**. Build a practice 
 
 [Download APK](https://github.com/sidd-exe/Ice/releases) · [Developer handbook](docs/README.md) · [Changelog](CHANGELOG.md) · [Support](SUPPORT.md)
 
-## Run Ice
+## Get started
 
-On **Android 16+**, open a [release](https://github.com/sidd-exe/Ice/releases), expand **Assets** and install the APK. Add either public handle under **Settings → Accounts**. No judge password is required.
+1. On **Android 16+**, choose a [release](https://github.com/sidd-exe/Ice/releases), expand **Assets** and install the APK.
+2. Open **Settings → Accounts** and add your public Codeforces or AtCoder handle, or both. No judge password is required.
+3. Open **Practice** for today’s problems or tap the bell beside an upcoming round in **Contests**.
 
 <p>
-  <img src="docs/screenshots/dashboard.png" width="31%" alt="Dashboard with both judges’ ratings">
-  <img src="docs/screenshots/practice.png" width="31%" alt="Daily practice queue with three unsolved problems">
-  <img src="docs/screenshots/contests.png" width="31%" alt="Upcoming rounds with countdowns and reminder bells">
+  <a href="docs/screenshots/dashboard.png"><img src="docs/screenshots/dashboard.png" width="31%" alt="Dashboard with both judges’ ratings"></a>
+  <a href="docs/screenshots/practice.png"><img src="docs/screenshots/practice.png" width="31%" alt="Daily practice queue"></a>
+  <a href="docs/screenshots/contests.png"><img src="docs/screenshots/contests.png" width="31%" alt="Contest countdowns and reminder bells"></a>
 </p>
+
+<details>
+<summary><strong>Show 6 more screenshots</strong> · Problems, insights, widgets and settings</summary>
+
+**Problemset · Revisit · Insights**
+
+<p>
+  <a href="docs/screenshots/problemset.png"><img src="docs/screenshots/problemset.png" width="31%" alt="Codeforces rounds filtered by division"></a>
+  <a href="docs/screenshots/revisit.png"><img src="docs/screenshots/revisit.png" width="31%" alt="Saved problems grouped by contest"></a>
+  <a href="docs/screenshots/insights.png"><img src="docs/screenshots/insights.png" width="31%" alt="Monthly activity and rating changes"></a>
+</p>
+
+**Widgets · Appearance · Settings**
+
+<p>
+  <a href="docs/screenshots/widgets.jpg"><img src="docs/screenshots/widgets.jpg" width="31%" alt="Contest and activity widgets on the home screen"></a>
+  <a href="docs/screenshots/appearance.png"><img src="docs/screenshots/appearance.png" width="31%" alt="Color palette previews"></a>
+  <a href="docs/screenshots/settings.png"><img src="docs/screenshots/settings.png" width="31%" alt="Account, reminder and sync settings"></a>
+</p>
+
+</details>
+
+## Plan your practice
 
 - **Before a round**, check eligibility, set a reminder and put the next start time on your home screen.
 - **Between rounds**, let Smart Mix pick problems near your rating or filter past contests in Problemset.
 - **After a solve**, refresh your verdicts and use Revisit to keep tricky problems in rotation.
 
-## Run the checks
+Choose a palette in **Settings → Appearance** or match your wallpaper. For new builds, choose a release channel under **Settings → App updates**. [Update help](SUPPORT.md#app-updates)
+
+## For developers
+
+### Run the checks
 
 Follow the [setup guide](docs/SETUP.md) for JDK 25, Android SDK 37 and Build Tools 36.0.0. From the repository root, compile Kotlin and run the unit tests without a device.
 
@@ -30,7 +59,7 @@ Follow the [setup guide](docs/SETUP.md) for JDK 25, Android SDK 37 and Build Too
 
 On Windows, use `.\gradlew.bat` in place of `./gradlew`.
 
-## Trace a feature
+### Trace a feature
 
 Ice uses Kotlin and Jetpack Compose. A good first trip through the code is to follow a tap on a contest bell.
 
