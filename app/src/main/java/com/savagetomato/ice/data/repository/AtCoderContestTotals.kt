@@ -1,23 +1,37 @@
 package com.savagetomato.ice.data.repository
 
-import com.savagetomato.ice.data.remote.KenkooooContestDto
 import com.savagetomato.ice.data.remote.KenkooooSubmissionDto
 
-internal fun atCoderContestSolvedCount(
-    submissions: List<KenkooooSubmissionDto>,
-    contests: List<KenkooooContestDto>
-): Int {
-    val windows = contests.asSequence()
-        .filter { it.id.isNotBlank() && it.startEpochSecond > 0 && it.durationSecond > 0 }
-        .associateBy { it.id }
-    check(windows.isNotEmpty()) { "Missing AtCoder contest times" }
-    val solved = HashSet<String>()
-    for (submission in submissions) {
-        if (submission.result != "AC" || submission.problemId.isBlank()) continue
-        val contest = windows[submission.contestId] ?: continue
-        if (submission.epochSecond - contest.startEpochSecond in 0L until contest.durationSecond) {
-            solved.add(submission.problemId)
+internal data class AtCoderHistory(
+    val solved: List<KenkooooSubmissionDto>,
+    val attempted: Set<String>
+)
+
+internal suspend fun fetchAtCoderHistory(
+    fromSecond: Long = 0L,
+    fetchBatch: suspend (Long) -> List<KenkooooSubmissionDto>
+): AtCoderHistory {
+    val attempted = mutableSetOf<String>()
+    val solved = mutableMapOf<String, KenkooooSubmissionDto>()
+    var cursor = fromSecond
+    while (true) {
+        val page = fetchBatch(cursor)
+        for (submission in page) {
+            if (submission.problemId.isBlank()) continue
+            if (submission.result != "AC") {
+                attempted.add(submission.problemId)
+                continue
+            }
+            val previous = solved[submission.problemId]
+            if (previous == null || submission.epochSecond < previous.epochSecond) {
+                solved[submission.problemId] = submission
+            }
         }
+        if (page.size < 500) break
+        // Repeat the final second so a page boundary cannot split simultaneous submissions.
+        val next = page.maxOf { it.epochSecond }
+        check(next > cursor) { "AtCoder submission history stopped advancing" }
+        cursor = next
     }
-    return solved.size
+    return AtCoderHistory(solved.values.sortedBy { it.epochSecond }, attempted - solved.keys)
 }

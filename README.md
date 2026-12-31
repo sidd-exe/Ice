@@ -1,18 +1,26 @@
-<img align="right" src="docs/branding/ice_logo.svg" width="84" alt="">
+<div align="center">
+
+<img src="docs/branding/ice_logo.svg" width="100" alt="Ice logo">
 
 # Ice
 
-A native Android companion for **Codeforces** and **AtCoder**. Build a practice queue, follow upcoming rounds and see how your ratings change across both judges.
+**An Android companion for Codeforces and AtCoder**
 
-[Download APK](https://github.com/sidd-exe/Ice/releases) · [Developer handbook](docs/README.md) · [Changelog](CHANGELOG.md) · [Support](SUPPORT.md)
+Track your solves, build a daily practice queue and catch the next round.
 
-## Get started
+[![Download APK](docs/branding/download.svg)](https://github.com/sidd-exe/Ice/releases)
+[![Developer docs](docs/branding/develop.svg)](docs/README.md)
 
-1. On **Android 16+**, choose a [release](https://github.com/sidd-exe/Ice/releases), expand **Assets** and install the APK.
-2. Open **Settings → Accounts** and add your public Codeforces or AtCoder handle, or both. No judge password is required.
-3. Open **Practice** for today’s problems or tap the bell beside an upcoming round in **Contests**.
+![Android 16+](https://img.shields.io/badge/Android-16%2B-28745B?style=flat)
+![Kotlin](https://img.shields.io/badge/Kotlin-7542B8?logo=kotlin&logoColor=white)
+![Jetpack Compose](https://img.shields.io/badge/Jetpack_Compose-215785?logo=jetpackcompose&logoColor=white)
+[![GPL v3](https://img.shields.io/badge/License-GPLv3-475569)](LICENSE)
 
-<p>
+[Features](#features) · [Installation](#installation) · [Changelog](CHANGELOG.md) · [Support](SUPPORT.md)
+
+</div>
+
+<p align="center">
   <a href="docs/screenshots/dashboard.png"><img src="docs/screenshots/dashboard.png" width="31%" alt="Dashboard with both judges’ ratings"></a>
   <a href="docs/screenshots/practice.png"><img src="docs/screenshots/practice.png" width="31%" alt="Daily practice queue"></a>
   <a href="docs/screenshots/contests.png"><img src="docs/screenshots/contests.png" width="31%" alt="Contest countdowns and reminder bells"></a>
@@ -39,39 +47,34 @@ A native Android companion for **Codeforces** and **AtCoder**. Build a practice 
 
 </details>
 
-## Plan your practice
+## Features
 
-- **Before a round**, check eligibility, set a reminder and put the next start time on your home screen.
-- **Between rounds**, let Smart Mix pick problems near your rating or filter past contests in Problemset.
-- **After a solve**, refresh your verdicts and use Revisit to keep tricky problems in rotation.
+- **Dashboard** tracks ratings and daily activity across both judges. Each AtCoder problem counts once, on the date of its first accepted submission, even after the contest ends.
+- **Smart Mix** picks a daily queue from Codeforces, AtCoder or both. Tune the difficulty and queue size in Practice Settings.
+- **Problemset** shows your progress by contest. Hide solved problems or focus on ones you’ve tried.
+- **Revisit** keeps problems you bookmark for another attempt. Refresh to check your latest verdicts.
+- **Contests** shows upcoming rounds and lets you set reminders. Add a widget to keep the next countdown on your home screen.
 
-Choose a palette in **Settings → Appearance** or match your wallpaper. For new builds, choose a release channel under **Settings → App updates**. [Update help](SUPPORT.md#app-updates)
+## Installation
 
-## For developers
+1. On **Android 16 or newer**, open [GitHub Releases](https://github.com/sidd-exe/Ice/releases) and download the APK under **Assets**.
+2. Install Ice and open **Settings → Accounts**.
+3. Add either public handle or both. You won’t need a judge password.
 
-### Run the checks
+Choose a release channel in **Settings → App updates**. See [update help](SUPPORT.md#app-updates) if installation fails.
 
-Follow the [setup guide](docs/SETUP.md) for JDK 25, Android SDK 37 and Build Tools 36.0.0. From the repository root, compile Kotlin and run the unit tests without a device.
+## Development
+
+Follow the [setup guide](docs/SETUP.md) for the JDK and Android SDK. Run the checks from the repository root.
 
 ```sh
 ./gradlew compileDebugKotlin testDebugUnitTest
 ```
 
-On Windows, use `.\gradlew.bat` in place of `./gradlew`.
+On Windows, use `.\gradlew.bat`. Base contributions on `dev` and read the [contributing guide](CONTRIBUTING.md).
 
-### Trace a feature
+[Project map](docs/PROJECT_STRUCTURE.md) · [Architecture](docs/ARCHITECTURE.md) · [Testing](docs/TESTING.md) · [Roadmap](ROADMAP.md)
 
-Ice uses Kotlin and Jetpack Compose. A good first trip through the code is to follow a tap on a contest bell.
+## License
 
-| Question | Start here |
-| --- | --- |
-| Where does the tap go? | [Project map](docs/PROJECT_STRUCTURE.md) · [Architecture](docs/ARCHITECTURE.md) |
-| What survives a restart? | [Data flow](docs/DATA_FLOW.md) · [Room and DataStore](docs/DATABASE.md) |
-| What wakes the phone? | [Reminder scheduling](docs/NOTIFICATIONS.md) · [Widget timing](docs/WIDGETS.md) |
-| How do I test it? | [Unit tests and device checks](docs/TESTING.md) |
-
-Base contributions on `dev`. Read the [contributing guide](CONTRIBUTING.md) or [report an issue](https://github.com/sidd-exe/Ice/issues/new/choose).
-
----
-
-Ice is an independent project. [GPLv3](LICENSE) · [Third-party credits](docs/THIRD_PARTY.md) · [Privacy](PRIVACY.md) · [Roadmap](ROADMAP.md)
+Ice is an independent project licensed under [GPLv3](LICENSE). See [third-party credits](docs/THIRD_PARTY.md) and the [privacy policy](PRIVACY.md).

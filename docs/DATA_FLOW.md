@@ -51,7 +51,7 @@ sequenceDiagram
 2. [IceRepository.syncAll](../app/src/main/java/com/savagetomato/ice/data/repository/IceRepository.kt) runs Codeforces, AtCoder and contest tasks under supervision. A blank handle clears that platform's user snapshot. Each successful platform can commit even if another fails. The first recorded failure prevents advancing the overall freshness timestamp.
 3. [SyncStore](../app/src/main/java/com/savagetomato/ice/data/local/SyncStore.kt) groups related writes. [dashboardDataForHandles](../app/src/main/java/com/savagetomato/ice/data/repository/DashboardDataForHandles.kt) matches cached data to configured handles. The ViewModel applies the platform filter and computes visible statistics.
 
-AtCoder profile totals count distinct problem IDs with an accepted submission during the matching contest, including its start and excluding its end. The activity and training data retain practice solves. The combined total adds the two profile totals. Existing cached counts change on the next successful sync.
+AtCoder counts each problem once at its earliest accepted submission, including practice and upsolving. Missing difficulty does not exclude a solve. Dashboard derives the AtCoder count from all stored solves for the matching account, including those older than the heatmap. A contest-only cache bypasses the freshness check on the next permitted sync. The combined total adds both platform totals.
 
 **Debugging example:** If only one platform is stale, compare its saved handle with `profiles.handle`, inspect that platform's request result, then check the selected filter. A successful refresh of the other platform doesn't establish that both completed.
 

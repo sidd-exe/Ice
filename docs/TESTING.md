@@ -18,7 +18,7 @@ For a focused run while developing:
 | Sync and persistence | `SyncStoreTest`, `BackgroundFailureTest`, `DashboardDataForHandlesTest` | Interrupt a refresh and reopen the previous profile. |
 | Notifications | `NotificationDeliveryTest`, `NotificationScheduleTest`, `PracticeReminderLogicTest` | Deny permission, change time zone, then restore permission and set a future bell. |
 | Contest Lab | `ContestLabTest`, `NotificationDeliveryTest` | Run both progress styles, reset mid-countdown twice, then confirm the real widget returns and no simulated start alert appears. |
-| Contest boundaries | `ContestBoundariesTest` | Check that Next Up skips rounds already underway and AtCoder profile totals count each problem once during its own contest. |
+| Contest boundaries | `ContestBoundariesTest` | Check that Next Up skips rounds already underway and AtCoder profile totals count each problem once across contests and practice. |
 | Dashboard and widgets | `DashboardViewModelTest`, `PlatformInsightsCalculatorTest`, `WidgetHeatmapTest` | Compare a platform card and widget after syncing. |
 | Preferences and themes | `SettingsBackupTest`, `SpotlightPaletteTest` | Export, change palette, restore and relaunch. |
 | Updates and diagnostics | `UpdateTest`, `SettingsBackupTest` | On signed builds, switch Release/Pre-release, expand notes, skip a version, interrupt Wi-Fi, cancel, retry, deny notifications and verify progress in-app. Tap a completion notification after process death, deny then allow installer access. Check that a crash sheet takes priority; inspect, dismiss, copy and delete a report and verify the GitHub draft without submitting. |

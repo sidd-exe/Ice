@@ -159,7 +159,7 @@ internal fun AccountsSubScreen(
                 color = MaterialTheme.colorScheme.surfaceContainer
             ) {
                 Text(
-                    "Your AtCoder total counts only problems solved during contests. Practice solves still appear in your activity.",
+                    "AtCoder counts each problem once, on its first accepted submission. Practice and post-contest solves count too.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp)
@@ -178,7 +178,7 @@ internal fun AccountsSubScreen(
         val closeSheetCleanly: () -> Unit = {
             showHandleDialogPlatform = null
             scope.launch {
-                runCatching { sheetState.hide() }.getOrNull()
+                sheetState.hide()
             }.invokeOnCompletion {
                 onDismissHandleModal()
             }

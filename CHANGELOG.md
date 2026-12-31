@@ -9,7 +9,7 @@ Notable changes to Ice, newest first. Inspired by [Keep a Changelog](https://kee
 - Keep the Next Up Contest countdown visible with or without exact alarms and advance to the next round at contest start.
 - Schedule an idle-capable backup for contest bells without exact alarm access. Defer dashboard and practice cache warmup until the first activity opens.
 - Add Contest Lab in Settings → Debug with timed simulations, individual widget and alert tests, notification progress updates and a reset that restores real contests.
-- Refresh the Accounts page and count unique AtCoder problems solved during their contest in profile totals after sync. Practice activity stays available.
+- Count each AtCoder problem on its first acceptance, including post-contest solves and histories beyond 10,000 submissions.
 
 ## [0.1.0] - 2026-12-13
 

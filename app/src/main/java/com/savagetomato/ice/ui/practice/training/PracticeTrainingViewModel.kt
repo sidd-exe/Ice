@@ -18,6 +18,7 @@ import com.savagetomato.ice.data.preferences.PracticeReminderPreferences
 import com.savagetomato.ice.data.preferences.RevisitViewOptions
 import com.savagetomato.ice.data.remote.KenkooooSubmissionDto
 import com.savagetomato.ice.data.repository.IceRepository
+import com.savagetomato.ice.data.repository.fetchAtCoderHistory
 import com.savagetomato.ice.data.local.IceDatabase
 import com.savagetomato.ice.data.local.SettingsDataStore
 import com.savagetomato.ice.data.remote.CodeforcesApi
@@ -273,7 +274,7 @@ class PracticeTrainingViewModel @Inject constructor(
                 ensureTodayQueueGenerated()
 
                 if (verifiedCount == 0) {
-                    if (syncErrors.isNotEmpty() && syncErrors.size >= 2) {
+                    if (syncErrors.isNotEmpty()) {
                         _feedbackEvents.tryEmit(
                             TrainingFeedbackEvent.InfoMessage(syncErrors.first())
                         )
@@ -313,24 +314,6 @@ class PracticeTrainingViewModel @Inject constructor(
     fun rerollUnsolved() {
         viewModelScope.launch {
             generateQueueProblems(replaceUnverified = true)
-        }
-    }
-
-    fun applyGeneratorPreferencesAndReroll(
-        newPrefs: PracticeGeneratorPreferences,
-        onComplete: () -> Unit = {}
-    ) {
-        viewModelScope.launch {
-            settingsDataStore.setPracticeQuestionCount(newPrefs.questionCount)
-            settingsDataStore.setPracticePlatformScope(newPrefs.platformScope)
-            settingsDataStore.setPracticeDifficultyRange(newPrefs.minDifficulty, newPrefs.maxDifficulty)
-            settingsDataStore.setPracticeAutoScaleToRating(newPrefs.autoScaleToRating)
-            settingsDataStore.setPracticeSkipAttempted(newPrefs.skipAttempted)
-            settingsDataStore.setPracticeIncludedTags(newPrefs.includedTags)
-            settingsDataStore.setPracticeExcludedTags(newPrefs.excludedTags)
-            generateQueueProblems(replaceUnverified = true, overridePrefs = newPrefs)
-            _feedbackEvents.tryEmit(TrainingFeedbackEvent.InfoMessage("Practice queue updated with new filters"))
-            onComplete()
         }
     }
 
@@ -992,38 +975,17 @@ class PracticeTrainingViewModel @Inject constructor(
         internal suspend fun fetchRecentAcSubmissionsFromBatches(
             fetchBatch: suspend (Long) -> List<KenkooooSubmissionDto>,
             nowEpochSeconds: Long = System.currentTimeMillis() / 1000L,
-            maxPages: Int = 5
         ): JudgeSubmissionsSnapshot {
-            val thirtyDaysAgo = (nowEpochSeconds - 30L * 24L * 3600L).coerceAtLeast(0L)
-            val all = mutableListOf<KenkooooSubmissionDto>()
-            var fromSecond = thirtyDaysAgo
-            for (page in 0 until maxPages) {
-                val batch = fetchBatch(fromSecond)
-                if (batch.isEmpty()) break
-                all.addAll(batch)
-                if (batch.size < 500) break
-                val maxEpoch = batch.maxOf { it.epochSecond }
-                if (maxEpoch < fromSecond) break
-                fromSecond = maxEpoch + 1L
+            val start = (nowEpochSeconds - 30L * 24L * 3600L).coerceAtLeast(0L)
+            val history = fetchAtCoderHistory(start) { from ->
+                if (from > start) delay(1100)
+                fetchBatch(from)
             }
-            val solved = hashSetOf<String>()
-            val attempted = hashSetOf<String>()
-            all.forEach { sub ->
-                val id = "ac_${sub.problemId}"
-                if (sub.result == "AC") solved.add(id) else attempted.add(id)
-            }
-            return JudgeSubmissionsSnapshot(solvedIds = solved, attemptedIds = attempted - solved)
+            return JudgeSubmissionsSnapshot(
+                solvedIds = history.solved.mapTo(hashSetOf()) { "ac_${it.problemId}" },
+                attemptedIds = history.attempted.mapTo(hashSetOf()) { "ac_$it" }
+            )
         }
-
-        internal suspend fun fetchRecentAcSolvedIdsFromBatches(
-            fetchBatch: suspend (Long) -> List<KenkooooSubmissionDto>,
-            nowEpochSeconds: Long = System.currentTimeMillis() / 1000L,
-            maxPages: Int = 5
-        ): Set<String> = fetchRecentAcSubmissionsFromBatches(
-            fetchBatch = fetchBatch,
-            nowEpochSeconds = nowEpochSeconds,
-            maxPages = maxPages
-        ).solvedIds
     }
 
     private data class StatusBundle(
