@@ -4,11 +4,17 @@ Notable changes to Ice, newest first. Inspired by [Keep a Changelog](https://kee
 
 ## Unreleased
 
+## [0.1.2-alpha.1] - 2026-12-31
+
 **Existing installations require a one-time reset.** In Android Settings, open **Apps → Ice → Storage → Clear data** before using this build. This permanently removes all local data, including bookmarks for both judges, practice history, reminders and settings. Clearing the cache alone is insufficient. Ice does not migrate or automatically erase your data.
 
 - Restore AtCoder verdicts, progress, filters, bookmarks and mixed-platform practice.
 - Keep Next Up and contest notification timers ticking after Ice leaves Recents using native Android countdowns. A delayed widget refresh can briefly show negative time.
 - Show the Contest Lab simulation timeline in the app.
+
+### Added
+
+- expand Contest Lab and use native contest countdowns
 
 ## [0.1.1-alpha.1] - 2026-12-31
 
