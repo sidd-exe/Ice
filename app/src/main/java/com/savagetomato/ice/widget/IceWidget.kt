@@ -21,7 +21,6 @@ import androidx.glance.unit.ColorProvider
 import com.savagetomato.ice.domain.model.PlatformProfile
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.runtime.getValue
@@ -47,10 +46,6 @@ import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
-import androidx.work.ExistingWorkPolicy
-import androidx.work.OneTimeWorkRequestBuilder
-import androidx.work.WorkManager
-import java.util.concurrent.TimeUnit
 import androidx.glance.background
 import androidx.glance.ColorFilter
 import androidx.glance.layout.ContentScale
@@ -127,21 +122,6 @@ sealed class IceWidget(private val kind: WidgetKind) : GlanceAppWidget() {
         val open = widgetIntent(context, if (kind == WidgetKind.NEXT) IceRoutes.DEST_CONTESTS else IceRoutes.DEST_DASHBOARD, card)
         provideContent {
             val settings by repository.settingsFlow.collectAsState(UserSettings())
-            val data by repository.dashboardDataFlow.collectAsState(null)
-            val contests by repository.upcomingContestsFlow.collectAsState(emptyList())
-            val rollover by WidgetUpdates.rollover.collectAsState()
-            val contest = if (kind == WidgetKind.NEXT) upcomingContest(contests, rollover) else null
-            LaunchedEffect(contest?.id, contest?.startTimeSeconds) {
-                if (contest != null) {
-                    val delay = (contest.startTimeSeconds - Instant.now().epochSecond).coerceAtLeast(0) + 1
-                    val work = OneTimeWorkRequestBuilder<ContestWidgetRolloverWorker>()
-                        .setInitialDelay(delay, TimeUnit.SECONDS)
-                        .build()
-                    WorkManager.getInstance(context).enqueueUniqueWork(
-                        "ice-widget-next-contest-" + contest.id, ExistingWorkPolicy.KEEP, work
-                    )
-                }
-            }
             val systemDark by WidgetUpdates.systemDark.collectAsState()
             val dark = when (settings.themeMode) {
                 ThemeMode.LIGHT -> false
@@ -163,9 +143,33 @@ sealed class IceWidget(private val kind: WidgetKind) : GlanceAppWidget() {
                         .padding(14.dp).clickable(actionStartActivity(open))
                 ) {
                     when (kind) {
-                        WidgetKind.NEXT -> ContestContent(context, contest, scheme)
+                        WidgetKind.NEXT -> {
+                            val contests by repository.upcomingContestsFlow.collectAsState(emptyList())
+                            val revision by WidgetUpdates.rollover.collectAsState()
+                            val now = Instant.now().epochSecond
+                            val preview = ContestWidgetSchedule.preview(context, now)
+                            val contest = upcomingContest(preview?.first ?: contests, now)
+                            val boundary = contest?.startTimeSeconds ?: preview?.second
+                            val live by produceState(false, boundary, revision) {
+                                value = false
+                                if (boundary != null) {
+                                    value = ContestWidgetSchedule.schedule(context, boundary)
+                                    // A short Glance session can handle the transition directly.
+                                    val wait = boundary * 1000 - System.currentTimeMillis()
+                                    if (wait in 1L..45_000L) {
+                                        if (value) {
+                                            kotlinx.coroutines.delay((wait - ContestWidgetSchedule.HANDOFF_MS).coerceAtLeast(0L))
+                                            value = false
+                                        }
+                                        kotlinx.coroutines.delay((boundary * 1000 - System.currentTimeMillis()).coerceAtLeast(0L))
+                                        WidgetUpdates.tick()
+                                    }
+                                }
+                            }
+                            ContestContent(context, contest, scheme, live)
+                        }
                         else -> {
-                            val dashboard = data
+                            val dashboard = repository.dashboardDataFlow.collectAsState(null).value
                             if (dashboard == null || dashboard.cfHandle != settings.cfHandle ||
                                 dashboard.acHandle != settings.acHandle
                             ) {
@@ -216,7 +220,7 @@ private fun Gap(size: Int) = Spacer(GlanceModifier.height(size.dp))
 
 
 @Composable
-private fun ContestContent(context: Context, contest: Contest?, scheme: ColorScheme) {
+private fun ContestContent(context: Context, contest: Contest?, scheme: ColorScheme, live: Boolean) {
     val colors = GlanceTheme.colors
     if (contest == null) {
         Label("Next contest", 19, true)
@@ -290,12 +294,12 @@ private fun ContestContent(context: Context, contest: Contest?, scheme: ColorSch
     val showActions = size.height >= if (wide) 176.dp else 240.dp
     if (wide && showActions) {
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            ContestClock(context, start, scheme, width - 112, tall, GlanceModifier.defaultWeight())
+            ContestClock(context, start, scheme, width - 112, tall, live, GlanceModifier.defaultWeight())
             Spacer(GlanceModifier.width(6.dp))
             ContestActions(contest)
         }
     } else {
-        ContestClock(context, start, scheme, width, tall, GlanceModifier.fillMaxWidth())
+        ContestClock(context, start, scheme, width, tall, live, GlanceModifier.fillMaxWidth())
         if (showActions) {
             Gap(5)
             Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -319,18 +323,25 @@ private fun ContestClock(
     scheme: ColorScheme,
     width: Float,
     tall: Boolean,
+    live: Boolean,
     modifier: GlanceModifier
 ) {
     val remaining = (start.toEpochMilli() - System.currentTimeMillis()).coerceAtLeast(0L)
     val clockSize = countdownTextSize(context, width - 8, remaining, if (tall) 31 else 23)
-    val views = RemoteViews(context.packageName, R.layout.widget_countdown).apply {
-        setChronometer(R.id.widget_clock, SystemClock.elapsedRealtime() + remaining, null, remaining > 0)
-        setChronometerCountDown(R.id.widget_clock, true)
+    val ticking = live && remaining > ContestWidgetSchedule.HANDOFF_MS
+    val layout = if (ticking) R.layout.widget_countdown else R.layout.widget_start_time
+    val views = RemoteViews(context.packageName, layout).apply {
+        if (ticking) {
+            setChronometerCountDown(R.id.widget_clock, true)
+            setChronometer(R.id.widget_clock, SystemClock.elapsedRealtime() + remaining, null, true)
+        } else {
+            setTextViewText(R.id.widget_clock, start.atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("HH:mm")))
+        }
         setTextColor(R.id.widget_clock, scheme.primary.toArgb())
         setTextViewTextSize(R.id.widget_clock, TypedValue.COMPLEX_UNIT_SP, clockSize)
     }
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Label("Starts in", 10, color = GlanceTheme.colors.onSurfaceVariant)
+        Label(if (ticking) "Starts in" else "Starts at", 10, color = GlanceTheme.colors.onSurfaceVariant)
         AndroidRemoteViews(views, modifier = GlanceModifier.fillMaxWidth())
     }
 }
@@ -675,7 +686,5 @@ private fun widgetIntent(context: Context, destination: String, card: String? = 
         }.build())
         .putExtra(IceRoutes.EXTRA_NAV_DESTINATION, destination)
         .putExtra(IceRoutes.EXTRA_DASHBOARD_CARD, card)
-private fun upcomingContest(contests: List<Contest>, refreshedAt: Long): Contest? {
-    val now = maxOf(refreshedAt, Instant.now().epochSecond)
-    return contests.filter { it.startTimeSeconds > now }.minByOrNull { it.startTimeSeconds }
-}
+internal fun upcomingContest(contests: List<Contest>, now: Long): Contest? =
+    contests.asSequence().filter { it.startTimeSeconds > now }.minByOrNull { it.startTimeSeconds }

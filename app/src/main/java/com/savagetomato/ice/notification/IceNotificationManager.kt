@@ -475,6 +475,7 @@ class IceNotificationManager @Inject constructor(@ApplicationContext private val
             .setCategory(NotificationCompat.CATEGORY_EVENT)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
 
+        if (contestId == TEST_ID) builder.setTimeoutAfter(60_000L)
         if (contestPageUrl.isNotBlank()) {
             builder.addAction(0, "Go to Contest", urlPendingIntent(contestPageUrl, notifId + 1))
         }

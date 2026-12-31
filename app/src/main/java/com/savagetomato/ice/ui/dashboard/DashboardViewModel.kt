@@ -288,7 +288,8 @@ class DashboardViewModel(
             PlatformFilter.ALL -> {
                 val cfCount = data.cfProfile?.solvedCount ?: cfProblems.size
                 val acCount = data.acProfile?.solvedCount ?: acProblems.size
-                maxOf(cfCount + acCount, solvedProblems.size)
+                // AtCoder activity also contains practice solves outside the profile total.
+                cfCount + acCount
             }
             PlatformFilter.CODEFORCES -> data.cfProfile?.solvedCount ?: cfProblems.size
             PlatformFilter.ATCODER -> data.acProfile?.solvedCount ?: acProblems.size

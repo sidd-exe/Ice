@@ -44,7 +44,7 @@ The arrows here show dependency provision. The first diagram shows calls and dat
 
 ## Startup and navigation
 
-[IceApplication](../app/src/main/java/com/savagetomato/ice/IceApplication.kt) sets up Hilt's worker factory and starts cache warmup. [StartupCaches](../app/src/main/java/com/savagetomato/ice/StartupCaches.kt) eagerly collects settings, then reads dashboard, upcoming contests and already-populated catalogs. [MainActivity](../app/src/main/java/com/savagetomato/ice/MainActivity.kt) holds the splash until settings are available so the first frame uses the saved theme.
+[IceApplication](../app/src/main/java/com/savagetomato/ice/IceApplication.kt) sets up Hilt's worker factory and initializes the settings snapshot. [StartupCaches](../app/src/main/java/com/savagetomato/ice/StartupCaches.kt) collects settings immediately. The first activity launch starts dashboard, contest and catalog warmup once per process, so background alarms can skip those reads. [MainActivity](../app/src/main/java/com/savagetomato/ice/MainActivity.kt) holds the splash until settings are available so the first frame uses the saved theme.
 
 [IceAppShell](../app/src/main/java/com/savagetomato/ice/ui/navigation/IceNavGraph.kt) owns four controllers above the animated tab content. Each reuses its attached graph and saves screen state. Collect flows inside destination lambdas so the graph doesn't capture a stale state snapshot.
 
@@ -78,6 +78,8 @@ flowchart TD
     Rows --> Scheduler[ContestNotificationScheduler]
     Scheduler --> WM[WorkManager]
     Scheduler -->|when allowed| Alarm[Exact alarm]
+    Scheduler -->|bells and starts without exact access| Backup[Inexact idle alarm]
+    Backup --> Check
     Alarm --> Check[ContestAlertDelivery]
     WM --> Check
     Check -->|eligible and timely| Notify[IceNotificationManager]

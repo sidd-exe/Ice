@@ -666,6 +666,7 @@ class IceRepository(
     }
 
     private suspend fun syncAtCoderUser(handle: String) = coroutineScope {
+        val contestsDeferred = async { kenkooooApi.getContests() }
         val historyDeferred = async { atCoderApi.getUserHistory(handle) }
         val difficultyMapDeferred = async { getProblemDifficultyMap() }
         val submissionsDeferred = async { fetchAllAtCoderSubmissions(handle) }
@@ -718,7 +719,9 @@ class IceRepository(
             maxRating = maxRating,
             rank = currentRating?.let(::atCoderRankTitle),
             avatarUrl = null,
-            solvedCount = solvedProblems.size
+            solvedCount = withContext(Dispatchers.Default) {
+                atCoderContestSolvedCount(submissions, contestsDeferred.await())
+            }
         )
 
         val acSolvedIds = solvedProblems.mapTo(HashSet()) { it.id }

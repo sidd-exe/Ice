@@ -29,7 +29,11 @@ class StartupCaches @Inject constructor(
         initialValue = null
     )
 
+    private val warmed = java.util.concurrent.atomic.AtomicBoolean()
+
     fun warmUpCaches() {
+        // A cold alarm or widget process only needs its own data.
+        if (!warmed.compareAndSet(false, true)) return
         appScope.launch {
             runSuspendCatching { repository.dashboardDataFlow.first() }
             runSuspendCatching { repository.upcomingContestsFlow.first() }

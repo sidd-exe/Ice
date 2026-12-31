@@ -48,6 +48,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
+        startupCaches.warmUpCaches()
         enableEdgeToEdge()
         handleNavigationIntent(intent)
 

@@ -1,6 +1,8 @@
 package com.savagetomato.ice.notification
 
+import android.content.Context
 import android.util.Log
+import dagger.hilt.android.qualifiers.ApplicationContext
 import com.savagetomato.ice.data.local.SettingsDataStore
 import com.savagetomato.ice.data.repository.IceRepository
 import com.savagetomato.ice.domain.model.contestPageUrl
@@ -19,6 +21,7 @@ internal enum class ContestAlert {
 }
 
 class ContestAlertDelivery @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val repository: IceRepository,
     private val settingsDataStore: SettingsDataStore,
     private val notifications: IceNotificationManager
@@ -26,7 +29,12 @@ class ContestAlertDelivery @Inject constructor(
     internal suspend fun deliver(alert: ContestAlert, id: String, scheduledStart: Long, scheduledLead: Long = 0L) {
         if (id.isBlank()) return
         val settings = settingsDataStore.getSettings()
-        val contest = when (alert) {
+        val test = id == TEST_ID
+        val contest = if (test) {
+            val start = context.getSharedPreferences(TEST_ID, Context.MODE_PRIVATE).getLong("start", 0L)
+            if (start <= 0 || start != scheduledStart) return
+            testContest(start)
+        } else when (alert) {
             ContestAlert.BELLED, ContestAlert.STARTED -> repository.getContestReminder(id)
             ContestAlert.ELIGIBLE_24H, ContestAlert.ELIGIBLE_30M -> repository.getCachedContestById(id)
         } ?: return skip(alert, "contest unavailable or reminder removed")
@@ -37,23 +45,23 @@ class ContestAlertDelivery @Inject constructor(
 
         when (alert) {
             ContestAlert.STARTED -> {
-                if (!contest.isReminderScheduled || !settings.contestStartedAlertEnabled) return
+                if (!contest.isReminderScheduled || (!test && !settings.contestStartedAlertEnabled)) return
                 if (!alert.isInWindow(secondsToStart)) return skip(alert, "outside start alert window")
                 notifications.postContestStartedAlert(
                     contestId = id,
                     platformName = IceNotificationManager.platformLabel(contest.platform),
                     contestName = contest.name,
-                    contestPageUrl = contest.contestPageUrl(),
+                    contestPageUrl = if (test) "" else contest.contestPageUrl(),
                     occurrence = start
                 )
             }
             ContestAlert.BELLED -> {
                 if (!contest.isReminderScheduled) return
-                val lead = settings.reminderLeadTime.minutes
+                val lead = if (test) 1L else settings.reminderLeadTime.minutes
                 if (scheduledLead > 0L && scheduledLead != lead) return skip(alert, "lead time changed")
                 if (!alert.isInWindow(secondsToStart, lead)) return skip(alert, "outside reminder window")
                 notifications.postBelledReminder(
-                    contest, nowMillis, lead, settings.liveNotificationsEnabled, settings.liveUpdatesEnabled
+                    contest, nowMillis, lead, test || settings.liveNotificationsEnabled, settings.liveUpdatesEnabled
                 )
             }
             ContestAlert.ELIGIBLE_24H, ContestAlert.ELIGIBLE_30M -> {

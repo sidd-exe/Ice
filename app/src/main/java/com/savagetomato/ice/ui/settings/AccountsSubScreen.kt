@@ -1,6 +1,14 @@
 package com.savagetomato.ice.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Alignment
+import com.savagetomato.ice.ui.haptics.LocalIceHaptics
+import com.savagetomato.ice.ui.theme.expressivePress
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -41,12 +49,53 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.savagetomato.ice.domain.model.Platform
 import com.savagetomato.ice.ui.components.IceModalBottomSheet
 import com.savagetomato.ice.ui.components.rememberIceSheetState
-import com.savagetomato.ice.ui.components.SettingsNavRow
 import com.savagetomato.ice.ui.components.SettingsSectionHeader
 import com.savagetomato.ice.ui.components.SubScreenTopBar
 import com.savagetomato.ice.ui.components.groupedCardShape
 import com.savagetomato.ice.ui.navigation.LocalBottomBarPadding
 import kotlinx.coroutines.launch
+
+@Composable
+private fun ProfileCard(platform: Platform, handle: String, onClick: () -> Unit) {
+    val ac = platform == Platform.ATCODER
+    val connected = handle.isNotBlank()
+    val colors = MaterialTheme.colorScheme
+    val source = remember { MutableInteractionSource() }
+    val haptics = LocalIceHaptics.current
+    Surface(
+        onClick = { haptics.click(); onClick() },
+        interactionSource = source,
+        shape = if (ac) groupedCardShape(0, 2) else RoundedCornerShape(28.dp),
+        color = when {
+            !connected -> colors.surfaceContainer
+            ac -> colors.tertiaryContainer
+            else -> colors.primaryContainer
+        },
+        modifier = Modifier.fillMaxWidth().expressivePress(source, pressedScale = 0.985f)
+    ) {
+        Row(
+            Modifier.padding(20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Surface(
+                shape = if (ac) CircleShape else RoundedCornerShape(16.dp),
+                color = if (ac) colors.tertiary else colors.primary
+            ) {
+                Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    Icon(if (ac) Icons.Outlined.Badge else Icons.Outlined.Person, null)
+                }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(if (ac) "AtCoder" else "Codeforces", style = MaterialTheme.typography.labelLarge)
+                Text(if (connected) handle else "Add handle", style = MaterialTheme.typography.titleLarge)
+                if (connected) Text("Connected", style = MaterialTheme.typography.bodySmall)
+            }
+            Icon(if (connected) Icons.Outlined.Edit else Icons.Outlined.Add,
+                if (connected) "Edit handle" else null)
+        }
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -97,23 +146,25 @@ internal fun AccountsSubScreen(
         SubScreenTopBar(title = "Accounts", onBack = onBack)
 
         Spacer(modifier = Modifier.height(2.dp))
-        SettingsSectionHeader(title = "Connected Profiles")
-
+        SettingsSectionHeader(title = "Contest profiles")
+        ProfileCard(Platform.CODEFORCES, uiState.savedCfHandle) {
+            openPlatformModalGuarded(Platform.CODEFORCES)
+        }
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            SettingsNavRow(
-                icon = Icons.Outlined.Person,
-                title = "Codeforces",
-                subtitle = uiState.savedCfHandle.ifBlank { "Not set" },
-                shape = groupedCardShape(index = 0, count = 2),
-                onClick = { openPlatformModalGuarded(Platform.CODEFORCES) }
-            )
-            SettingsNavRow(
-                icon = Icons.Outlined.Badge,
-                title = "AtCoder",
-                subtitle = uiState.savedAcHandle.ifBlank { "Not set" },
-                shape = groupedCardShape(index = 1, count = 2),
-                onClick = { openPlatformModalGuarded(Platform.ATCODER) }
-            )
+            ProfileCard(Platform.ATCODER, uiState.savedAcHandle) {
+                openPlatformModalGuarded(Platform.ATCODER)
+            }
+            Surface(
+                shape = groupedCardShape(1, 2),
+                color = MaterialTheme.colorScheme.surfaceContainer
+            ) {
+                Text(
+                    "Your AtCoder total counts only problems solved during contests. Practice solves still appear in your activity.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp)
+                )
+            }
         }
     }
 

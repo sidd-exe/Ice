@@ -59,7 +59,7 @@ class ContestNotificationScheduler @Inject constructor(
         if (!scheduled) rescheduleAll()
     }
 
-    private fun scheduleBelledContest(
+    private suspend fun scheduleBelledContest(
         contest: Contest,
         settings: UserSettings,
         postConfirmation: Boolean = true
@@ -72,7 +72,7 @@ class ContestNotificationScheduler @Inject constructor(
         // Cancel redundant eligible alerts for this contest since it's now belled
         cancelEligibleAlertsForContest(contest.id)
 
-        val leadTimeMinutes = settings.reminderLeadTime.minutes
+        val leadTimeMinutes = if (contest.id == TEST_ID) 1L else settings.reminderLeadTime.minutes
         val leadTimeMillis = leadTimeMinutes * 60_000L
 
         if (!notifManager.wasContestAlertPosted(ContestAlert.BELLED, contest)) {
@@ -85,12 +85,12 @@ class ContestNotificationScheduler @Inject constructor(
                 ))
                 .addTag(liveStartWorkName(contest.id))
                 .build()
+            alarms.schedule(ContestAlert.BELLED, contest, contestStartMillis - leadTimeMillis, leadTimeMinutes)
             workManager.enqueueUniqueWork(
                 "${liveStartWorkName(contest.id)}_${contest.startTimeSeconds}_$leadTimeMinutes",
                 ExistingWorkPolicy.KEEP,
                 request
-            )
-            alarms.schedule(ContestAlert.BELLED, contest, contestStartMillis - leadTimeMillis, leadTimeMinutes)
+            ).awaitScheduled()
         }
         scheduleStartedAlert(contest, settings, nowMillis)
         if (postConfirmation && timeLeftMillis > leadTimeMillis) {
@@ -98,9 +98,9 @@ class ContestNotificationScheduler @Inject constructor(
         }
     }
 
-    private fun scheduleStartedAlert(contest: Contest, settings: UserSettings, nowMillis: Long) {
+    private suspend fun scheduleStartedAlert(contest: Contest, settings: UserSettings, nowMillis: Long) {
         val contestStartMillis = contest.startTimeSeconds * 1000L
-        if (settings.contestStartedAlertEnabled) {
+        if (settings.contestStartedAlertEnabled || contest.id == TEST_ID) {
             if (notifManager.wasContestAlertPosted(ContestAlert.STARTED, contest)) return
             alarms.schedule(ContestAlert.STARTED, contest, contestStartMillis)
             val startedRequest = OneTimeWorkRequestBuilder<ContestStartedWorker>()
@@ -115,13 +115,28 @@ class ContestNotificationScheduler @Inject constructor(
                 "${contestStartedWorkName(contest.id)}_${contest.startTimeSeconds}",
                 ExistingWorkPolicy.KEEP,
                 startedRequest
-            )
+            ).awaitScheduled()
         } else {
             workManager.cancelUniqueWork(contestStartedWorkName(contest.id))
             workManager.cancelAllWorkByTag(contestStartedWorkName(contest.id))
             alarms.cancel(ContestAlert.STARTED, contest.id)
         }
     }
+
+    internal suspend fun testReminder(delaySeconds: Long?) = reconciliation.withLock {
+        val prefs = context.getSharedPreferences(TEST_ID, Context.MODE_PRIVATE)
+        val previous = prefs.getLong("start", 0L)
+        prefs.edit().clear().apply()
+        if (previous > 0L) cancelBelledContest(testContest(previous))
+        if (delaySeconds != null) {
+            val start = System.currentTimeMillis() / 1000 + delaySeconds
+            prefs.edit().putLong("start", start).apply()
+            scheduleBelledContest(testContest(start), settingsDataStore.getSettings(), postConfirmation = false)
+        }
+    }
+
+    internal suspend fun reminderCount() =
+        database.contestDao().getRecentAndUpcomingReminders(System.currentTimeMillis() / 1000 + 1).size
 
     private fun cancelBelledContest(contest: Contest) {
         val contestId = contest.id
@@ -299,24 +314,25 @@ class ContestNotificationScheduler @Inject constructor(
         runSuspendCatching { reschedulePracticeReminder(settings) }
             .onFailure { Log.w("IceNotifications", "Unable to schedule practice reminder", it) }
 
-        val contests = database.contestDao().getAll().map { it.toDomain() }
-        val profiles = database.profileDao()
-        val cfRating = profiles.getRating(Platform.CODEFORCES.name, settings.cfHandle.trim())
-        val acRating = profiles.getRating(Platform.ATCODER.name, settings.acHandle.trim())
-
-        rescheduleEligibleAlerts(contests, settings, cfRating, acRating)
-
         val nowMillis = System.currentTimeMillis()
         val nowSeconds = nowMillis / 1000L
         database.contestDao().getRecentAndUpcomingReminders(nowSeconds - 30 * 60L)
             .forEach { reminder ->
                 val contest = reminder.toDomain()
-                if (contest.startTimeSeconds > nowSeconds) {
-                    scheduleBelledContest(contest, settings, postConfirmation = false)
-                } else {
-                    scheduleStartedAlert(contest, settings, nowMillis)
-                }
+                runSuspendCatching {
+                    if (contest.startTimeSeconds > nowSeconds) {
+                        scheduleBelledContest(contest, settings, postConfirmation = false)
+                    } else {
+                        scheduleStartedAlert(contest, settings, nowMillis)
+                    }
+                }.onFailure { Log.w("IceNotifications", "Could not restore reminder ${contest.id}", it) }
             }
+        val contests = database.contestDao().getAll().map { it.toDomain() }
+        val enabled = settings.eligible24hReminderEnabled || settings.eligible30mReminderEnabled
+        val profiles = database.profileDao()
+        val cfRating = if (enabled) profiles.getRating(Platform.CODEFORCES.name, settings.cfHandle.trim()) else null
+        val acRating = if (enabled) profiles.getRating(Platform.ATCODER.name, settings.acHandle.trim()) else null
+        rescheduleEligibleAlerts(contests, settings, cfRating, acRating)
     }
 
     private fun cancelEligibleAlertsForContest(contestId: String) {
@@ -361,6 +377,13 @@ class ContestNotificationScheduler @Inject constructor(
         private const val THIRTY_MINUTES_MILLIS = 30L * 60L * 1000L
     }
 }
+
+internal const val TEST_ID = "ice_scheduled_test"
+
+internal fun testContest(start: Long) = Contest(
+    TEST_ID, Platform.ATCODER, "Ice test round (simulated)", start, 3600,
+    "https://atcoder.jp/contests/", isReminderScheduled = true
+)
 
 // A recurring worker must not finish until WorkManager has persisted its successor.
 private suspend fun Operation.awaitScheduled() {

@@ -15,7 +15,7 @@ class ContestAlarmScheduler @Inject constructor(@ApplicationContext private val 
 
     internal fun schedule(alert: ContestAlert, contest: Contest, triggerMillis: Long, leadMinutes: Long = 0L) {
         val manager = alarms ?: return
-        if (!manager.canScheduleExactAlarms() || triggerMillis <= System.currentTimeMillis()) return
+        if (triggerMillis <= System.currentTimeMillis()) return
         val intent = alertIntent(alert, contest.id)
             .putExtra(ContestNotificationScheduler.KEY_START_SECONDS, contest.startTimeSeconds)
             .putExtra(ContestNotificationScheduler.KEY_LEAD_MINUTES, leadMinutes)
@@ -23,9 +23,19 @@ class ContestAlarmScheduler @Inject constructor(@ApplicationContext private val 
             context, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         try {
-            manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerMillis, action)
+            if (manager.canScheduleExactAlarms()) {
+                try {
+                    manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerMillis, action)
+                    return
+                } catch (_: SecurityException) {
+                    // Access can be revoked between the check and the binder call.
+                }
+            }
+            if (alert == ContestAlert.BELLED || alert == ContestAlert.STARTED) {
+                manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerMillis, action)
+            }
         } catch (error: SecurityException) {
-            Log.i("IceNotifications", "Exact alarm unavailable; using scheduled work", error)
+            Log.i("IceNotifications", "Alarm unavailable; using scheduled work", error)
         } catch (error: IllegalStateException) {
             // Android may reject additional alarms when the per-app quota is exhausted.
             Log.w("IceNotifications", "Alarm scheduling rejected; using scheduled work", error)

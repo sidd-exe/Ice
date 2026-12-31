@@ -17,6 +17,7 @@ For a focused run while developing:
 | Queue or filters | `PracticeQueueSelectorTest`, `DecoupledProblemsetFiltersTest`, `RevisitGroupingTest` | Change platform, type a query, clear it and switch tabs. |
 | Sync and persistence | `SyncStoreTest`, `BackgroundFailureTest`, `DashboardDataForHandlesTest` | Interrupt a refresh and reopen the previous profile. |
 | Notifications | `NotificationDeliveryTest`, `NotificationScheduleTest`, `PracticeReminderLogicTest` | Deny permission, change time zone, then restore permission and set a future bell. |
+| Contest boundaries | `ContestBoundariesTest` | Check that Next Up skips rounds already underway and AtCoder profile totals count each problem once during its own contest. |
 | Dashboard and widgets | `DashboardViewModelTest`, `PlatformInsightsCalculatorTest`, `WidgetHeatmapTest` | Compare a platform card and widget after syncing. |
 | Preferences and themes | `SettingsBackupTest`, `SpotlightPaletteTest` | Export, change palette, restore and relaunch. |
 | Updates and diagnostics | `UpdateTest`, `SettingsBackupTest` | On signed builds, switch Release/Pre-release, expand notes, skip a version, interrupt Wi-Fi, cancel, retry, deny notifications and verify progress in-app. Tap a completion notification after process death, deny then allow installer access. Check that a crash sheet takes priority; inspect, dismiss, copy and delete a report and verify the GitHub draft without submitting. |
@@ -37,6 +38,7 @@ Android quality runs lint and unit-test coverage only. Its hosted emulator job h
 
 - [ ] On a test device, upgrade the previous signed APK in place. Check the version, saved preferences, bookmarks and bells.
 - [ ] Open with and without connectivity. Switch between both platforms, navigate into a detail page and return after changing tabs.
+- [ ] In **Settings → Debug**, check notification health, run **Test background notification** and lock the phone. Check the countdown and start alert, then reset the tests. See [notification diagnostics](NOTIFICATIONS.md).
 - [ ] Verify a solve and check reminders with the app backgrounded, including the fallback without exact-alarm access.
 - [ ] Check light/dark mode, larger text, reduced motion and TalkBack labels for changed controls.
 

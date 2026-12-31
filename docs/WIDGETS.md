@@ -20,18 +20,24 @@ Widgets run through launcher-managed instances. They can't depend on a screen Vi
 
 ```mermaid
 flowchart LR
-    Flows[Dashboard, contests and settings] --> Delay[700 ms debounce]
-    Delay --> Refresh[Refresh installed providers]
+    Dashboard[Dashboard data] --> Stats[Refresh installed profile widgets after 700 ms]
+    Contests[Contest data] --> Next
+    Stats --> IDs
     Theme[Appearance or system night mode] --> Refresh
     Refresh --> IDs[Resolve launcher IDs to Glance IDs]
     IDs --> View[Widget update]
     Worker[ContestWidgetRolloverWorker] --> Next[Refresh next contest]
+    Alarm[Widget alarm] --> Next
     Next --> View
 ```
 
 [WidgetUpdates.observe](../app/src/main/java/com/savagetomato/ice/widget/WidgetUpdates.kt) first checks for installed providers and guards against duplicate observers. Appearance changes have a separate path from debounced data updates. The application can have multiple instances of one provider. If a launcher ID no longer maps to a Glance ID, the refresh skips that instance.
 
 `IceWidget.provideGlance` uses `SizeMode.Exact`. Read `LocalSize` when adapting content. [WidgetCharts](../app/src/main/java/com/savagetomato/ice/widget/WidgetCharts.kt) renders bitmaps for heatmaps, rating plots and medallions. Separate data aggregation from drawing so date buckets and empty states can be tested without a launcher.
+
+The Next Up Contest widget selects the nearest future start. Android's launcher clock can continue below zero. With exact alarm access, a non-waking alarm switches to the local start time five seconds before start and another refreshes at start. Without access the widget displays the local start time throughout. WorkManager backs up rollover, keyed by start time so a postponed contest can schedule a new refresh. Android can defer refresh while idle.
+
+In **Settings → Debug**, test one round, two rounds 30 seconds apart or an empty widget. The simulation applies to all Next Up instances, lasts through a final 30-second empty state and leaves saved contests untouched. Reset all tests to return early.
 
 ## Taps and reminders
 

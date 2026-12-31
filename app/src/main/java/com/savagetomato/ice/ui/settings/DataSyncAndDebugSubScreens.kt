@@ -1,6 +1,10 @@
 package com.savagetomato.ice.ui.settings
 
 import android.Manifest
+import android.app.ActivityManager
+import android.app.AlarmManager
+import android.app.NotificationManager
+import android.os.PowerManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -22,6 +26,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CloudSync
+import androidx.compose.material.icons.outlined.Widgets
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.NotificationsActive
@@ -54,6 +61,11 @@ import androidx.core.content.ContextCompat
 import com.savagetomato.ice.domain.model.AutoSyncFrequency
 import com.savagetomato.ice.domain.model.SyncMode
 import com.savagetomato.ice.notification.LiveContestService
+import com.savagetomato.ice.di.widgetDependencies
+import com.savagetomato.ice.domain.util.runSuspendCatching
+import com.savagetomato.ice.notification.IceNotificationManager
+import com.savagetomato.ice.widget.ContestWidgetSchedule
+import com.savagetomato.ice.widget.WidgetUpdates
 import com.savagetomato.ice.ui.components.ConnectedButtonGroup
 import com.savagetomato.ice.ui.components.LocalTimeFormatPreference
 import com.savagetomato.ice.ui.components.SettingsNavRow
@@ -320,6 +332,9 @@ internal fun DebugSubScreen(
     var isTestNotificationActive by rememberSaveable { mutableStateOf(false) }
     var totalSeconds by rememberSaveable { mutableIntStateOf(120) }
     var elapsedSeconds by rememberSaveable { mutableIntStateOf(30) }
+    var health by remember { mutableStateOf<String?>(null) }
+    var running by remember { mutableStateOf(false) }
+    val scheduler = remember(context) { context.widgetDependencies().scheduler() }
 
     fun showDebugSnackbar(message: String) {
         scope.launch {
@@ -331,6 +346,60 @@ internal fun DebugSubScreen(
         val m = sec / 60
         val s = sec % 60
         return String.format(Locale.US, "%02d:%02d", m, s)
+    }
+
+    fun runTest(action: suspend () -> String?) {
+        if (running) return
+        running = true
+        scope.launch {
+            try {
+                runSuspendCatching { action() }
+                    .onSuccess { it?.let(::showDebugSnackbar) }
+                    .onFailure { showDebugSnackbar(it.message ?: "Test failed") }
+            } finally {
+                running = false
+            }
+        }
+    }
+
+    fun scheduleTest(seconds: Long) = runTest {
+        val notifications = checkNotNull(context.getSystemService(NotificationManager::class.java))
+        val channels = listOf(IceNotificationManager.CHANNEL_LIVE_COUNTDOWN, IceNotificationManager.CHANNEL_CONTEST_STARTED)
+        if (!notifications.areNotificationsEnabled() ||
+            channels.any { notifications.getNotificationChannel(it)?.importance == NotificationManager.IMPORTANCE_NONE }
+        ) {
+            return@runTest "Notifications are blocked. Check notification health before testing."
+        }
+        scheduler.testReminder(seconds)
+        if (seconds == 30L) "Test round starts in 30 seconds."
+        else "Lock your phone. Expect a countdown in 60 seconds and a start alert in two minutes."
+    }
+
+    fun stopLiveTest() {
+        context.startService(Intent(context, LiveContestService::class.java).apply {
+            action = LiveContestService.ACTION_CANCEL
+            putExtra(LiveContestService.EXTRA_CONTEST_ID, DEBUG_TEST_CONTEST_ID)
+        })
+        context.getSystemService(NotificationManager::class.java)
+            ?.cancel(IceNotificationManager.startedNotificationId(DEBUG_TEST_CONTEST_ID))
+        isTestNotificationActive = false
+    }
+
+    health?.let { report ->
+        AlertDialog(
+            onDismissRequest = { health = null },
+            title = { Text("Notification health") },
+            text = { Text(report) },
+            confirmButton = { TextButton(onClick = { health = null }) { Text("Done") } },
+            dismissButton = {
+                TextButton(onClick = {
+                    val intent = Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                        Uri.parse("package:${context.packageName}"))
+                    health = null
+                    runCatching { context.startActivity(intent) }.onFailure { showDebugSnackbar("Alarm settings unavailable") }
+                }) { Text("Alarm settings") }
+            }
+        )
     }
 
     fun launchTestLiveNotification() {
@@ -388,6 +457,76 @@ internal fun DebugSubScreen(
     ) {
         SubScreenTopBar(title = "Debug", onBack = onBack)
 
+        SettingsSectionHeader(title = "Next contest widget")
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            listOf(
+                Triple("Test countdown", "One round starts in 30 seconds", 1),
+                Triple("Test rollover", "Two rounds, 30 seconds apart", 2),
+                Triple("Test empty widget", "Show no contests for 30 seconds", 0)
+            ).forEachIndexed { index, (title, subtitle, rounds) ->
+                SettingsNavRow(
+                    icon = Icons.Outlined.Widgets, title = title, subtitle = subtitle,
+                    shape = groupedCardShape(index, 3),
+                    onClick = {
+                        runTest {
+                            if (!WidgetUpdates.hasContestWidget(context)) return@runTest "Add the Next Up Contest widget first."
+                            ContestWidgetSchedule.simulate(context, rounds)
+                            if (rounds > 0 && context.getSystemService(AlarmManager::class.java)?.canScheduleExactAlarms() != true) {
+                                "Widget shows the start time. Enable exact alarms in Notification health for a live countdown."
+                            } else "Check the home screen. Real contests return automatically."
+                        }
+                    }
+                )
+            }
+        }
+        SettingsSectionHeader(title = "Background delivery")
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            SettingsNavRow(
+                Icons.Outlined.NotificationsActive, "Test background notification", "Countdown in 60 seconds",
+                groupedCardShape(0, 4), onClick = { scheduleTest(120) }
+            )
+            SettingsNavRow(
+                Icons.Outlined.Schedule, "Test contest start", "Countdown now, start alert in 30 seconds",
+                groupedCardShape(1, 4), onClick = { scheduleTest(30) }
+            )
+            SettingsNavRow(
+                Icons.Outlined.Sync, "Check notification health", "Permissions, battery and reminders",
+                groupedCardShape(2, 4), onClick = {
+                    runTest {
+                        val notifications = checkNotNull(context.getSystemService(NotificationManager::class.java))
+                        fun channel(id: String) = when (notifications.getNotificationChannel(id)?.importance) {
+                            null -> "Not created yet"
+                            NotificationManager.IMPORTANCE_NONE -> "Blocked"
+                            else -> "Enabled"
+                        }
+                        val exact = context.getSystemService(AlarmManager::class.java)?.canScheduleExactAlarms() == true
+                        val restricted = context.getSystemService(ActivityManager::class.java)?.isBackgroundRestricted == true
+                        val exempt = context.getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(context.packageName) == true
+                        health = listOf(
+                            "Notifications: ${if (notifications.areNotificationsEnabled()) "Allowed" else "Blocked"}",
+                            "Countdown: ${channel(IceNotificationManager.CHANNEL_LIVE_COUNTDOWN)}",
+                            "Contest start: ${channel(IceNotificationManager.CHANNEL_CONTEST_STARTED)}",
+                            "Exact alarms: ${if (exact) "Allowed" else "Off · delivery may be delayed"}",
+                            "Background activity: ${if (restricted) "Restricted" else "Allowed"}",
+                            "Battery optimization: ${if (exempt) "Off" else "On"}",
+                            "Upcoming saved reminders: ${scheduler.reminderCount()}"
+                        ).joinToString("\n\n")
+                        null
+                    }
+                }
+            )
+            SettingsNavRow(
+                Icons.Outlined.RestartAlt, "Reset all tests", "Restore widgets and cancel test alerts",
+                groupedCardShape(3, 4), onClick = {
+                    runTest {
+                        scheduler.testReminder(null)
+                        ContestWidgetSchedule.simulate(context, null)
+                        stopLiveTest()
+                        "Test alerts cancelled and widget restored."
+                    }
+                }
+            )
+        }
         SettingsSectionHeader(title = "Live Contest Notification")
 
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -483,13 +622,7 @@ internal fun DebugSubScreen(
                 subtitle = if (isTestNotificationActive) "Stop the running test countdown" else "No active test notification tracked",
                 shape = groupedCardShape(index = 2, count = 3),
                 onClick = {
-                    val cancelIntent = Intent(context, LiveContestService::class.java).apply {
-                        action = LiveContestService.ACTION_CANCEL
-                        putExtra(LiveContestService.EXTRA_CONTEST_ID, DEBUG_TEST_CONTEST_ID)
-                    }
-                    runCatching { context.startService(cancelIntent) }.getOrNull()
-                    isTestNotificationActive = false
-                    showDebugSnackbar("Test notification cancelled.")
+                    runTest { stopLiveTest(); "Test notification cancelled." }
                 }
             )
         }

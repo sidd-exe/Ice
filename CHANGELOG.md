@@ -4,6 +4,13 @@ Notable changes to Ice, newest first. Inspired by [Keep a Changelog](https://kee
 
 ## Unreleased
 
+### Contests and accounts
+
+- Switch the Next Up Contest widget to the local start time near zero or when exact alarms are unavailable, then advance to the next contest.
+- Schedule an idle-capable backup for contest bells without exact alarm access. Defer dashboard and practice cache warmup until the first activity opens.
+- Add background reminder tests, widget previews and notification health checks in Settings → Debug.
+- Refresh the Accounts page and count unique AtCoder problems solved during their contest in profile totals after sync. Practice activity stays available.
+
 ### Repository maintenance
 
 - Expand reusable issue and pull request templates, including integration and release checklists.
