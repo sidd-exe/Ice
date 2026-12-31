@@ -4,12 +4,40 @@ Notable changes to Ice, newest first. Inspired by [Keep a Changelog](https://kee
 
 ## Unreleased
 
+## [0.1.1-alpha.1] - 2026-12-31
+
 ### Contests and accounts
 
 - Keep the Next Up Contest countdown visible with or without exact alarms and advance to the next round at contest start.
 - Schedule an idle-capable backup for contest bells without exact alarm access. Defer dashboard and practice cache warmup until the first activity opens.
 - Add Contest Lab in Settings → Debug with timed simulations, individual widget and alert tests, notification progress updates and a reset that restores real contests.
 - Count each AtCoder problem on its first acceptance, including post-contest solves and histories beyond 10,000 submissions.
+
+### Fixed
+
+- include practice solves in Dashboard and Problemset totals
+- sync Ice Dev with the published 0.1.0 version and release notes
+- improve reminder delivery, widget timing and AtCoder solve totals
+
+### Added
+
+- add Contest Lab and restore the Next Up countdown
+
+### Documentation
+
+- add a quick start and expandable screenshot gallery to the README
+- streamline the Ice README around setup and a contest bell walkthrough
+
+### Automation
+
+- offer a manual PR link when Actions policy blocks creation
+
+### Changed
+
+- bump actions/upload-artifact from 6 to 7
+- bump actions/download-artifact from 7 to 8
+- bump actions/checkout from 5 to 7
+- bump com.google.devtools.ksp from 2.3.13 to 2.3.15
 
 ## [0.1.0] - 2026-12-13
 
