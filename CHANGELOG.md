@@ -6,27 +6,29 @@ Notable changes to Ice, newest first. Inspired by [Keep a Changelog](https://kee
 
 ### Contests and accounts
 
-- Switch the Next Up Contest widget to the local start time near zero or when exact alarms are unavailable, then advance to the next contest.
+- Keep the Next Up Contest countdown visible with or without exact alarms and advance to the next round at contest start.
 - Schedule an idle-capable backup for contest bells without exact alarm access. Defer dashboard and practice cache warmup until the first activity opens.
-- Add background reminder tests, widget previews and notification health checks in Settings → Debug.
+- Add Contest Lab in Settings → Debug with timed simulations, individual widget and alert tests, notification progress updates and a reset that restores real contests.
 - Refresh the Accounts page and count unique AtCoder problems solved during their contest in profile totals after sync. Practice activity stays available.
 
-### Repository maintenance
-
-- Expand reusable issue and pull request templates, including integration and release checklists.
-- Remove hosted emulator checks from Android quality while retaining lint, unit coverage and manual device tests.
+## [0.1.0] - 2026-12-13
 
 ### Added
 
-- Choose Release or Pre-release in **Settings → App updates**, read formatted release notes and download verified APKs with progress, cancellation, retries and optional Android notifications.
-- Review local crash reports on reopening Ice or in **Settings → Diagnostics**, expand technical details, delete individual reports and prepare a GitHub issue.
+- Choose **Release** for regular updates or **Pre-release** to also receive early builds in **Settings → App updates**.
+- Read what’s new before downloading. Track progress in Ice or Android notifications, cancel a download, or retry after an interruption.
+- Turn on automatic downloads if you prefer. Wi-Fi only is on by default. Ice verifies the APK before Android asks you to confirm installation.
+- Review crash reports when you reopen Ice or in **Settings → Diagnostics**. Reports stay on your device until you choose to share them. You can inspect, copy or delete a report, or open a GitHub issue draft.
 
 ### Changed
 
-- Migrate previous Stable preferences to Release and Alpha, Beta and RC preferences to Pre-release.
-- Future releases publish a signed APK and SHA-256 checksum for direct installation. Previously published assets remain available.
-- Push and PR checks run tests without publishing Ice Dev APKs.
-- Added guides for first-time users, contributors and release maintainers.
+- Existing Stable preferences move to Release. Alpha, Beta and RC preferences move to Pre-release. Switching channels never downgrades Ice.
+- GitHub releases now include a signed APK and its SHA-256 checksum for direct installation instead of also publishing an Android App Bundle.
+
+### For contributors
+
+- Updated the setup and release guides, app screenshots, issue forms and pull request checklists.
+- Push and pull request checks run tests without publishing Ice Dev APKs. Android quality runs lint and unit-test coverage; device tests remain available manually.
 
 ## [0.0.4-alpha.1] - 2026-12-12
 
