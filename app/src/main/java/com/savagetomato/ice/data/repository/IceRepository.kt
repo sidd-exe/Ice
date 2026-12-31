@@ -20,7 +20,6 @@ import com.savagetomato.ice.data.remote.AtCoderContestScraper
 import com.savagetomato.ice.data.remote.CodeforcesApi
 import com.savagetomato.ice.data.remote.requireResult
 import com.savagetomato.ice.data.remote.KenkooooApi
-import com.savagetomato.ice.data.remote.KenkooooSubmissionDto
 import com.savagetomato.ice.domain.util.runSuspendCatching
 import com.savagetomato.ice.domain.model.AcCategory
 import com.savagetomato.ice.domain.model.AutoSyncFrequency
@@ -158,13 +157,7 @@ class IceRepository(
 
             supervisorScope {
                 val cfDeferred = async {
-                    runSuspendCatching {
-                        if (settings.cfHandle.isNotBlank()) {
-                            syncCodeforcesUser(settings.cfHandle)
-                        } else {
-                            clearPlatformUser(Platform.CODEFORCES)
-                        }
-                    }
+                    syncCodeforcesProfile(settings.cfHandle)
                 }
                 val acDeferred = async {
                     runSuspendCatching {
@@ -412,7 +405,7 @@ class IceRepository(
             combine(
                 catalogContestDao.observeByPlatform(platform.name),
                 catalogProblemDao.observeByPlatform(platform.name),
-                solvedProblemDao.observeAll(),
+                solvedProblemDao.observeByPlatform(platform.name),
                 attemptedProblemDao.observeByPlatform(platform.name)
             ) { contestEntities, problemEntities, solvedEntities, attemptedEntities ->
                 val solvedIds = solvedEntities
@@ -598,6 +591,11 @@ class IceRepository(
 
     private suspend fun clearPlatformUser(platform: Platform) = syncStore.clearUser(platform)
 
+    internal suspend fun syncCodeforcesProfile(handle: String? = null): Result<Unit> = runSuspendCatching {
+        val user = handle ?: settingsDataStore.getSettings().cfHandle
+        if (user.isNotBlank()) syncCodeforcesUser(user) else clearPlatformUser(Platform.CODEFORCES)
+    }
+
     private suspend fun syncCodeforcesUser(handle: String) = coroutineScope {
         val infoDeferred = async { codeforcesApi.getUserInfo(handle) }
         val ratingDeferred = async { codeforcesApi.getUserRating(handle) }
@@ -668,11 +666,15 @@ class IceRepository(
     private suspend fun syncAtCoderUser(handle: String) = coroutineScope {
         val historyDeferred = async { atCoderApi.getUserHistory(handle) }
         val difficultyMapDeferred = async { getProblemDifficultyMap() }
-        val submissionsDeferred = async { fetchAllAtCoderSubmissions(handle) }
 
         val historyItems = historyDeferred.await()
         val difficultyMap = difficultyMapDeferred.await()
-        val submissions = submissionsDeferred.await()
+        val submissions = withContext(Dispatchers.Default) {
+            fetchAtCoderHistory() { from ->
+                if (from > 0) kotlinx.coroutines.delay(1100)
+                kenkooooApi.getUserSubmissions(handle, from)
+            }
+        }
 
         val ratingPoints = historyItems
             .filter { it.isRated }
@@ -693,11 +695,8 @@ class IceRepository(
             }
             .sortedBy { it.timestampSeconds }
 
-        val solvedProblems = submissions
+        val solvedProblems = submissions.solved
             .asSequence()
-            .filter { it.result == "AC" }
-            .sortedBy { it.epochSecond }
-            .distinctBy { it.problemId }
             .map { sub ->
                 SolvedProblem(
                     id = "ac_${sub.problemId}",
@@ -721,33 +720,10 @@ class IceRepository(
             solvedCount = solvedProblems.size
         )
 
-        val acSolvedIds = solvedProblems.mapTo(HashSet()) { it.id }
-        val acAttemptedEntities = submissions
-            .asSequence()
-            .filter { it.result != "AC" }
-            .map { "ac_${it.problemId}" }
-            .filter { it !in acSolvedIds }
-            .distinct()
-            .map { AttemptedProblemEntity(id = it, platform = Platform.ATCODER.name) }
-            .toList()
-
-        syncStore.replaceUser(profile, ratingPoints, solvedProblems, acAttemptedEntities)
-    }
-
-    private suspend fun fetchAllAtCoderSubmissions(handle: String): List<KenkooooSubmissionDto> {
-        val all = mutableListOf<KenkooooSubmissionDto>()
-        var fromSecond = 0L
-        val maxPages = 20
-        for (page in 0 until maxPages) {
-            val batch = kenkooooApi.getUserSubmissions(user = handle, fromSecond = fromSecond)
-            if (batch.isEmpty()) break
-            all.addAll(batch)
-            if (batch.size < 500) break
-            val maxEpoch = batch.maxOf { it.epochSecond }
-            if (maxEpoch < fromSecond) break
-            fromSecond = maxEpoch + 1L
+        val attempted = submissions.attempted.map {
+            AttemptedProblemEntity(id = "ac_$it", platform = Platform.ATCODER.name)
         }
-        return all
+        syncStore.replaceUser(profile, ratingPoints, solvedProblems, attempted)
     }
 
     private suspend fun getProblemDifficultyMap(): Map<String, Int?> {

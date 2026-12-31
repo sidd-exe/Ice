@@ -42,7 +42,7 @@ sequenceDiagram
 ```
 
 1. [ContestNotificationScheduler](../app/src/main/java/com/savagetomato/ice/notification/ContestNotificationScheduler.kt) coordinates the [durable snapshot](DATABASE.md) and named work. `rescheduleAll()` serializes reconciliation. Check both schedule and cancellation paths when changing work names.
-2. [ContestAlarmScheduler](../app/src/main/java/com/savagetomato/ice/notification/ContestAlarmScheduler.kt) can add exact alarms for the half-hour, bell and start events when allowed. Keep WorkManager coverage when permission is denied.
+2. [ContestAlarmScheduler](../app/src/main/java/com/savagetomato/ice/notification/ContestAlarmScheduler.kt) adds exact alarms for the half-hour, bell and start events when allowed. Without access, bells and starts use inexact alarms that can run while idle. WorkManager stays scheduled in both cases. Android can defer delivery under battery and idle restrictions.
 3. [ContestAlertDelivery](../app/src/main/java/com/savagetomato/ice/notification/ContestAlertDelivery.kt) loads the current reminder for bell/start events or the current contest for eligibility events. It drops stale start times, removed reminders and events outside `ContestAlert.isInWindow`. Eligibility uses the current handles and ratings.
 4. [IceNotificationManager](../app/src/main/java/com/savagetomato/ice/notification/IceNotificationManager.kt) posts through Android channels. Its delivery key includes notification ID and occurrence so the alarm and worker can refer to the same event. The countdown uses Android's chronometer. Don't introduce a per-second worker.
 
@@ -54,6 +54,16 @@ sequenceDiagram
 
 ## Diagnose a missing alert
 
-Check the saved occurrence, device clock, exact-alarm access, notification permission and channel. Inspect `adb logcat -s IceNotifications IceBackground` for stale work and retries. Exercise both a late start and a removed bell, then test the [destination](NAVIGATION.md) on a warm app. Debug simulation tests presentation only.
+Check the saved occurrence, device clock, exact-alarm access, notification permission and channel. Inspect `adb logcat -s IceNotifications IceBackground` for stale work and retries. Exercise both a late start and a removed bell, then test the [destination](NAVIGATION.md) on a warm app.
+
+## Contest Lab
+
+Open **Settings → Debug → System health** to check channels, exact alarms, background restrictions and saved reminders. The timeline shows expected timing. Check the actual notification shade and home screen to verify delivery.
+
+- **Run simulation** pairs the live alert with a two-round widget preview. Add the Next Up Contest widget first. Choose 30 seconds, one minute or five minutes until the first start.
+- **Live countdown** uses that duration and the selected elapsed time. Check progress with live updates enabled and disabled.
+- **Background notification** schedules a reminder in one minute and a start in two. Lock the phone. **Contest start** uses the same scheduled path with only 30 seconds remaining in the one-minute window. Its bar begins halfway through.
+- The simulated reminder worker refreshes the active notification for at most one minute. Android can defer the worker. Real contest scheduling stays separate.
+- Each new test replaces the previous test. **Reset all tests** cancels simulated alerts, clears the widget preview and requests a refresh from real data. Retry reset if any step reports a failure.
 
 Run `NotificationDeliveryTest`, `NotificationScheduleTest`, `PracticeReminderLogicTest` and `BackgroundFailureTest`. For persistence changes also run the [device migration test](TESTING.md).

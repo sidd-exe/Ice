@@ -16,12 +16,17 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 internal object WidgetUpdates {
     val rollover = kotlinx.coroutines.flow.MutableStateFlow(0L)
+    fun tick() = rollover.update { it + 1 }
+    fun hasContestWidget(context: Context) = installedIds(context, NextContestReceiver::class.java).isNotEmpty()
     val systemDark = MutableStateFlow(false)
     private val observing = java.util.concurrent.atomic.AtomicBoolean()
+    private val observingDashboard = java.util.concurrent.atomic.AtomicBoolean()
+    private val observingContests = java.util.concurrent.atomic.AtomicBoolean()
     private val providers = mapOf(
         NextContestReceiver::class.java to NextContestWidget(),
         RatingsSummaryReceiver::class.java to RatingsSummaryWidget(),
@@ -36,7 +41,23 @@ internal object WidgetUpdates {
 
     @OptIn(FlowPreview::class)
     fun observe(context: Context, repository: IceRepository, appScope: CoroutineScope) {
-        if (providers.keys.none { installedIds(context, it).isNotEmpty() } || !observing.compareAndSet(false, true)) return
+        val installed = providers.keys.filter { installedIds(context, it).isNotEmpty() }
+        if (installed.isEmpty()) return
+        if (installed.any { it != NextContestReceiver::class.java } && observingDashboard.compareAndSet(false, true)) {
+            appScope.launch {
+                repository.dashboardDataFlow.debounce(700).collect {
+                    for ((provider, widget) in providers) {
+                        if (provider != NextContestReceiver::class.java) refreshProvider(context, provider, widget)
+                    }
+                }
+            }
+        }
+        if (NextContestReceiver::class.java in installed && observingContests.compareAndSet(false, true)) {
+            appScope.launch {
+                repository.upcomingContestsFlow.debounce(700).collect { refreshNextContest(context) }
+            }
+        }
+        if (!observing.compareAndSet(false, true)) return
         appScope.launch {
             combine(
                 repository.settingsFlow.map { Triple(it.themeMode, it.themePalette, it.dynamicColor) }
@@ -46,19 +67,13 @@ internal object WidgetUpdates {
                 refresh(context)
             }
         }
-        appScope.launch {
-            combine(repository.dashboardDataFlow, repository.upcomingContestsFlow, repository.settingsFlow) {
-                _, _, _ -> Unit
-            }.debounce(700).collect {
-                refresh(context)
-            }
-        }
     }
     fun onConfigurationChanged(configuration: Configuration) {
         systemDark.value = configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
     }
 
     suspend fun refreshNextContest(context: Context) {
+        tick()
         val provider = NextContestReceiver::class.java
         refreshProvider(context, provider, providers.getValue(provider))
     }
@@ -89,7 +104,6 @@ internal object WidgetUpdates {
 
 class ContestWidgetRolloverWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
-        WidgetUpdates.rollover.value = java.time.Instant.now().epochSecond
         WidgetUpdates.refreshNextContest(applicationContext)
         return Result.success()
     }

@@ -17,7 +17,19 @@ import java.time.LocalDate
 class DashboardDataForHandlesTest {
     private val now = Instant.now().epochSecond
     private val cf = PlatformProfile(Platform.CODEFORCES, "CfUser", rating = 1250)
-    private val ac = PlatformProfile(Platform.ATCODER, "acUser", rating = 700)
+    private val ac = PlatformProfile(Platform.ATCODER, "acUser", rating = 700, solvedCount = 1)
+
+    @Test
+    fun staleContestCountIncludesUnratedPracticeAndOlderSolves() {
+        val practice = acProblem.copy(id = "ac_practice", rating = null)
+        val older = acProblem.copy(id = "ac_older", solvedAtSeconds = now - 400L * 86400)
+        val data = dashboardDataForHandles(
+            cf.handle, ac.handle, listOf(cf, ac), emptyList(),
+            listOf(cfProblem, acProblem, practice, older), null
+        )
+        assertEquals(3, data.acProfile?.solvedCount)
+        assertEquals(3, data.activityDays.last().solvedCount)
+    }
     private val cfPoint = RatingPoint(Platform.CODEFORCES, "cf", "CF contest", now, 1250, 1200, 33)
     private val acPoint = RatingPoint(Platform.ATCODER, "ac", "AC contest", now, 700, 640, 45)
     private val cfProblem = SolvedProblem("cf", Platform.CODEFORCES, "CF solve", 1300, now)

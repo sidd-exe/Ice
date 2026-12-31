@@ -34,7 +34,6 @@ class IceApplication : Application(), WorkConfiguration.Provider {
     override fun onCreate() {
         super.onCreate()
         CrashReports.install(this) { startupCaches.settingsSnapshotFlow.value?.updates?.saveCrashes == true }
-        startupCaches.warmUpCaches()
         appScope.launch {
             runSuspendCatching {
                 val settings = startupCaches.settingsSnapshotFlow.filterNotNull().first()

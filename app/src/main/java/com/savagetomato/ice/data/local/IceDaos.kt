@@ -56,6 +56,9 @@ interface SolvedProblemDao {
     @Query("SELECT * FROM solved_problems ORDER BY solvedAtSeconds DESC")
     fun observeAll(): Flow<List<SolvedProblemEntity>>
 
+    @Query("SELECT * FROM solved_problems WHERE platform = :platform ORDER BY solvedAtSeconds DESC")
+    fun observeByPlatform(platform: String): Flow<List<SolvedProblemEntity>>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(problems: List<SolvedProblemEntity>)
 

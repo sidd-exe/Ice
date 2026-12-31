@@ -2,7 +2,7 @@ package com.savagetomato.ice
 
 import com.savagetomato.ice.data.remote.KenkooooSubmissionDto
 import com.savagetomato.ice.domain.util.runSuspendCatching
-import com.savagetomato.ice.ui.practice.training.PracticeTrainingViewModel
+import com.savagetomato.ice.data.repository.fetchAtCoderHistory
 import com.savagetomato.ice.ui.practice.training.ReactiveDateController
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
@@ -15,44 +15,22 @@ import java.time.LocalDate
 class AuditPhase1FixesTest {
 
     @Test
-    fun fetchRecentAcSolvedIdsStopsImmediatelyWhenBatchSmallerThan500() = runBlocking {
-        var calls = 0
-        val solved = PracticeTrainingViewModel.fetchRecentAcSolvedIdsFromBatches(
-            fetchBatch = {
-                calls++
-                listOf(
-                    KenkooooSubmissionDto(1L, 1_700_000_010L, "abc350_a", "abc350", "AC"),
-                    KenkooooSubmissionDto(2L, 1_700_000_020L, "abc350_b", "abc350", "WA")
-                )
-            },
-            nowEpochSeconds = 1_700_000_100L
-        )
-        assertEquals(1, calls)
-        assertEquals(setOf("ac_abc350_a"), solved)
+    fun contestHistoryContinuesBeyondTenThousandWithOverlappingPages() = runBlocking {
+        val solves = fetchAtCoderHistory() { from ->
+            (from.coerceAtLeast(1)..minOf(from.coerceAtLeast(1) + 499, 10001)).map {
+                KenkooooSubmissionDto(it, it, "p$it", "abc", "AC")
+            }
+        }
+        assertEquals(10001, solves.solved.size)
     }
 
-    @Test
-    fun fetchRecentAcSolvedIdsStopsWhenNextBatchIsEmpty() = runBlocking {
-        val requestedStarts = mutableListOf<Long>()
-        val page1 = (0 until 500).map { i ->
-            KenkooooSubmissionDto(
-                id = i.toLong(),
-                epochSecond = 1_700_000_000L + i,
-                problemId = "abc350_a",
-                contestId = "abc350",
-                result = if (i == 499) "AC" else "WA"
-            )
+    @Test(expected = IllegalStateException::class)
+    fun stalledHistoryCannotReplaceTheCache() {
+        runBlocking {
+            fetchAtCoderHistory() {
+                List(500) { KenkooooSubmissionDto(it.toLong(), 2, "a", "abc", "AC") }
+            }
         }
-        val solved = PracticeTrainingViewModel.fetchRecentAcSolvedIdsFromBatches(
-            fetchBatch = { fromSec ->
-                requestedStarts += fromSec
-                if (requestedStarts.size == 1) page1 else emptyList()
-            },
-            nowEpochSeconds = 1_700_001_000L
-        )
-        assertEquals(2, requestedStarts.size)
-        assertEquals(1_700_000_500L, requestedStarts[1])
-        assertEquals(setOf("ac_abc350_a"), solved)
     }
 
     @Test

@@ -44,7 +44,7 @@ flowchart LR
 
 `syncAll` can force a catalog language refresh after a settings version change. This is a data refresh, not a Room schema migration. A repository force flag alone does not disable HTTP caching.
 
-For AtCoder profile history, `fetchAllAtCoderSubmissions` starts at second zero, advances to the largest returned epoch second plus one, and stops on a short batch, a non-advancing result or the page cap. The current limit is 20 batches of 500. Check this boundary before assuming complete lifetime coverage. The [practice verifier](PRACTICE_ENGINE.md) also has a separate recent-submission path.
+`fetchAtCoderHistory` scans batches of 500 from epoch zero. Full pages overlap at the last second to include simultaneous submissions. A short page completes the scan. A stalled cursor or failed request aborts the refresh before replacing cached data. Keep the first acceptance regardless of contest time and keep attempts only for unsolved problems. [Practice verification](PRACTICE_ENGINE.md) checks both judges.
 
 ## Adding an endpoint
 

@@ -13,15 +13,16 @@ sequenceDiagram
     participant Prefs as DataStore
     participant Activity as MainActivity
     participant UI as IceAppShell
-    App->>Cache: warmUpCaches()
+    App->>Cache: Initialize settings snapshot
     Cache->>Prefs: Collect settingsFlow
+    Activity->>Cache: warmUpCaches() once per process
     Activity->>Cache: Is settingsSnapshotFlow still null?
     Prefs-->>Cache: UserSettings
     Cache-->>Activity: Saved theme and preferences
     Activity->>UI: Compose themed destinations
 ```
 
-[StartupCaches](../app/src/main/java/com/savagetomato/ice/StartupCaches.kt) also primes repository flows. The splash condition in [MainActivity](../app/src/main/java/com/savagetomato/ice/MainActivity.kt) waits for settings, not fresh judge data. If the first frame uses the wrong palette, inspect the settings snapshot before investigating networking.
+[StartupCaches](../app/src/main/java/com/savagetomato/ice/StartupCaches.kt) primes repository flows on the first activity launch so a background alarm can skip loading practice catalogs and dashboard history. The splash condition in [MainActivity](../app/src/main/java/com/savagetomato/ice/MainActivity.kt) waits for saved settings. If the first frame uses the wrong palette, inspect the settings snapshot before investigating networking.
 
 ## Updates and diagnostics
 
@@ -49,6 +50,8 @@ sequenceDiagram
 1. [DashboardViewModel](../app/src/main/java/com/savagetomato/ice/ui/dashboard/DashboardViewModel.kt) invokes `syncAllAction(true)`. The function parameter allows tests to supply a fake sync.
 2. [IceRepository.syncAll](../app/src/main/java/com/savagetomato/ice/data/repository/IceRepository.kt) runs Codeforces, AtCoder and contest tasks under supervision. A blank handle clears that platform's user snapshot. Each successful platform can commit even if another fails. The first recorded failure prevents advancing the overall freshness timestamp.
 3. [SyncStore](../app/src/main/java/com/savagetomato/ice/data/local/SyncStore.kt) groups related writes. [dashboardDataForHandles](../app/src/main/java/com/savagetomato/ice/data/repository/DashboardDataForHandles.kt) matches cached data to configured handles. The ViewModel applies the platform filter and computes visible statistics.
+
+AtCoder counts each problem once at its earliest accepted submission, including practice and upsolving. Missing difficulty does not exclude a solve. Dashboard derives the AtCoder count from all stored solves for the matching account, including those older than the heatmap. A contest-only cache bypasses the freshness check on the next permitted sync. The combined total adds both platform totals.
 
 **Debugging example:** If only one platform is stale, compare its saved handle with `profiles.handle`, inspect that platform's request result, then check the selected filter. A successful refresh of the other platform doesn't establish that both completed.
 

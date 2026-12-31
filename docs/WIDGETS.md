@@ -20,18 +20,24 @@ Widgets run through launcher-managed instances. They can't depend on a screen Vi
 
 ```mermaid
 flowchart LR
-    Flows[Dashboard, contests and settings] --> Delay[700 ms debounce]
-    Delay --> Refresh[Refresh installed providers]
+    Dashboard[Dashboard data] --> Stats[Refresh installed profile widgets after 700 ms]
+    Contests[Contest data] --> Next
+    Stats --> IDs
     Theme[Appearance or system night mode] --> Refresh
     Refresh --> IDs[Resolve launcher IDs to Glance IDs]
     IDs --> View[Widget update]
     Worker[ContestWidgetRolloverWorker] --> Next[Refresh next contest]
+    Alarm[Widget alarm] --> Next
     Next --> View
 ```
 
 [WidgetUpdates.observe](../app/src/main/java/com/savagetomato/ice/widget/WidgetUpdates.kt) first checks for installed providers and guards against duplicate observers. Appearance changes have a separate path from debounced data updates. The application can have multiple instances of one provider. If a launcher ID no longer maps to a Glance ID, the refresh skips that instance.
 
 `IceWidget.provideGlance` uses `SizeMode.Exact`. Read `LocalSize` when adapting content. [WidgetCharts](../app/src/main/java/com/savagetomato/ice/widget/WidgetCharts.kt) renders bitmaps for heatmaps, rating plots and medallions. Separate data aggregation from drawing so date buckets and empty states can be tested without a launcher.
+
+The Next Up Contest widget counts down to the nearest future start, including when exact alarms are unavailable. A short Glance session renders the final five seconds as text bounded at zero. At start, the widget skips every started round and shows the next contest or the empty state. WorkManager backs up the start alarm. Without exact access, the widget requests an earlier inexact refresh to allow time for the transition. If Android delays the transition itself, the launcher Chronometer can still run past zero until Ice gets a chance to redraw.
+
+In [Contest Lab](NOTIFICATIONS.md#contest-lab), select a duration for a single round, two rounds 30 seconds apart or an empty widget. All Next Up instances share the preview. After the last start, the widget stays empty for 30 seconds. Reset cancels the separate preview alarms and tagged work and refreshes real contests.
 
 ## Taps and reminders
 

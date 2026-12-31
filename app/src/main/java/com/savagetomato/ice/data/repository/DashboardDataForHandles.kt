@@ -33,7 +33,10 @@ internal fun dashboardDataForHandles(
         cfHandle = cfHandle,
         acHandle = acHandle,
         cfProfile = cfProfile,
-        acProfile = acProfile,
+        // Practice can record a solve before the next profile refresh.
+        acProfile = acProfile?.copy(
+            solvedCount = visibleProblems.count { it.platform == Platform.ATCODER }
+        ),
         ratingHistory = visibleHistory,
         solvedProblems = visibleProblems,
         activityDays = computeActivityDays(visibleProblems, visibleHistory),

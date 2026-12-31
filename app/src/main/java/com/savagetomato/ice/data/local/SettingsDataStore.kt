@@ -75,6 +75,7 @@ class SettingsDataStore(private val context: Context) {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
         val THEME_PALETTE = stringPreferencesKey("theme_palette")
+        val FULL_AC_HISTORY = booleanPreferencesKey("full_ac_history")
         val REMINDER_LEAD_MINUTES = longPreferencesKey("reminder_lead_minutes")
         val LIVE_NOTIFICATIONS = booleanPreferencesKey("live_notifications")
         val LIVE_UPDATES_ENABLED = booleanPreferencesKey("live_updates_enabled")
@@ -162,7 +163,10 @@ class SettingsDataStore(private val context: Context) {
             autoSyncFrequency = AutoSyncFrequency.fromHours(prefs[Keys.AUTO_SYNC_FREQUENCY_HOURS]),
             syncWifiOnly = prefs[Keys.SYNC_WIFI_ONLY] ?: false,
             updates = updatePreferences(prefs),
-            lastSyncedMillis = prefs[Keys.LAST_SYNCED_MILLIS],
+            // A contest-only snapshot must not suppress the first full history refresh.
+            lastSyncedMillis = prefs[Keys.LAST_SYNCED_MILLIS]?.takeIf {
+                prefs[Keys.AC_HANDLE].isNullOrBlank() || prefs[Keys.FULL_AC_HISTORY] == true
+            },
             practiceQuestionCount = (prefs[IcePreferenceKeys.PRACTICE_QUESTION_COUNT] ?: 3).coerceIn(1, 10),
             practicePlatformScope = PracticePlatformScope.fromName(prefs[IcePreferenceKeys.PRACTICE_PLATFORM_SCOPE]),
             practiceMinDifficulty = prefs[IcePreferenceKeys.PRACTICE_MIN_DIFFICULTY] ?: 800,
@@ -462,6 +466,7 @@ class SettingsDataStore(private val context: Context) {
         context.settingsDataStore.edit { prefs ->
             if (millis == null) {
                 prefs.remove(Keys.CONTESTS_SYNCED_MILLIS)
+                prefs[Keys.FULL_AC_HISTORY] = true
             } else {
                 prefs[Keys.CONTESTS_SYNCED_MILLIS] = millis
             }

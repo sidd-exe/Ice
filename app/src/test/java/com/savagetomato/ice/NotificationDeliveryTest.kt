@@ -1,6 +1,13 @@
 package com.savagetomato.ice
 
+import android.app.Notification
+import android.content.Context
+import com.savagetomato.ice.notification.TEST_ID
+import com.savagetomato.ice.notification.testContest
 import android.Manifest
+import android.app.AlarmManager
+import com.savagetomato.ice.notification.ContestAlarmScheduler
+import org.robolectric.shadows.ShadowAlarmManager
 import android.app.Application
 import android.app.NotificationManager
 import com.savagetomato.ice.domain.model.Contest
@@ -28,6 +35,61 @@ class NotificationDeliveryTest {
         startTimeSeconds = System.currentTimeMillis() / 1000 + 600,
         durationSeconds = 7200, registerUrl = "", isReminderScheduled = true
     )
+
+    @Test
+    fun livePreviewIncludesProgressWithEitherStyle() {
+        for (promote in listOf(false, true)) {
+            val notification = manager.buildLiveCountdownNotification(
+                "preview", "AtCoder", "Round", "", "", System.currentTimeMillis() + 30_000,
+                60_000, 30_000, 30_000, promote
+            )
+            assertEquals(500, notification.extras.getInt(Notification.EXTRA_PROGRESS))
+            assertEquals(1000, notification.extras.getInt(Notification.EXTRA_PROGRESS_MAX))
+        }
+    }
+
+    @Test
+    fun scheduledProgressAdvancesAndResetRejectsLateUpdates() {
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val start = System.currentTimeMillis() / 1000 + 30
+        val prefs = app.getSharedPreferences(TEST_ID, Context.MODE_PRIVATE)
+        prefs.edit().putLong("start", start).apply()
+        fun post() = manager.postBelledReminder(testContest(start), start * 1000 - 60_000, 1, true, false)
+        post()
+        assertTrue(manager.updateTestProgress(start, false))
+        val progress = system.activeNotifications.single().notification.extras.getInt(Notification.EXTRA_PROGRESS)
+        assertTrue(progress in 500..550)
+        prefs.edit().clear().apply()
+        manager.cancelAllForContest(TEST_ID)
+        assertFalse(manager.updateTestProgress(start, false))
+        post()
+        assertTrue(system.activeNotifications.isEmpty())
+    }
+
+    @Test
+    fun exactAccessKeepsSeparateLeadAndStartAlarms() {
+        val alarms = shadowOf(checkNotNull(app.getSystemService(AlarmManager::class.java)))
+        val scheduler = ContestAlarmScheduler(app)
+        ShadowAlarmManager.setCanScheduleExactAlarms(true)
+        val start = contest.startTimeSeconds * 1000
+        scheduler.schedule(ContestAlert.BELLED, contest, start - 300_000, 5)
+        scheduler.schedule(ContestAlert.STARTED, contest, start)
+        assertEquals(2, alarms.scheduledAlarms.size)
+        assertTrue(alarms.scheduledAlarms.all { it.isAllowWhileIdle && it.windowLengthMs == 0L })
+    }
+
+    @Test
+    fun bellSurvivesDeniedExactAccessAndCanBeCancelled() {
+        val alarms = shadowOf(checkNotNull(app.getSystemService(AlarmManager::class.java)))
+        val scheduler = ContestAlarmScheduler(app)
+        ShadowAlarmManager.setCanScheduleExactAlarms(false)
+        scheduler.schedule(ContestAlert.BELLED, contest, System.currentTimeMillis() + 60_000, 5)
+        val alarm = alarms.scheduledAlarms.single()
+        assertTrue(alarm.isAllowWhileIdle)
+        assertTrue(alarm.windowLengthMs != 0L)
+        scheduler.cancel(ContestAlert.BELLED, contest.id)
+        assertTrue(alarms.scheduledAlarms.isEmpty())
+    }
 
     @Test
     fun deniedPostDoesNotConsumeReminderAndFallbackDoesNotResurrectDismissedAlert() {

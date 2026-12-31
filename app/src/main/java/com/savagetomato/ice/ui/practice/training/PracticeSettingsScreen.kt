@@ -98,14 +98,7 @@ private enum class TagSheetMode(val title: String) {
 fun PracticeSettingsScreen(
     uiState: PracticeTrainingUiState,
     onBack: () -> Unit,
-    onApplyFilters: ((PracticeGeneratorPreferences) -> Unit)? = null,
-    onSetQuestionCount: (Int) -> Unit = {},
-    onSetPlatformScope: (PracticePlatformScope) -> Unit = {},
-    onSetDifficultyRange: (Int, Int) -> Unit = { _, _ -> },
-    onSetAutoScaleToRating: (Boolean) -> Unit = {},
-    onSetSkipAttempted: (Boolean) -> Unit = {},
-    onSetIncludedTags: (Set<String>) -> Unit = {},
-    onSetExcludedTags: (Set<String>) -> Unit = {},
+    onApplyFilters: (PracticeGeneratorPreferences) -> Unit = {},
     onSetPracticeReminderEnabled: (Boolean) -> Unit = {},
     onSetPracticeReminderTime: (Int, Int) -> Unit = { _, _ -> },
     onSetPracticeReminderDays: (Set<Int>) -> Unit = {},
@@ -169,7 +162,6 @@ fun PracticeSettingsScreen(
                         onValueChange = { count ->
                             haptics.tick()
                             draftGen = draftGen.copy(questionCount = count)
-                            onSetQuestionCount(count)
                         }
                     )
 
@@ -199,7 +191,6 @@ fun PracticeSettingsScreen(
                                 onSelect = { scope ->
                                     haptics.click()
                                     draftGen = draftGen.copy(platformScope = scope)
-                                    onSetPlatformScope(scope)
                                 }
                             )
                         }
@@ -222,7 +213,6 @@ fun PracticeSettingsScreen(
                         checked = draftGen.autoScaleToRating,
                         onCheckedChange = { autoScale ->
                             draftGen = draftGen.copy(autoScaleToRating = autoScale)
-                            onSetAutoScaleToRating(autoScale)
                         },
                         shape = groupedCardShape(cardIdx++, queueCardCount)
                     )
@@ -270,7 +260,6 @@ fun PracticeSettingsScreen(
                                     val minD = genSliderRange.start.roundToInt()
                                     val maxD = genSliderRange.endInclusive.roundToInt()
                                     draftGen = draftGen.copy(minDifficulty = minD, maxDifficulty = maxD)
-                                    onSetDifficultyRange(minD, maxD)
                                 },
                                 enabled = !draftGen.autoScaleToRating
                             )
@@ -283,7 +272,6 @@ fun PracticeSettingsScreen(
                         checked = draftGen.skipAttempted,
                         onCheckedChange = { skip ->
                             draftGen = draftGen.copy(skipAttempted = skip)
-                            onSetSkipAttempted(skip)
                         },
                         shape = groupedCardShape(cardIdx, queueCardCount)
                     )
@@ -457,10 +445,8 @@ fun PracticeSettingsScreen(
             onSelectionChange = { next ->
                 if (mode == TagSheetMode.INCLUDE) {
                     draftGen = draftGen.copy(includedTags = next)
-                    onSetIncludedTags(next)
                 } else {
                     draftGen = draftGen.copy(excludedTags = next)
-                    onSetExcludedTags(next)
                 }
             }
         )
@@ -481,17 +467,7 @@ fun PracticeSettingsScreen(
                     onClick = {
                         haptics.click()
                         showApplyConfirmDialog = false
-                        if (onApplyFilters != null) {
-                            onApplyFilters(draftGen)
-                        } else {
-                            onSetQuestionCount(draftGen.questionCount)
-                            onSetPlatformScope(draftGen.platformScope)
-                            onSetDifficultyRange(draftGen.minDifficulty, draftGen.maxDifficulty)
-                            onSetAutoScaleToRating(draftGen.autoScaleToRating)
-                            onSetSkipAttempted(draftGen.skipAttempted)
-                            onSetIncludedTags(draftGen.includedTags)
-                            onSetExcludedTags(draftGen.excludedTags)
-                        }
+                        onApplyFilters(draftGen)
                     }
                 ) {
                     Text("Apply & Update Queue")
@@ -628,7 +604,7 @@ fun PracticeSettingsRoute(
         uiState = uiState,
         onBack = onBack,
         onApplyFilters = { updated ->
-            viewModel.applyGeneratorPreferencesAndReroll(updated) {
+            viewModel.applyPracticeFilters(updated) {
                 onBack()
             }
         },
