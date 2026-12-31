@@ -79,6 +79,15 @@ class ContestAlertDelivery @Inject constructor(
         }
     }
 
+    // The existing worker owns this bounded loop, never the broadcast receiver.
+    internal suspend fun trackTestCountdown(start: Long) {
+        val promote = settingsDataStore.getSettings().liveUpdatesEnabled
+        repeat(60) {
+            kotlinx.coroutines.delay(1_000L)
+            if (!notifications.updateTestProgress(start, promote)) return
+        }
+    }
+
     private fun skip(alert: ContestAlert, reason: String) {
         Log.d("IceNotifications", "Skipping $alert: $reason")
     }

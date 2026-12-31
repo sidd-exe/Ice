@@ -123,13 +123,16 @@ class ContestNotificationScheduler @Inject constructor(
         }
     }
 
-    internal suspend fun testReminder(delaySeconds: Long?) = reconciliation.withLock {
+    internal suspend fun testReminder(start: Long?) = reconciliation.withLock {
         val prefs = context.getSharedPreferences(TEST_ID, Context.MODE_PRIVATE)
-        val previous = prefs.getLong("start", 0L)
-        prefs.edit().clear().apply()
-        if (previous > 0L) cancelBelledContest(testContest(previous))
-        if (delaySeconds != null) {
-            val start = System.currentTimeMillis() / 1000 + delaySeconds
+        // Invalidate delivery first, retaining the occurrence if cleanup needs a retry.
+        val previous = prefs.getLong("start", prefs.getLong("pending_reset", 0L))
+        if (previous > 0L) {
+            prefs.edit().remove("start").putLong("pending_reset", previous).apply()
+            cancelBelledContest(testContest(previous))
+            prefs.edit().remove("pending_reset").apply()
+        }
+        if (start != null) {
             prefs.edit().putLong("start", start).apply()
             scheduleBelledContest(testContest(start), settingsDataStore.getSettings(), postConfirmation = false)
         }

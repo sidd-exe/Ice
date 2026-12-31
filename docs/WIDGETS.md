@@ -35,9 +35,9 @@ flowchart LR
 
 `IceWidget.provideGlance` uses `SizeMode.Exact`. Read `LocalSize` when adapting content. [WidgetCharts](../app/src/main/java/com/savagetomato/ice/widget/WidgetCharts.kt) renders bitmaps for heatmaps, rating plots and medallions. Separate data aggregation from drawing so date buckets and empty states can be tested without a launcher.
 
-The Next Up Contest widget selects the nearest future start. Android's launcher clock can continue below zero. With exact alarm access, a non-waking alarm switches to the local start time five seconds before start and another refreshes at start. Without access the widget displays the local start time throughout. WorkManager backs up rollover, keyed by start time so a postponed contest can schedule a new refresh. Android can defer refresh while idle.
+The Next Up Contest widget counts down to the nearest future start, including when exact alarms are unavailable. A short Glance session renders the final five seconds as text bounded at zero. At start, the widget skips every started round and shows the next contest or the empty state. WorkManager backs up the start alarm. Without exact access, the widget requests an earlier inexact refresh to allow time for the transition. If Android delays the transition itself, the launcher Chronometer can still run past zero until Ice gets a chance to redraw.
 
-In **Settings → Debug**, test one round, two rounds 30 seconds apart or an empty widget. The simulation applies to all Next Up instances, lasts through a final 30-second empty state and leaves saved contests untouched. Reset all tests to return early.
+In [Contest Lab](NOTIFICATIONS.md#contest-lab), select a duration for a single round, two rounds 30 seconds apart or an empty widget. All Next Up instances share the preview. After the last start, the widget stays empty for 30 seconds. Reset cancels the separate preview alarms and tagged work and refreshes real contests.
 
 ## Taps and reminders
 

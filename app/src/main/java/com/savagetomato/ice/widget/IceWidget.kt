@@ -21,6 +21,7 @@ import androidx.glance.unit.ColorProvider
 import com.savagetomato.ice.domain.model.PlatformProfile
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.runtime.getValue
@@ -150,23 +151,18 @@ sealed class IceWidget(private val kind: WidgetKind) : GlanceAppWidget() {
                             val preview = ContestWidgetSchedule.preview(context, now)
                             val contest = upcomingContest(preview?.first ?: contests, now)
                             val boundary = contest?.startTimeSeconds ?: preview?.second
-                            val live by produceState(false, boundary, revision) {
-                                value = false
-                                if (boundary != null) {
-                                    value = ContestWidgetSchedule.schedule(context, boundary)
-                                    // A short Glance session can handle the transition directly.
-                                    val wait = boundary * 1000 - System.currentTimeMillis()
-                                    if (wait in 1L..45_000L) {
-                                        if (value) {
-                                            kotlinx.coroutines.delay((wait - ContestWidgetSchedule.HANDOFF_MS).coerceAtLeast(0L))
-                                            value = false
-                                        }
-                                        kotlinx.coroutines.delay((boundary * 1000 - System.currentTimeMillis()).coerceAtLeast(0L))
-                                        WidgetUpdates.tick()
-                                    }
+                            LaunchedEffect(boundary, revision) {
+                                if (boundary == null) return@LaunchedEffect
+                                ContestWidgetSchedule.schedule(context, boundary, preview != null)
+                                val wait = boundary * 1000L - System.currentTimeMillis()
+                                if (wait <= 45_000L) {
+                                    kotlinx.coroutines.delay(wait)
+                                    WidgetUpdates.tick()
                                 }
                             }
-                            ContestContent(context, contest, scheme, live)
+                            key(boundary, revision) {
+                                ContestContent(context, contest, scheme)
+                            }
                         }
                         else -> {
                             val dashboard = repository.dashboardDataFlow.collectAsState(null).value
@@ -220,7 +216,7 @@ private fun Gap(size: Int) = Spacer(GlanceModifier.height(size.dp))
 
 
 @Composable
-private fun ContestContent(context: Context, contest: Contest?, scheme: ColorScheme, live: Boolean) {
+private fun ContestContent(context: Context, contest: Contest?, scheme: ColorScheme) {
     val colors = GlanceTheme.colors
     if (contest == null) {
         Label("Next contest", 19, true)
@@ -294,12 +290,12 @@ private fun ContestContent(context: Context, contest: Contest?, scheme: ColorSch
     val showActions = size.height >= if (wide) 176.dp else 240.dp
     if (wide && showActions) {
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            ContestClock(context, start, scheme, width - 112, tall, live, GlanceModifier.defaultWeight())
+            ContestClock(context, start, scheme, width - 112, tall, GlanceModifier.defaultWeight())
             Spacer(GlanceModifier.width(6.dp))
             ContestActions(contest)
         }
     } else {
-        ContestClock(context, start, scheme, width, tall, live, GlanceModifier.fillMaxWidth())
+        ContestClock(context, start, scheme, width, tall, GlanceModifier.fillMaxWidth())
         if (showActions) {
             Gap(5)
             Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -323,25 +319,37 @@ private fun ContestClock(
     scheme: ColorScheme,
     width: Float,
     tall: Boolean,
-    live: Boolean,
     modifier: GlanceModifier
 ) {
     val remaining = (start.toEpochMilli() - System.currentTimeMillis()).coerceAtLeast(0L)
     val clockSize = countdownTextSize(context, width - 8, remaining, if (tall) 31 else 23)
-    val ticking = live && remaining > ContestWidgetSchedule.HANDOFF_MS
-    val layout = if (ticking) R.layout.widget_countdown else R.layout.widget_start_time
+    val label by produceState(ContestWidgetSchedule.finalLabel(remaining), start) {
+        while (true) {
+            val left = start.toEpochMilli() - System.currentTimeMillis()
+            value = ContestWidgetSchedule.finalLabel(left)
+            if (left <= 0L || left > 45_000L) break
+            val next = if (left > ContestWidgetSchedule.HANDOFF_MS) {
+                left - ContestWidgetSchedule.HANDOFF_MS
+            } else {
+                (left - 1L) % 1000L + 1L
+            }
+            kotlinx.coroutines.delay(next)
+        }
+    }
+    val text = ContestWidgetSchedule.finalLabel(remaining) ?: label
+    val layout = if (text == null) R.layout.widget_countdown else R.layout.widget_countdown_text
     val views = RemoteViews(context.packageName, layout).apply {
-        if (ticking) {
+        if (text == null) {
             setChronometerCountDown(R.id.widget_clock, true)
             setChronometer(R.id.widget_clock, SystemClock.elapsedRealtime() + remaining, null, true)
         } else {
-            setTextViewText(R.id.widget_clock, start.atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("HH:mm")))
+            setTextViewText(R.id.widget_clock, text)
         }
         setTextColor(R.id.widget_clock, scheme.primary.toArgb())
         setTextViewTextSize(R.id.widget_clock, TypedValue.COMPLEX_UNIT_SP, clockSize)
     }
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Label(if (ticking) "Starts in" else "Starts at", 10, color = GlanceTheme.colors.onSurfaceVariant)
+        Label("Starts in", 10, color = GlanceTheme.colors.onSurfaceVariant)
         AndroidRemoteViews(views, modifier = GlanceModifier.fillMaxWidth())
     }
 }

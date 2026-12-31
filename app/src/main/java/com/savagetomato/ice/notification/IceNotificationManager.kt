@@ -68,6 +68,10 @@ class IceNotificationManager @Inject constructor(@ApplicationContext private val
 
     @Synchronized
     private fun post(id: Int, notification: Notification, occurrence: Long? = null) {
+        // Reset can race a worker that already read the previous simulated round.
+        if (occurrence != null && (id == liveNotificationId(TEST_ID) || id == startedNotificationId(TEST_ID)) &&
+            context.getSharedPreferences(TEST_ID, Context.MODE_PRIVATE).getLong("start", 0L) != occurrence
+        ) return
         val key = occurrence?.let { deliveryKey(id, it) }
         if (key != null && delivered.contains(key)) return
         try {
@@ -311,6 +315,24 @@ class IceNotificationManager @Inject constructor(@ApplicationContext private val
         post(id, notification, contest.startTimeSeconds)
     }
 
+    // Refresh an existing test notification only. Never recreate a dismissed or reset test.
+    @Synchronized
+    internal fun updateTestProgress(start: Long, promote: Boolean): Boolean {
+        val manager = systemManager ?: return false
+        val id = liveNotificationId(TEST_ID)
+        val remaining = start * 1000L - System.currentTimeMillis()
+        if (remaining !in 1L..60_000L || !hasPermission()) return false
+        if (context.getSharedPreferences(TEST_ID, Context.MODE_PRIVATE).getLong("start", 0L) != start) return false
+        if (manager.activeNotifications.none { it.id == id && it.notification.`when` == start * 1000L }) return false
+        val contest = testContest(start)
+        val notification = buildLiveCountdownNotification(
+            TEST_ID, platformLabel(contest.platform), contest.name, contest.registerUrl, contest.contestPageUrl(),
+            start * 1000L, 60_000L, 60_000L - remaining, remaining, promote, systemManagedCountdown = true
+        )
+        manager.notify(id, notification)
+        return true
+    }
+
     // Type 4b: Live Countdown Progress Bar Notification (with Android 16+ Live Updates / Samsung Now Bar)
     fun buildLiveCountdownNotification(
         contestId: String,
@@ -383,6 +405,7 @@ class IceNotificationManager @Inject constructor(@ApplicationContext private val
                 .setOngoing(true)
                 .setAutoCancel(false)
                 .setCategory(Notification.CATEGORY_PROGRESS)
+                .setProgress(LIVE_PROGRESS_MAX, progressValue, false)
                 .setStyle(progressStyle)
             if (systemManagedCountdown) {
                 builder.setTimeoutAfter(safeRemainingMillis)
@@ -434,8 +457,8 @@ class IceNotificationManager @Inject constructor(@ApplicationContext private val
             .setAutoCancel(false)
             .setCategory(NotificationCompat.CATEGORY_EVENT)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
-        if (systemManagedCountdown) builder.setTimeoutAfter(safeRemainingMillis)
             .setProgress(LIVE_PROGRESS_MAX, progressValue, false)
+        if (systemManagedCountdown) builder.setTimeoutAfter(safeRemainingMillis)
 
         if (registerUrl.isNotBlank()) {
             addRegisterAction(builder, registerUrl, notifId + 1)
@@ -515,6 +538,7 @@ class IceNotificationManager @Inject constructor(@ApplicationContext private val
         systemManager?.cancel(notificationId)
     }
 
+    @Synchronized
     fun cancelAllForContest(contestId: String) {
         val manager = systemManager ?: return
         manager.cancel(eligible24hNotificationId(contestId))

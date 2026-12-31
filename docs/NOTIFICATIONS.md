@@ -56,6 +56,14 @@ sequenceDiagram
 
 Check the saved occurrence, device clock, exact-alarm access, notification permission and channel. Inspect `adb logcat -s IceNotifications IceBackground` for stale work and retries. Exercise both a late start and a removed bell, then test the [destination](NAVIGATION.md) on a warm app.
 
-In **Settings → Debug**, check notification health, then run **Test background notification** and lock the phone. The scheduled test uses a private simulated contest, a one-minute lead and a start two minutes after scheduling. **Test contest start** uses the same delivery path with a start 30 seconds away. Both force the countdown and start presentation for the test, respect Android permissions and replace the previous scheduled test. **Reset all tests** also stops the separate live presentation preview. Force-stopping the app prevents Android from delivering scheduled work.
+## Contest Lab
+
+Open **Settings → Debug → System health** to check channels, exact alarms, background restrictions and saved reminders. The timeline shows expected timing. Check the actual notification shade and home screen to verify delivery.
+
+- **Run simulation** pairs the live alert with a two-round widget preview. Add the Next Up Contest widget first. Choose 30 seconds, one minute or five minutes until the first start.
+- **Live countdown** uses that duration and the selected elapsed time. Check progress with live updates enabled and disabled.
+- **Background notification** schedules a reminder in one minute and a start in two. Lock the phone. **Contest start** uses the same scheduled path with only 30 seconds remaining in the one-minute window. Its bar begins halfway through.
+- The simulated reminder worker refreshes the active notification for at most one minute. Android can defer the worker. Real contest scheduling stays separate.
+- Each new test replaces the previous test. **Reset all tests** cancels simulated alerts, clears the widget preview and requests a refresh from real data. Retry reset if any step reports a failure.
 
 Run `NotificationDeliveryTest`, `NotificationScheduleTest`, `PracticeReminderLogicTest` and `BackgroundFailureTest`. For persistence changes also run the [device migration test](TESTING.md).

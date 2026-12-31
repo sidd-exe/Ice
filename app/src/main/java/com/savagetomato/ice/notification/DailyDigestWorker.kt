@@ -96,12 +96,15 @@ class LiveCountdownStartWorker @AssistedInject constructor(
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result = runBackgroundWork {
+        val id = inputData.getString(KEY_CONTEST_ID).orEmpty()
+        val start = inputData.scheduledStart()
         delivery.deliver(
             ContestAlert.BELLED,
-            inputData.getString(KEY_CONTEST_ID).orEmpty(),
-            inputData.scheduledStart(),
+            id,
+            start,
             inputData.getLong(ContestNotificationScheduler.KEY_LEAD_MINUTES, 0L)
         )
+        if (id == TEST_ID) delivery.trackTestCountdown(start)
         Result.success()
     }
 

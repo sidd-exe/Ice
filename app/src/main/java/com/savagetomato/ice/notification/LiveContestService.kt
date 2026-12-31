@@ -28,7 +28,7 @@ class LiveContestService : Service() {
     @Inject lateinit var settingsDataStore: SettingsDataStore
     @Inject lateinit var notifManager: IceNotificationManager
 
-    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val contestJobs = ConcurrentHashMap<String, Job>()
     private val latestNotifications = ConcurrentHashMap<String, Notification>()
     private val latestSettings = MutableStateFlow(UserSettings())
@@ -111,11 +111,12 @@ class LiveContestService : Service() {
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
             )
         } else {
-            runCatching { systemManager?.notify(notifId, initialNotification) }.getOrNull()
+            runCatching { systemManager?.notify(notifId, initialNotification) }
+                .onFailure { android.util.Log.w("IceNotifications", "Unable to post countdown", it) }
         }
 
         contestJobs.remove(resolvedContestId)?.cancel()
-        val job = serviceScope.launch {
+        val job = serviceScope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
             var remainingMillis = initialRemainingMillis
             while (isActive) {
                 if (remainingMillis <= 0L) {
@@ -146,7 +147,7 @@ class LiveContestService : Service() {
                     continue
                 }
 
-                val liveUpdatesEnabled = latestSettings.value.liveUpdatesEnabled
+                val liveUpdatesEnabled = if (isDebugTest) initialLiveUpdates else latestSettings.value.liveUpdatesEnabled
                 val updatedNotification = notifManager.buildLiveCountdownNotification(
                     contestId = resolvedContestId,
                     platformName = platformName,
@@ -177,6 +178,7 @@ class LiveContestService : Service() {
             }
         }
         contestJobs[resolvedContestId] = job
+        job.start()
 
         return START_NOT_STICKY
     }
@@ -185,6 +187,7 @@ class LiveContestService : Service() {
         contestJobs.remove(contestId)?.cancel()
         latestNotifications.remove(contestId)
         notifManager.cancelNotification(IceNotificationManager.liveNotificationId(contestId))
+        notifManager.cancelNotification(IceNotificationManager.startedNotificationId(contestId))
         reconcileForegroundOrStop()
     }
 
