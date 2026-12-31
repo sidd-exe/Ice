@@ -123,7 +123,7 @@ class ContestNotificationScheduler @Inject constructor(
         }
     }
 
-    internal suspend fun testReminder(start: Long?) = reconciliation.withLock {
+    internal suspend fun testReminder(start: Long?, immediatePromotion: Boolean? = null) = reconciliation.withLock {
         val prefs = context.getSharedPreferences(TEST_ID, Context.MODE_PRIVATE)
         // Invalidate delivery first, retaining the occurrence if cleanup needs a retry.
         val previous = prefs.getLong("start", prefs.getLong("pending_reset", 0L))
@@ -134,7 +134,15 @@ class ContestNotificationScheduler @Inject constructor(
         }
         if (start != null) {
             prefs.edit().putLong("start", start).apply()
-            scheduleBelledContest(testContest(start), settingsDataStore.getSettings(), postConfirmation = false)
+            val contest = testContest(start)
+            val settings = settingsDataStore.getSettings()
+            if (immediatePromotion == null) {
+                scheduleBelledContest(contest, settings, postConfirmation = false)
+            } else {
+                // Live previews can start earlier than the scheduled test's one-minute lead.
+                scheduleStartedAlert(contest, settings, System.currentTimeMillis())
+                notifManager.postBelledReminder(contest, System.currentTimeMillis(), true, immediatePromotion)
+            }
         }
     }
 

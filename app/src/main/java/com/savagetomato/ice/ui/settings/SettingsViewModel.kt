@@ -76,7 +76,8 @@ data class SettingsUiState(
     val modalHandleInput: String = "",
     val modalError: String? = null,
     val statusMessage: String? = null,
-    val isError: Boolean = false
+    val isError: Boolean = false,
+    val debugToolsUnlocked: Boolean = false
 )
 
 @HiltViewModel
@@ -95,6 +96,11 @@ class SettingsViewModel @Inject constructor(
     private var validationJob: Job? = null
 
     init {
+        viewModelScope.launch {
+            settingsDataStore.debugToolsUnlockedFlow.collect { unlocked ->
+                _uiState.update { it.copy(debugToolsUnlocked = unlocked) }
+            }
+        }
         viewModelScope.launch {
             repository.settingsFlow.collect { settings ->
                 _uiState.update { current ->
@@ -543,6 +549,12 @@ class SettingsViewModel @Inject constructor(
 
     fun dismissStatus() {
         _uiState.update { it.copy(statusMessage = null, isError = false) }
+    }
+
+    fun setDebugToolsUnlocked(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsDataStore.setDebugToolsUnlocked(enabled)
+        }
     }
 
 }

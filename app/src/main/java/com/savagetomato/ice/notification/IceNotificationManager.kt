@@ -23,7 +23,6 @@ import java.io.IOException
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import kotlin.math.roundToInt
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -137,7 +136,7 @@ class IceNotificationManager @Inject constructor(@ApplicationContext private val
                     "Live Contest Countdown",
                     NotificationManager.IMPORTANCE_HIGH
                 ).apply {
-                    description = "Ongoing progress bar countdown before belled contests start"
+                    description = "Live countdown before belled contests start"
                     enableVibration(true)
                 }
             )
@@ -287,188 +286,47 @@ class IceNotificationManager @Inject constructor(@ApplicationContext private val
         post(notifId, notification)
     }
 
-    fun postBelledReminder(contest: Contest, nowMillis: Long, leadMinutes: Long, showCountdown: Boolean, promote: Boolean) {
-        val startMillis = contest.startTimeSeconds * 1000L
-        val remaining = startMillis - nowMillis
+    fun postBelledReminder(contest: Contest, nowMillis: Long, showCountdown: Boolean, promote: Boolean) {
+        val start = contest.startTimeSeconds * 1000L
+        val remaining = start - nowMillis
         if (remaining <= 0L) return
         val id = liveNotificationId(contest.id)
         val label = platformLabel(contest.platform)
-        val window = leadMinutes * 60_000L
-        val notification = if (showCountdown) {
-            buildLiveCountdownNotification(
-                contest.id, label, contest.name, contest.registerUrl, contestPageUrl = contest.contestPageUrl(),
-                contestStartTimeMillis = startMillis, totalMillis = window,
-                elapsedMillis = (window - remaining).coerceAtLeast(0), remainingMillis = remaining,
-                liveUpdatesEnabled = promote, systemManagedCountdown = true
-            )
-        } else {
-            NotificationCompat.Builder(context, CHANNEL_LIVE_COUNTDOWN)
-                .setSmallIcon(R.drawable.ic_stat_ice)
-                .setContentTitle("$label • Upcoming contest")
-                .setContentText(contest.name)
-                .setContentIntent(contestsTabPendingIntent(id))
-                .setCategory(NotificationCompat.CATEGORY_REMINDER)
-                .setTimeoutAfter(remaining)
-                .setAutoCancel(true)
-                .build()
-        }
-        post(id, notification, contest.startTimeSeconds)
-    }
+        val builder = Notification.Builder(context, CHANNEL_LIVE_COUNTDOWN)
+            .setSmallIcon(R.drawable.ic_stat_ice)
+            .setContentTitle(if (showCountdown) "$label • Starts in" else "$label • Upcoming contest")
+            .setContentText(contest.name)
+            .setContentIntent(contestsTabPendingIntent(id))
+            .setTimeoutAfter(remaining)
+            .setAutoCancel(!showCountdown)
 
-    // Refresh an existing test notification only. Never recreate a dismissed or reset test.
-    @Synchronized
-    internal fun updateTestProgress(start: Long, promote: Boolean): Boolean {
-        val manager = systemManager ?: return false
-        val id = liveNotificationId(TEST_ID)
-        val remaining = start * 1000L - System.currentTimeMillis()
-        if (remaining !in 1L..60_000L || !hasPermission()) return false
-        if (context.getSharedPreferences(TEST_ID, Context.MODE_PRIVATE).getLong("start", 0L) != start) return false
-        if (manager.activeNotifications.none { it.id == id && it.notification.`when` == start * 1000L }) return false
-        val contest = testContest(start)
-        val notification = buildLiveCountdownNotification(
-            TEST_ID, platformLabel(contest.platform), contest.name, contest.registerUrl, contest.contestPageUrl(),
-            start * 1000L, 60_000L, 60_000L - remaining, remaining, promote, systemManagedCountdown = true
-        )
-        manager.notify(id, notification)
-        return true
-    }
-
-    // Type 4b: Live Countdown Progress Bar Notification (with Android 16+ Live Updates / Samsung Now Bar)
-    fun buildLiveCountdownNotification(
-        contestId: String,
-        platformName: String,
-        contestName: String,
-        registerUrl: String,
-        contestPageUrl: String,
-        contestStartTimeMillis: Long,
-        totalMillis: Long,
-        elapsedMillis: Long,
-        remainingMillis: Long,
-        liveUpdatesEnabled: Boolean,
-        systemManagedCountdown: Boolean = false
-    ): Notification {
-        ensureChannels()
-        val notifId = liveNotificationId(contestId)
-        val safeTotalMillis = totalMillis.coerceAtLeast(1L)
-        val safeElapsedMillis = elapsedMillis.coerceIn(0L, safeTotalMillis)
-        val safeRemainingMillis = remainingMillis.coerceAtLeast(0L)
-        val remainingSeconds = if (safeRemainingMillis <= 0L) {
-            0L
-        } else {
-            ((safeRemainingMillis + 999L) / 1000L).coerceAtLeast(1L)
-        }
-        val progressValue = ((safeElapsedMillis.toDouble() / safeTotalMillis.toDouble()) * LIVE_PROGRESS_MAX)
-            .roundToInt()
-            .coerceIn(0, LIVE_PROGRESS_MAX)
-
-        val mins = remainingSeconds / 60L
-        val timeLabel = when {
-            remainingSeconds <= 0L -> "now"
-            mins >= 60L -> "${mins / 60L}h ${mins % 60L}m"
-            mins >= 1L -> "$mins min"
-            else -> "${remainingSeconds}s"
-        }
-
-        val shortCountdown = when {
-            remainingSeconds <= 0L -> "LIVE"
-            remainingSeconds >= 3600L -> {
-                val hrs = remainingSeconds / 3600L
-                val remMins = (remainingSeconds % 3600L) / 60L
-                if (remMins > 0L) "${hrs}h${remMins}m" else "${hrs}h"
-            }
-            remainingSeconds >= 60L -> "${remainingSeconds / 60L}m"
-            else -> "${remainingSeconds}s"
-        }
-        val title = if (systemManagedCountdown) "$platformName • Starts soon" else "$platformName • Starts in $timeLabel"
-
-        if (liveUpdatesEnabled) {
-            val progressStyle = Notification.ProgressStyle()
-                .setProgress(progressValue)
-                .setStyledByProgress(true)
-                .setProgressSegments(
-                    listOf(
-                        Notification.ProgressStyle.Segment(LIVE_PROGRESS_MAX)
-                            .setColor(0xFF006493.toInt())
-                    )
-                )
-
-            val builder = Notification.Builder(context, CHANNEL_LIVE_COUNTDOWN)
-                .setSmallIcon(R.drawable.ic_stat_ice)
-                .setContentTitle(title)
-                .setContentText(contestName)
-                .setContentIntent(contestsTabPendingIntent(notifId))
-                .setWhen(contestStartTimeMillis)
+        if (showCountdown) {
+            // System UI owns the timer. A static chip label would mask the live countdown.
+            builder.setWhen(start)
                 .setShowWhen(true)
                 .setUsesChronometer(true)
                 .setChronometerCountDown(true)
                 .setOnlyAlertOnce(true)
                 .setOngoing(true)
-                .setAutoCancel(false)
-                .setCategory(Notification.CATEGORY_PROGRESS)
-                .setProgress(LIVE_PROGRESS_MAX, progressValue, false)
-                .setStyle(progressStyle)
-            if (systemManagedCountdown) {
-                builder.setTimeoutAfter(safeRemainingMillis)
-            } else {
-                builder.setShortCriticalText(shortCountdown)
-            }
-
-            if (Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.BAKLAVA_1) {
+                .setCategory(Notification.CATEGORY_EVENT)
+            if (promote && Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.BAKLAVA_1) {
                 try {
                     builder.setRequestPromotedOngoing(true)
                 } catch (_: NoSuchMethodError) {
-                    // Base Android 16 (API 36.0) does not expose setRequestPromotedOngoing
+                    // Some Android 16 builds lack the promotion API.
                 }
             }
-
-            if (registerUrl.isNotBlank()) {
-                builder.addAction(
-                    Notification.Action.Builder(
-                        null,
-                        "Register",
-                        urlPendingIntent(registerUrl, notifId + 1)
-                    ).build()
-                )
+            fun action(title: String, url: String, code: Int) {
+                if (url.isNotBlank()) {
+                    builder.addAction(Notification.Action.Builder(null, title, urlPendingIntent(url, code)).build())
+                }
             }
-            if (contestPageUrl.isNotBlank()) {
-                builder.addAction(
-                    Notification.Action.Builder(
-                        null,
-                        "Contest Page",
-                        urlPendingIntent(contestPageUrl, notifId + 2)
-                    ).build()
-                )
-            }
-
-            return builder.build()
+            action("Register", contest.registerUrl, id + 1)
+            action("Contest Page", contest.contestPageUrl(), id + 2)
+        } else {
+            builder.setCategory(Notification.CATEGORY_REMINDER)
         }
-
-        val builder = NotificationCompat.Builder(context, CHANNEL_LIVE_COUNTDOWN)
-            .setSmallIcon(R.drawable.ic_stat_ice)
-            .setContentTitle(title)
-            .setContentText(contestName)
-            .setContentIntent(contestsTabPendingIntent(notifId))
-            .setWhen(contestStartTimeMillis)
-            .setShowWhen(true)
-            .setUsesChronometer(true)
-            .setChronometerCountDown(true)
-            .setOnlyAlertOnce(true)
-            .setOngoing(true)
-            .setAutoCancel(false)
-            .setCategory(NotificationCompat.CATEGORY_EVENT)
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setProgress(LIVE_PROGRESS_MAX, progressValue, false)
-        if (systemManagedCountdown) builder.setTimeoutAfter(safeRemainingMillis)
-
-        if (registerUrl.isNotBlank()) {
-            addRegisterAction(builder, registerUrl, notifId + 1)
-        }
-        if (contestPageUrl.isNotBlank()) {
-            val pagePending = urlPendingIntent(contestPageUrl, notifId + 2)
-            builder.addAction(0, "Contest Page", pagePending)
-        }
-
-        return builder.build()
+        post(id, builder.build(), contest.startTimeSeconds)
     }
 
     // Type 5: Belled Contest Started Alert
@@ -648,7 +506,6 @@ class IceNotificationManager @Inject constructor(@ApplicationContext private val
         const val CHANNEL_CONTEST_STARTED = "ice_contest_started"
         const val CHANNEL_PRACTICE_REMINDERS = "ice_practice_reminders"
 
-        private const val LIVE_PROGRESS_MAX = 1000
 
         private const val DAILY_DIGEST_NOTIFICATION_ID = 900_001
         private const val PRACTICE_REMINDER_NOTIFICATION_ID = 900_002

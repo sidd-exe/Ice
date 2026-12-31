@@ -86,7 +86,7 @@ flowchart TD
     Calendar[Digest and practice workers] --> Notify
 ```
 
-The [scheduler and delivery code](../app/src/main/java/com/savagetomato/ice/notification/) distinguishes eligible 24-hour and 30-minute alerts, a daily digest, a bell lead-time countdown, a contest-start alert and a daily practice reminder. The 30-minute, bell and start paths can also use exact alarms. Delivery checks guard against duplicate and late work. Start alerts have a 30-minute grace window. Android renders the countdown; the foreground-service simulation belongs to debug tooling.
+The [scheduler and delivery code](../app/src/main/java/com/savagetomato/ice/notification/) distinguishes eligible 24-hour and 30-minute alerts, a daily digest, a bell lead-time countdown, a contest-start alert and a daily practice reminder. The 30-minute, bell and start paths can also use exact alarms. Delivery checks guard against duplicate and late work. Start alerts have a 30-minute grace window. Android renders both widget and notification countdowns. Contest Lab uses the shared notification builder and start scheduler.
 
 Calendar work uses local dates and schedules its successor. Device boot and clock changes trigger reconciliation. [BackgroundWork](../app/src/main/java/com/savagetomato/ice/notification/BackgroundWork.kt) propagates cancellation and limits transient failures to three attempts per occurrence (I/O, database locks, HTTP 408, 429 and 5xx).
 

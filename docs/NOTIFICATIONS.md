@@ -44,7 +44,7 @@ sequenceDiagram
 1. [ContestNotificationScheduler](../app/src/main/java/com/savagetomato/ice/notification/ContestNotificationScheduler.kt) coordinates the [durable snapshot](DATABASE.md) and named work. `rescheduleAll()` serializes reconciliation. Check both schedule and cancellation paths when changing work names.
 2. [ContestAlarmScheduler](../app/src/main/java/com/savagetomato/ice/notification/ContestAlarmScheduler.kt) adds exact alarms for the half-hour, bell and start events when allowed. Without access, bells and starts use inexact alarms that can run while idle. WorkManager stays scheduled in both cases. Android can defer delivery under battery and idle restrictions.
 3. [ContestAlertDelivery](../app/src/main/java/com/savagetomato/ice/notification/ContestAlertDelivery.kt) loads the current reminder for bell/start events or the current contest for eligibility events. It drops stale start times, removed reminders and events outside `ContestAlert.isInWindow`. Eligibility uses the current handles and ratings.
-4. [IceNotificationManager](../app/src/main/java/com/savagetomato/ice/notification/IceNotificationManager.kt) posts through Android channels. Its delivery key includes notification ID and occurrence so the alarm and worker can refer to the same event. The countdown uses Android's chronometer. Don't introduce a per-second worker.
+4. [IceNotificationManager](../app/src/main/java/com/savagetomato/ice/notification/IceNotificationManager.kt) posts through Android channels. Its delivery key includes notification ID and occurrence so the alarm and worker can refer to the same event. Live previews and scheduled countdowns use the same native Android timer with a timeout at contest start. System UI ticks independently of Ice. Promotion requests depend on device support and permission. The start alert has its own schedule.
 
 ## Calendar work and recovery
 
@@ -61,9 +61,9 @@ Check the saved occurrence, device clock, exact-alarm access, notification permi
 Open **Settings → Debug → System health** to check channels, exact alarms, background restrictions and saved reminders. The timeline shows expected timing. Check the actual notification shade and home screen to verify delivery.
 
 - **Run simulation** pairs the live alert with a two-round widget preview. Add the Next Up Contest widget first. Choose 30 seconds, one minute or five minutes until the first start.
-- **Live countdown** uses that duration and the selected elapsed time. Check progress with live updates enabled and disabled.
-- **Background notification** schedules a reminder in one minute and a start in two. Lock the phone. **Contest start** uses the same scheduled path with only 30 seconds remaining in the one-minute window. Its bar begins halfway through.
-- The simulated reminder worker refreshes the active notification for at most one minute. Android can defer the worker. Real contest scheduling stays separate.
+- **Live countdown** uses that duration and the selected elapsed time. Check that the timer keeps ticking with promoted updates enabled and disabled.
+- **Background notification** schedules a reminder in one minute and a start in two. Lock the phone. **Contest start** uses the same scheduled path with only 30 seconds remaining in the one-minute window.
+- The progress indicator stays inside Contest Lab. Live and full previews post immediately and use the same start scheduler as the background test. No foreground service or notification update loop runs.
 - Each new test replaces the previous test. **Reset all tests** cancels simulated alerts, clears the widget preview and requests a refresh from real data. Retry reset if any step reports a failure.
 
 Run `NotificationDeliveryTest`, `NotificationScheduleTest`, `PracticeReminderLogicTest` and `BackgroundFailureTest`. For persistence changes also run the [device migration test](TESTING.md).

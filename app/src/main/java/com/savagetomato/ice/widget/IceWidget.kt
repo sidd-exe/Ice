@@ -154,11 +154,8 @@ sealed class IceWidget(private val kind: WidgetKind) : GlanceAppWidget() {
                             LaunchedEffect(boundary, revision) {
                                 if (boundary == null) return@LaunchedEffect
                                 ContestWidgetSchedule.schedule(context, boundary, preview != null)
-                                val wait = boundary * 1000L - System.currentTimeMillis()
-                                if (wait <= 45_000L) {
-                                    kotlinx.coroutines.delay(wait)
-                                    WidgetUpdates.tick()
-                                }
+                                kotlinx.coroutines.delay(boundary * 1000L - System.currentTimeMillis())
+                                WidgetUpdates.tick()
                             }
                             key(boundary, revision) {
                                 ContestContent(context, contest, scheme)
@@ -323,28 +320,9 @@ private fun ContestClock(
 ) {
     val remaining = (start.toEpochMilli() - System.currentTimeMillis()).coerceAtLeast(0L)
     val clockSize = countdownTextSize(context, width - 8, remaining, if (tall) 31 else 23)
-    val label by produceState(ContestWidgetSchedule.finalLabel(remaining), start) {
-        while (true) {
-            val left = start.toEpochMilli() - System.currentTimeMillis()
-            value = ContestWidgetSchedule.finalLabel(left)
-            if (left <= 0L || left > 45_000L) break
-            val next = if (left > ContestWidgetSchedule.HANDOFF_MS) {
-                left - ContestWidgetSchedule.HANDOFF_MS
-            } else {
-                (left - 1L) % 1000L + 1L
-            }
-            kotlinx.coroutines.delay(next)
-        }
-    }
-    val text = ContestWidgetSchedule.finalLabel(remaining) ?: label
-    val layout = if (text == null) R.layout.widget_countdown else R.layout.widget_countdown_text
-    val views = RemoteViews(context.packageName, layout).apply {
-        if (text == null) {
-            setChronometerCountDown(R.id.widget_clock, true)
-            setChronometer(R.id.widget_clock, SystemClock.elapsedRealtime() + remaining, null, true)
-        } else {
-            setTextViewText(R.id.widget_clock, text)
-        }
+    val views = RemoteViews(context.packageName, R.layout.widget_countdown).apply {
+        setChronometerCountDown(R.id.widget_clock, true)
+        setChronometer(R.id.widget_clock, SystemClock.elapsedRealtime() + remaining, null, remaining > 0L)
         setTextColor(R.id.widget_clock, scheme.primary.toArgb())
         setTextViewTextSize(R.id.widget_clock, TypedValue.COMPLEX_UNIT_SP, clockSize)
     }

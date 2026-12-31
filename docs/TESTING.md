@@ -17,7 +17,7 @@ For a focused run while developing:
 | Queue or filters | `PracticeQueueSelectorTest`, `DecoupledProblemsetFiltersTest`, `RevisitGroupingTest` | Change platform, type a query, clear it and switch tabs. |
 | Sync and persistence | `SyncStoreTest`, `BackgroundFailureTest`, `DashboardDataForHandlesTest` | Interrupt a refresh and reopen the previous profile. |
 | Notifications | `NotificationDeliveryTest`, `NotificationScheduleTest`, `PracticeReminderLogicTest` | Deny permission, change time zone, then restore permission and set a future bell. |
-| Contest Lab | `ContestLabTest`, `NotificationDeliveryTest` | Run both progress styles, reset mid-countdown twice, then confirm the real widget returns and no simulated start alert appears. |
+| Contest Lab | `ContestLabTest`, `NotificationDeliveryTest` | Test with promotion on and off, reset mid-countdown twice, then confirm the real widget returns and no simulated start alert appears. |
 | Contest boundaries | `ContestBoundariesTest` | Check that Next Up skips rounds already underway and AtCoder profile totals count each problem once across contests and practice. |
 | Dashboard and widgets | `DashboardViewModelTest`, `PlatformInsightsCalculatorTest`, `WidgetHeatmapTest` | Compare a platform card and widget after syncing. |
 | Preferences and themes | `SettingsBackupTest`, `SpotlightPaletteTest` | Export, change palette, restore and relaunch. |
@@ -33,13 +33,15 @@ Android quality runs lint and unit-test coverage only. Its hosted emulator job h
 
 - **Device tests:** On an Android 16+ test device, check `adb devices`, then run `./gradlew connectedDebugAndroidTest`. The [migration test](../app/src/androidTest/java/com/savagetomato/ice/ContestReminderMigrationTest.kt) checks that an existing bell survives both upgrade and deletion of cached contests.
 - **Lint and coverage:** `./gradlew --continue -PiceCoverage=true lintDebug createDebugUnitTestCoverageReport` generates reports under `app/build/reports/`. Review uncovered behavior rather than relying on a percentage alone.
-- **Notification diagnostics:** `adb logcat -s IceNotifications IceBackground` shows delivery and retry decisions. Remove private data before sharing. Seven taps on the version card under **Settings → About ice** open debug tools. A simulated countdown tests presentation, not real scheduling.
+- **Notification diagnostics:** `adb logcat -s IceNotifications IceBackground` shows delivery and retry decisions. Remove private data before sharing. Seven taps on the version card under **Settings → About ice** open debug tools. The simulated start uses the same delivery path as real reminders with a separate test identifier.
 
 ## Before distributing an update
 
 - [ ] On a test device, upgrade the previous signed APK in place. Check the version, saved preferences, bookmarks and bells.
+- [ ] Refresh after an AtCoder upsolve. Check the total, activity date, verdict, progress and hide-solved filter. Bookmark another problem and verify it through Revisit. Switch to Codeforces and check that its filters are unchanged.
 - [ ] Open with and without connectivity. Switch between both platforms, navigate into a detail page and return after changing tabs.
 - [ ] In **Settings → Debug**, check notification health, run **Background notification** and lock the phone. Check the countdown and start alert, then reset the tests. See [notification diagnostics](NOTIFICATIONS.md).
+- [ ] Run Contest Lab with two rounds. Swipe Ice out of Recents before the last five seconds, wait 26 seconds past the first start, then unlock. Verify the timer keeps ticking while visible and the notification expires at start. The widget can briefly pass zero if Android delays rollover. Confirm the next refresh skips started rounds and reset restores real data. Repeat with Background notification, both notification styles and exact alarm access off and on.
 - [ ] Verify a solve and check reminders with the app backgrounded, including the fallback without exact-alarm access.
 - [ ] Check light/dark mode, larger text, reduced motion and TalkBack labels for changed controls.
 

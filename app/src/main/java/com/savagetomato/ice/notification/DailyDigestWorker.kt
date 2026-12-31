@@ -104,7 +104,6 @@ class LiveCountdownStartWorker @AssistedInject constructor(
             start,
             inputData.getLong(ContestNotificationScheduler.KEY_LEAD_MINUTES, 0L)
         )
-        if (id == TEST_ID) delivery.trackTestCountdown(start)
         Result.success()
     }
 
