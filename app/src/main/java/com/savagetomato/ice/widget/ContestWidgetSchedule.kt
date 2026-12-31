@@ -16,16 +16,7 @@ import java.util.concurrent.TimeUnit
 
 internal object ContestWidgetSchedule {
     const val ACTION = "com.savagetomato.ice.WIDGET_ROLLOVER"
-    const val HANDOFF_MS = 5_000L
     private const val PREVIEW = "widget_preview"
-
-    // A null label delegates long countdowns to the launcher. During the final
-    // seconds publish bounded text so a late rollover cannot tick below zero.
-    fun finalLabel(remainingMs: Long): String? {
-        if (remainingMs > HANDOFF_MS) return null
-        val seconds = (remainingMs.coerceAtLeast(0L) + 999L) / 1000L
-        return "00:00:" + seconds.toString().padStart(2, '0')
-    }
 
     private const val TEST_WORK = "ice-widget-preview"
     private const val TEST_ALARM = 100
@@ -38,7 +29,8 @@ internal object ContestWidgetSchedule {
     fun schedule(context: Context, boundary: Long, preview: Boolean) {
         if (preview && !context.getSharedPreferences(PREVIEW, Context.MODE_PRIVATE).contains("count")) return
         val target = boundary * 1000L
-        val delay = target - System.currentTimeMillis()
+        val now = System.currentTimeMillis()
+        val delay = target - now
         if (delay <= 0L) return
         WorkManager.getInstance(context).enqueueUniqueWork(
             if (preview) "$TEST_WORK-$boundary" else "ice-widget-boundary-$boundary", ExistingWorkPolicy.KEEP,
@@ -47,23 +39,18 @@ internal object ContestWidgetSchedule {
                 .setInitialDelay(delay, TimeUnit.MILLISECONDS).build()
         )
         val alarms = context.getSystemService(AlarmManager::class.java) ?: return
-        fun alarm(code: Int, at: Long) {
-            val action = alarmIntent(context, if (preview) TEST_ALARM + code else code)
+        // A widget alone should not wake the phone or consume the reminder's idle quota.
+        val action = alarmIntent(context, if (preview) TEST_ALARM else 0)
+        try {
             if (alarms.canScheduleExactAlarms()) {
                 try {
-                    alarms.setExact(AlarmManager.RTC, at, action)
+                    alarms.setExact(AlarmManager.RTC, target, action)
                     return
                 } catch (_: SecurityException) {
-                    // Access changed after the check. Keep the inexact fallback.
+                    // Exact access can change between the check and scheduling.
                 }
             }
-            alarms.set(AlarmManager.RTC, at, action)
-        }
-        try {
-            alarm(0, target)
-            // Give an inexact alarm extra time to start a short Glance session.
-            val lead = if (alarms.canScheduleExactAlarms()) HANDOFF_MS else 25_000L
-            if (delay > lead) alarm(1, target - lead)
+            alarms.set(AlarmManager.RTC, target, action)
         } catch (_: IllegalStateException) {
             // The system alarm limit was reached. WorkManager still covers rollover.
         }
@@ -79,7 +66,7 @@ internal object ContestWidgetSchedule {
         context.getSharedPreferences(PREVIEW, Context.MODE_PRIVATE).edit().clear().apply()
         try {
             val alarms = context.getSystemService(AlarmManager::class.java)
-            for (code in TEST_ALARM..TEST_ALARM + 1) alarms?.cancel(alarmIntent(context, code))
+            alarms?.cancel(alarmIntent(context, TEST_ALARM))
             WorkManager.getInstance(context).cancelAllWorkByTag(TEST_WORK).await()
         } finally {
             WidgetUpdates.refreshNextContest(context)

@@ -122,35 +122,6 @@ object PracticeQueueSelector {
         return eligible.shuffled(random).take(targetCount)
     }
 
-    /**
-     * Filters and orders active Revisit problems according to [preferences].
-     */
-    fun selectRevisitProblems(
-        activeRevisit: List<RevisitProblemEntity>,
-        preferences: RevisitPreferences,
-        random: Random = Random.Default
-    ): List<RevisitProblemEntity> {
-        if (!preferences.showRevisitSection || activeRevisit.isEmpty()) return emptyList()
-
-        val minD = minOf(preferences.revisitMinDifficulty, preferences.revisitMaxDifficulty)
-        val maxD = maxOf(preferences.revisitMinDifficulty, preferences.revisitMaxDifficulty)
-
-        val filtered = activeRevisit.filter { item ->
-            !item.mastered && (item.difficulty == null || item.difficulty in minD..maxD)
-        }
-
-        val ordered = when (preferences.revisitOrder) {
-            RevisitOrder.OLDEST -> filtered.sortedBy { it.addedAtMillis }
-            RevisitOrder.HARDEST -> filtered.sortedWith(
-                compareByDescending<RevisitProblemEntity> { it.difficulty ?: Int.MIN_VALUE }
-                    .thenBy { it.addedAtMillis }
-            )
-            RevisitOrder.RANDOM -> filtered.shuffled(random)
-        }
-
-        return ordered.take(preferences.revisitCount.coerceIn(1, 10))
-    }
-
     data class RefreshVerificationResult(
         val verifiedQueueItems: List<PracticeQueueEntity>,
         val masteredRevisitItems: List<RevisitProblemEntity>

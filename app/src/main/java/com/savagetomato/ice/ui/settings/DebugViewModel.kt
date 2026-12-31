@@ -4,16 +4,13 @@ import android.app.ActivityManager
 import android.app.AlarmManager
 import android.app.NotificationManager
 import android.content.Context
-import android.content.Intent
 import android.os.PowerManager
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.savagetomato.ice.domain.model.ContestPreview
 import com.savagetomato.ice.domain.util.runSuspendCatching
 import com.savagetomato.ice.notification.ContestNotificationScheduler
 import com.savagetomato.ice.notification.IceNotificationManager
-import com.savagetomato.ice.notification.LiveContestService
 import com.savagetomato.ice.widget.ContestWidgetSchedule
 import com.savagetomato.ice.widget.WidgetUpdates
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -25,8 +22,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-
-private const val LIVE_ID = "debug_test_contest"
 
 internal enum class Scenario(val title: String, val rounds: Int? = null, val alerts: Boolean = false) {
     FULL("Full simulation", 2, true),
@@ -45,8 +40,8 @@ internal data class DebugRun(val scenario: Scenario, val start: Long, val durati
     fun secondsLeft(now: Long) = (preview.nextBoundary(now) - now).coerceAtLeast(0L).toInt()
 
     fun progress(now: Long): Float {
-        val window = if (now < start) duration else ContestPreview.INTERVAL_SECONDS.toInt()
-        return (1f - secondsLeft(now).toFloat() / window).coerceIn(0f, 1f)
+        val window = if (now < start) duration.toLong() else ContestPreview.INTERVAL_SECONDS
+        return (1f - secondsLeft(now).toFloat() / window.coerceAtLeast(1L)).coerceIn(0f, 1f)
     }
 
     fun phase(now: Long) = when {
@@ -59,12 +54,27 @@ internal data class DebugRun(val scenario: Scenario, val start: Long, val durati
     }
 }
 
+internal enum class HealthLevel { OK, WARN, BLOCKED }
+
+internal data class HealthCheck(
+    val label: String,
+    val value: String,
+    val level: HealthLevel
+)
+
 internal data class DebugState(
     val run: DebugRun? = null,
     val busy: Boolean = false,
     val status: String = "Ready to test",
+    val isError: Boolean = false,
     val healthSummary: String = "Checking permissions…",
-    val health: String = ""
+    val health: String = "",
+    val healthChecks: List<HealthCheck> = emptyList(),
+    val hasContestWidget: Boolean = false,
+    val notificationsReady: Boolean = false,
+    val exactAlarmsReady: Boolean = false,
+    val batteryExempt: Boolean = false,
+    val reminderCount: Int = 0
 )
 
 internal suspend fun resetTests(vararg actions: Pair<String, suspend () -> Unit>): List<String> =
@@ -90,33 +100,93 @@ internal class DebugViewModel @Inject constructor(
 
     fun refreshHealth() {
         viewModelScope.launch {
-            val (summary, report) = runSuspendCatching { healthReport() }.getOrElse {
-                "Health check unavailable" to (it.message ?: "Try again")
+            val report = runSuspendCatching { healthReport() }.getOrElse {
+                HealthSnapshot(
+                    summary = "Health check unavailable",
+                    text = it.message ?: "Try again",
+                    checks = emptyList(),
+                    hasWidget = false,
+                    notificationsReady = false,
+                    exactAlarmsReady = false,
+                    batteryExempt = false,
+                    reminderCount = 0
+                )
             }
-            state.update { it.copy(healthSummary = summary, health = report) }
+            state.update {
+                it.copy(
+                    healthSummary = report.summary,
+                    health = report.text,
+                    healthChecks = report.checks,
+                    hasContestWidget = report.hasWidget,
+                    notificationsReady = report.notificationsReady,
+                    exactAlarmsReady = report.exactAlarmsReady,
+                    batteryExempt = report.batteryExempt,
+                    reminderCount = report.reminderCount
+                )
+            }
         }
     }
 
-    private suspend fun healthReport(): Pair<String, String> {
-        fun channel(id: String) = when (notifications.getNotificationChannel(id)?.importance) {
-            null -> "Not created yet"
-            NotificationManager.IMPORTANCE_NONE -> "Blocked"
-            else -> "Enabled"
-        }
+    private data class HealthSnapshot(
+        val summary: String,
+        val text: String,
+        val checks: List<HealthCheck>,
+        val hasWidget: Boolean,
+        val notificationsReady: Boolean,
+        val exactAlarmsReady: Boolean,
+        val batteryExempt: Boolean,
+        val reminderCount: Int
+    )
+
+    private suspend fun healthReport(): HealthSnapshot {
+        fun channelStatus(id: String): Pair<String, HealthLevel> =
+            when (notifications.getNotificationChannel(id)?.importance) {
+                null -> "Not created yet" to HealthLevel.OK
+                NotificationManager.IMPORTANCE_NONE -> "Blocked" to HealthLevel.BLOCKED
+                else -> "Enabled" to HealthLevel.OK
+            }
         val exact = context.getSystemService(AlarmManager::class.java)?.canScheduleExactAlarms() == true
         val restricted = context.getSystemService(ActivityManager::class.java)?.isBackgroundRestricted == true
         val exempt = context.getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(context.packageName) == true
-        val permission = if (notifications.areNotificationsEnabled()) "Notifications allowed" else "Notifications blocked"
+        val allowed = notifications.areNotificationsEnabled()
+        val countdownChannel = channelStatus(IceNotificationManager.CHANNEL_LIVE_COUNTDOWN)
+        val startedChannel = channelStatus(IceNotificationManager.CHANNEL_CONTEST_STARTED)
+        val reminders = scheduler.reminderCount()
+        val hasWidget = WidgetUpdates.hasContestWidget(context)
+        val permission = if (allowed) "Notifications allowed" else "Notifications blocked"
         val alarm = if (exact) "Exact alarms on" else "Exact alarms off"
-        return "$permission · $alarm" to listOf(
+        val notificationsReady = allowed &&
+            countdownChannel.second != HealthLevel.BLOCKED &&
+            startedChannel.second != HealthLevel.BLOCKED
+        val checks = listOf(
+            HealthCheck("Notifications", if (allowed) "Allowed" else "Blocked", if (allowed) HealthLevel.OK else HealthLevel.BLOCKED),
+            HealthCheck("Countdown channel", countdownChannel.first, countdownChannel.second),
+            HealthCheck("Start alert channel", startedChannel.first, startedChannel.second),
+            HealthCheck("Exact alarms", if (exact) "Allowed" else "Off · may delay", if (exact) HealthLevel.OK else HealthLevel.WARN),
+            HealthCheck("Background activity", if (restricted) "Restricted" else "Allowed", if (restricted) HealthLevel.WARN else HealthLevel.OK),
+            HealthCheck("Battery optimization", if (exempt) "Exempt" else "Optimized", if (exempt) HealthLevel.OK else HealthLevel.WARN),
+            HealthCheck("Next Up widget", if (hasWidget) "Placed" else "Not placed", if (hasWidget) HealthLevel.OK else HealthLevel.WARN),
+            HealthCheck("Saved reminders", reminders.toString(), HealthLevel.OK)
+        )
+        val text = listOf(
             permission,
-            "Countdown: ${channel(IceNotificationManager.CHANNEL_LIVE_COUNTDOWN)}",
-            "Contest start: ${channel(IceNotificationManager.CHANNEL_CONTEST_STARTED)}",
+            "Countdown: ${countdownChannel.first}",
+            "Contest start: ${startedChannel.first}",
             "Exact alarms: ${if (exact) "Allowed" else "Off · delivery may be delayed"}",
             "Background activity: ${if (restricted) "Restricted" else "Allowed"}",
             "Battery optimization: ${if (exempt) "Off" else "On"}",
-            "Upcoming saved reminders: ${scheduler.reminderCount()}"
+            "Upcoming saved reminders: $reminders"
         ).joinToString("\n")
+        return HealthSnapshot(
+            summary = "$permission · $alarm",
+            text = text,
+            checks = checks,
+            hasWidget = hasWidget,
+            notificationsReady = notificationsReady,
+            exactAlarmsReady = exact,
+            batteryExempt = exempt,
+            reminderCount = reminders
+        )
     }
 
     fun run(scenario: Scenario?, seconds: Int, elapsed: Int, liveUpdatesEnabled: Boolean) {
@@ -135,7 +205,14 @@ internal class DebugViewModel @Inject constructor(
                 onSuccess = { if (scenario == null) "Tests cleared · real schedule restored" else "Scheduled timeline" },
                 onFailure = { it.message ?: "Test failed · check system health" }
             )
-            state.update { it.copy(busy = false, status = status, run = savedRun()) }
+            state.update {
+                it.copy(
+                    busy = false,
+                    status = status,
+                    isError = result.isFailure,
+                    run = savedRun()
+                )
+            }
             refreshHealth()
         }
     }
@@ -173,13 +250,6 @@ internal class DebugViewModel @Inject constructor(
         prefs.edit().clear().apply()
         return resetTests(
             "scheduled alerts" to { scheduler.testReminder(null) },
-            "live preview" to {
-                context.startService(Intent(context, LiveContestService::class.java).apply {
-                    action = LiveContestService.ACTION_CANCEL
-                    putExtra(LiveContestService.EXTRA_CONTEST_ID, LIVE_ID)
-                })
-            },
-            "preview alerts" to { manager.cancelAllForContest(LIVE_ID) },
             "widget" to { ContestWidgetSchedule.restore(context) }
         )
     }
@@ -188,27 +258,8 @@ internal class DebugViewModel @Inject constructor(
         run.scenario.rounds?.let { ContestWidgetSchedule.simulate(context, it, run.start) }
         when (run.scenario) {
             Scenario.BACKGROUND, Scenario.START -> scheduler.testReminder(run.start)
-            Scenario.LIVE, Scenario.FULL -> startLive(run, liveUpdatesEnabled)
+            Scenario.LIVE, Scenario.FULL -> scheduler.testReminder(run.start, immediatePromotion = liveUpdatesEnabled)
             else -> Unit
         }
-    }
-
-    private fun startLive(run: DebugRun, liveUpdatesEnabled: Boolean) {
-        val startMillis = run.start * 1000L
-        val alertStartMillis = startMillis - run.duration * 1000L
-        val intent = Intent(context, LiveContestService::class.java).apply {
-            action = LiveContestService.ACTION_START
-            putExtra(LiveContestService.EXTRA_CONTEST_ID, LIVE_ID)
-            putExtra(LiveContestService.EXTRA_CONTEST_NAME, "Test round 1 (simulated)")
-            putExtra(LiveContestService.EXTRA_PLATFORM_NAME, "AtCoder")
-            putExtra(LiveContestService.EXTRA_START_TIME_SECONDS, startMillis / 1000L)
-            putExtra(LiveContestService.EXTRA_START_TIME_MILLIS, startMillis)
-            putExtra(LiveContestService.EXTRA_ALERT_START_MILLIS, alertStartMillis)
-            putExtra(LiveContestService.EXTRA_REGISTER_URL, "https://atcoder.jp/contests")
-            putExtra(LiveContestService.EXTRA_CONTEST_PAGE_URL, "https://atcoder.jp/contests")
-            putExtra(LiveContestService.EXTRA_IS_DEBUG_TEST, true)
-            putExtra(LiveContestService.EXTRA_LIVE_UPDATES_ENABLED, liveUpdatesEnabled)
-        }
-        ContextCompat.startForegroundService(context, intent)
     }
 }

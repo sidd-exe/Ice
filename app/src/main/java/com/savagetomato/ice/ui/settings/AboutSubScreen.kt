@@ -1,6 +1,12 @@
 package com.savagetomato.ice.ui.settings
 
 import android.os.Build
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -25,6 +31,7 @@ import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Gavel
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -62,6 +69,8 @@ import com.savagetomato.ice.ui.components.openExternalUrl
 import com.savagetomato.ice.ui.haptics.LocalIceHaptics
 import com.savagetomato.ice.ui.navigation.LocalBottomBarPadding
 import com.savagetomato.ice.ui.navigation.LocalSnackbarHostState
+import com.savagetomato.ice.ui.theme.IceMotion
+import com.savagetomato.ice.ui.theme.LocalIceMotionConfig
 import com.savagetomato.ice.ui.theme.expressivePress
 import kotlinx.coroutines.launch
 
@@ -87,12 +96,15 @@ private val ThirdPartyLibraries = listOf(
 @Composable
 fun AboutSubScreen(
     onBack: () -> Unit,
+    debugToolsUnlocked: Boolean = false,
+    onUnlockDebugTools: () -> Unit = {},
     onOpenDebug: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val linkOpenMode = LocalLinkOpenMode.current
     val bottomBarPadding = LocalBottomBarPadding.current
     val haptics = LocalIceHaptics.current
+    val motion = LocalIceMotionConfig.current
     val snackbarHostState = LocalSnackbarHostState.current
     val scope = rememberCoroutineScope()
 
@@ -175,73 +187,113 @@ fun AboutSubScreen(
         SettingsSectionHeader(title = "Application")
 
         val versionInteraction = remember { MutableInteractionSource() }
-        Surface(
-            onClick = {
-                val nextTaps = versionTapCount + 1
-                if (nextTaps >= 7) {
-                    versionTapCount = 0
-                    haptics.confirm()
-                    onOpenDebug()
-                } else {
-                    versionTapCount = nextTaps
-                    haptics.tick()
-                    if (nextTaps >= 4) {
-                        val remaining = 7 - nextTaps
+        val versionBottomCorner by animateDpAsState(
+            targetValue = if (debugToolsUnlocked) 4.dp else 24.dp,
+            animationSpec = IceMotion.fastEffects(motion),
+            label = "versionBottomCorner"
+        )
+        val versionShape = RoundedCornerShape(
+            topStart = 24.dp,
+            topEnd = 24.dp,
+            bottomStart = versionBottomCorner.coerceAtLeast(0.dp),
+            bottomEnd = versionBottomCorner.coerceAtLeast(0.dp)
+        )
+
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Surface(
+                onClick = {
+                    if (debugToolsUnlocked) {
+                        haptics.tick()
                         scope.launch {
                             snackbarHostState.currentSnackbarData?.dismiss()
-                            snackbarHostState.showSnackbar(
-                                "You are $remaining ${if (remaining == 1) "tap" else "taps"} away from Debug tools"
-                            )
+                            snackbarHostState.showSnackbar("Developer tools are already unlocked")
+                        }
+                    } else {
+                        val nextTaps = versionTapCount + 1
+                        if (nextTaps >= 7) {
+                            versionTapCount = 0
+                            haptics.confirm()
+                            onUnlockDebugTools()
+                            scope.launch {
+                                snackbarHostState.currentSnackbarData?.dismiss()
+                                snackbarHostState.showSnackbar("Developer tools unlocked")
+                            }
+                        } else {
+                            versionTapCount = nextTaps
+                            haptics.tick()
+                            if (nextTaps >= 4) {
+                                val remaining = 7 - nextTaps
+                                scope.launch {
+                                    snackbarHostState.currentSnackbarData?.dismiss()
+                                    snackbarHostState.showSnackbar(
+                                        "You are $remaining ${if (remaining == 1) "tap" else "taps"} away from Developer tools"
+                                    )
+                                }
+                            }
                         }
                     }
-                }
-            },
-            interactionSource = versionInteraction,
-            modifier = Modifier
-                .fillMaxWidth()
-                .expressivePress(interactionSource = versionInteraction, pressedScale = 0.985f),
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer
-        ) {
-            Row(
+                },
+                interactionSource = versionInteraction,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 18.dp, vertical = 14.dp),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .expressivePress(interactionSource = versionInteraction, pressedScale = 0.985f),
+                shape = versionShape,
+                color = MaterialTheme.colorScheme.surfaceContainer
             ) {
-                Icon(
-                    imageVector = Icons.Outlined.Info,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(22.dp)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Info,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = "Version",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh
+                    ) {
+                        Text(
+                            text = BuildConfig.BUILD_TYPE.uppercase(),
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+            }
+
+            AnimatedVisibility(
+                visible = debugToolsUnlocked,
+                enter = expandVertically(IceMotion.defaultEffects(motion)) + fadeIn(IceMotion.defaultEffects(motion)),
+                exit = shrinkVertically(IceMotion.fastEffects(motion)) + fadeOut(IceMotion.fastEffects(motion))
+            ) {
+                SettingsNavRow(
+                    icon = Icons.Outlined.Science,
+                    title = "Developer tools",
+                    subtitle = "Contest Lab, alert & widget simulations",
+                    shape = groupedCardShape(index = 1, count = 2),
+                    onClick = onOpenDebug
                 )
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    Text(
-                        text = "Version",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = "${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh
-                ) {
-                    Text(
-                        text = BuildConfig.BUILD_TYPE.uppercase(),
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                    )
-                }
             }
         }
 

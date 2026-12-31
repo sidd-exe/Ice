@@ -261,7 +261,10 @@ fun <T> ConnectedButtonGroup(
     fillWidth: Boolean = !compact,
     leadingIconFor: ((T) -> ImageVector?)? = null,
     unselectedContainerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
-    unselectedBorderColor: Color? = null
+    unselectedBorderColor: Color? = null,
+    selectedContainerColor: Color = MaterialTheme.colorScheme.primaryContainer,
+    selectedContentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
+    unselectedContentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant
 ) {
     val haptics = LocalIceHaptics.current
     val motionConfig = LocalIceMotionConfig.current
@@ -301,7 +304,7 @@ fun <T> ConnectedButtonGroup(
                 }
                 val bgColor by animateColorAsState(
                     targetValue = if (isSelected) {
-                        MaterialTheme.colorScheme.primaryContainer
+                        selectedContainerColor
                     } else {
                         unselectedContainerColor
                     },
@@ -310,9 +313,9 @@ fun <T> ConnectedButtonGroup(
                 )
                 val fgColor by animateColorAsState(
                     targetValue = if (isSelected) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
+                        selectedContentColor
                     } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
+                        unselectedContentColor
                     },
                     animationSpec = IceMotion.fastEffects(motionConfig),
                     label = "connectedBtnFg_$index"

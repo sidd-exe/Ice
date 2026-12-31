@@ -7,6 +7,8 @@ import com.savagetomato.ice.data.local.SettingsDataStore
 import com.savagetomato.ice.data.repository.IceRepository
 import com.savagetomato.ice.domain.model.contestPageUrl
 import com.savagetomato.ice.domain.model.isEligibleForUser
+import com.savagetomato.ice.domain.util.runSuspendCatching
+import com.savagetomato.ice.widget.WidgetUpdates
 import javax.inject.Inject
 
 internal enum class ContestAlert {
@@ -26,7 +28,12 @@ class ContestAlertDelivery @Inject constructor(
     private val settingsDataStore: SettingsDataStore,
     private val notifications: IceNotificationManager
 ) {
-    internal suspend fun deliver(alert: ContestAlert, id: String, scheduledStart: Long, scheduledLead: Long = 0L) {
+    internal suspend fun deliver(
+        alert: ContestAlert,
+        id: String,
+        scheduledStart: Long,
+        scheduledLead: Long = 0L
+    ) {
         if (id.isBlank()) return
         val settings = settingsDataStore.getSettings()
         val test = id == TEST_ID
@@ -54,15 +61,18 @@ class ContestAlertDelivery @Inject constructor(
                     contestPageUrl = if (test) "" else contest.contestPageUrl(),
                     occurrence = start
                 )
+                // A reminder may wake the device before the non-waking widget alarm runs.
+                runSuspendCatching {
+                    if (WidgetUpdates.hasContestWidget(context)) WidgetUpdates.refreshNextContest(context)
+                }.onFailure { Log.w("IceNotifications", "Widget refresh failed", it) }
             }
             ContestAlert.BELLED -> {
                 if (!contest.isReminderScheduled) return
                 val lead = if (test) 1L else settings.reminderLeadTime.minutes
                 if (scheduledLead > 0L && scheduledLead != lead) return skip(alert, "lead time changed")
                 if (!alert.isInWindow(secondsToStart, lead)) return skip(alert, "outside reminder window")
-                notifications.postBelledReminder(
-                    contest, nowMillis, lead, test || settings.liveNotificationsEnabled, settings.liveUpdatesEnabled
-                )
+                val countdown = test || settings.liveNotificationsEnabled
+                notifications.postBelledReminder(contest, nowMillis, countdown, settings.liveUpdatesEnabled)
             }
             ContestAlert.ELIGIBLE_24H, ContestAlert.ELIGIBLE_30M -> {
                 if (contest.isReminderScheduled) return
@@ -76,15 +86,6 @@ class ContestAlertDelivery @Inject constructor(
                 if (isDayAhead) notifications.postEligible24hReminder(contest)
                 else notifications.postEligible30mReminder(contest)
             }
-        }
-    }
-
-    // The existing worker owns this bounded loop, never the broadcast receiver.
-    internal suspend fun trackTestCountdown(start: Long) {
-        val promote = settingsDataStore.getSettings().liveUpdatesEnabled
-        repeat(60) {
-            kotlinx.coroutines.delay(1_000L)
-            if (!notifications.updateTestProgress(start, promote)) return
         }
     }
 

@@ -37,32 +37,48 @@ class NotificationDeliveryTest {
     )
 
     @Test
-    fun livePreviewIncludesProgressWithEitherStyle() {
+    fun nativeCountdownUsesAbsoluteStartAndTimeoutWithEitherPromotionSetting() {
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         for (promote in listOf(false, true)) {
-            val notification = manager.buildLiveCountdownNotification(
-                "preview", "AtCoder", "Round", "", "", System.currentTimeMillis() + 30_000,
-                60_000, 30_000, 30_000, promote
-            )
-            assertEquals(500, notification.extras.getInt(Notification.EXTRA_PROGRESS))
-            assertEquals(1000, notification.extras.getInt(Notification.EXTRA_PROGRESS_MAX))
+            val round = contest.copy(id = "round_$promote")
+            val start = round.startTimeSeconds * 1000L
+            manager.postBelledReminder(round, start - 30_000L, true, promote)
+            val alert = system.activeNotifications.single().notification
+            assertEquals(start, alert.`when`)
+            assertEquals(30_000L, alert.timeoutAfter)
+            assertTrue(alert.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER))
+            assertTrue(alert.extras.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN))
+            assertEquals(0, alert.extras.getInt(Notification.EXTRA_PROGRESS_MAX))
+            manager.cancelAllForContest(round.id)
         }
     }
 
     @Test
-    fun scheduledProgressAdvancesAndResetRejectsLateUpdates() {
+    fun disablingCountdownKeepsAnExpiringPlainReminder() {
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        manager.postBelledReminder(contest, contest.startTimeSeconds * 1000L - 15_000, false, true)
+        val alert = system.activeNotifications.single().notification
+        assertFalse(alert.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER))
+        assertEquals(Notification.CATEGORY_REMINDER, alert.category)
+        assertEquals(15_000L, alert.timeoutAfter)
+    }
+
+    @Test
+    fun expiredAlertsAreSkippedAndResetBlocksLateTestDelivery() {
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        manager.postBelledReminder(contest, contest.startTimeSeconds * 1000L + 26_000, true, false)
+        assertTrue(system.activeNotifications.isEmpty())
         val start = System.currentTimeMillis() / 1000 + 30
         val prefs = app.getSharedPreferences(TEST_ID, Context.MODE_PRIVATE)
         prefs.edit().putLong("start", start).apply()
-        fun post() = manager.postBelledReminder(testContest(start), start * 1000 - 60_000, 1, true, false)
+        fun post() = manager.postBelledReminder(testContest(start), start * 1000 - 30_000, true, false)
         post()
-        assertTrue(manager.updateTestProgress(start, false))
-        val progress = system.activeNotifications.single().notification.extras.getInt(Notification.EXTRA_PROGRESS)
-        assertTrue(progress in 500..550)
+        assertTrue(system.activeNotifications.single().notification.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER))
         prefs.edit().clear().apply()
         manager.cancelAllForContest(TEST_ID)
-        assertFalse(manager.updateTestProgress(start, false))
+        manager.clearBellDelivery(testContest(start))
         post()
+        manager.postContestStartedAlert(TEST_ID, "AtCoder", "Test", "", start)
         assertTrue(system.activeNotifications.isEmpty())
     }
 
@@ -94,7 +110,7 @@ class NotificationDeliveryTest {
     @Test
     fun deniedPostDoesNotConsumeReminderAndFallbackDoesNotResurrectDismissedAlert() {
         val id = IceNotificationManager.liveNotificationId(contest.id)
-        fun post() = manager.postBelledReminder(contest, System.currentTimeMillis(), 30, false, false)
+        fun post() = manager.postBelledReminder(contest, System.currentTimeMillis(), false, false)
         shadowOf(app).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
         post()
         assertFalse(manager.wasContestAlertPosted(ContestAlert.BELLED, contest))
@@ -102,15 +118,17 @@ class NotificationDeliveryTest {
         post()
         assertEquals(id, system.activeNotifications.single().id)
         system.cancel(id)
-        IceNotificationManager(app).postBelledReminder(contest, System.currentTimeMillis(), 30, false, false)
+        IceNotificationManager(app).postBelledReminder(contest, System.currentTimeMillis(), false, false)
         assertTrue(system.activeNotifications.isEmpty())
     }
 
     @Test
     fun startReplacesCountdownAndPostponedContestHasSeparateDeliveryIdentity() {
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
-        manager.postBelledReminder(contest, System.currentTimeMillis(), 30, true, false)
-        assertTrue(system.activeNotifications.single().notification.timeoutAfter > 0)
+        manager.postBelledReminder(contest, System.currentTimeMillis(), true, false)
+        val alert = system.activeNotifications.single().notification
+        assertTrue(alert.timeoutAfter > 0)
+        assertTrue(alert.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER))
         manager.postContestStartedAlert(contest.id, "Codeforces", contest.name, "", contest.startTimeSeconds)
         assertEquals(IceNotificationManager.startedNotificationId(contest.id), system.activeNotifications.single().id)
         assertFalse(manager.wasContestAlertPosted(

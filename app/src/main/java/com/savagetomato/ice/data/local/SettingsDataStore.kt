@@ -65,17 +65,20 @@ private object RemoveRetiredPracticePreferences : DataMigration<Preferences> {
     override suspend fun cleanUp() = Unit
 }
 
+private val revisitJson = Json { ignoreUnknownKeys = true }
+
 class SettingsDataStore(private val context: Context) {
 
     private object Keys {
         val SHOW_PROBLEMSET = booleanPreferencesKey("show_problemset")
+        val DEBUG_TOOLS_UNLOCKED = booleanPreferencesKey("debug_tools_unlocked")
         val REVISIT_VIEW = stringPreferencesKey("revisit_view")
         val CF_HANDLE = stringPreferencesKey("cf_handle")
         val AC_HANDLE = stringPreferencesKey("ac_handle")
+        val FULL_AC_HISTORY = booleanPreferencesKey("full_ac_history")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
         val THEME_PALETTE = stringPreferencesKey("theme_palette")
-        val FULL_AC_HISTORY = booleanPreferencesKey("full_ac_history")
         val REMINDER_LEAD_MINUTES = longPreferencesKey("reminder_lead_minutes")
         val LIVE_NOTIFICATIONS = booleanPreferencesKey("live_notifications")
         val LIVE_UPDATES_ENABLED = booleanPreferencesKey("live_updates_enabled")
@@ -108,14 +111,22 @@ class SettingsDataStore(private val context: Context) {
 
     val showProblemsetFlow = context.settingsDataStore.data.map { it[Keys.SHOW_PROBLEMSET] ?: false }
 
+    val debugToolsUnlockedFlow: Flow<Boolean> = context.settingsDataStore.data.map {
+        it[Keys.DEBUG_TOOLS_UNLOCKED] ?: false
+    }
+
     val revisitViewFlow = context.settingsDataStore.data.map { prefs ->
         prefs[Keys.REVISIT_VIEW]?.let { raw ->
-            runCatching { Json.decodeFromString<RevisitViewOptions>(raw) }.getOrNull()
+            runCatching { revisitJson.decodeFromString<RevisitViewOptions>(raw) }.getOrNull()
         } ?: RevisitViewOptions()
     }
 
     suspend fun setShowProblemset(value: Boolean) {
         context.settingsDataStore.edit { it[Keys.SHOW_PROBLEMSET] = value }
+    }
+
+    suspend fun setDebugToolsUnlocked(value: Boolean) {
+        context.settingsDataStore.edit { it[Keys.DEBUG_TOOLS_UNLOCKED] = value }
     }
 
     suspend fun setRevisitView(options: RevisitViewOptions) {
@@ -455,6 +466,7 @@ class SettingsDataStore(private val context: Context) {
                 prefs.remove(Keys.LAST_SYNCED_MILLIS)
             } else {
                 prefs[Keys.LAST_SYNCED_MILLIS] = millis
+                prefs[Keys.FULL_AC_HISTORY] = true
             }
         }
     }
@@ -466,7 +478,6 @@ class SettingsDataStore(private val context: Context) {
         context.settingsDataStore.edit { prefs ->
             if (millis == null) {
                 prefs.remove(Keys.CONTESTS_SYNCED_MILLIS)
-                prefs[Keys.FULL_AC_HISTORY] = true
             } else {
                 prefs[Keys.CONTESTS_SYNCED_MILLIS] = millis
             }
@@ -544,51 +555,6 @@ class SettingsDataStore(private val context: Context) {
             prefs[IcePreferenceKeys.PRACTICE_SKIP_ATTEMPTED] = generator.skipAttempted
             prefs[IcePreferenceKeys.PRACTICE_INCLUDED_TAGS] = generator.includedTags
             prefs[IcePreferenceKeys.PRACTICE_EXCLUDED_TAGS] = generator.excludedTags
-        }
-    }
-
-    suspend fun setPracticeQuestionCount(count: Int) {
-        context.settingsDataStore.edit { prefs ->
-            prefs[IcePreferenceKeys.PRACTICE_QUESTION_COUNT] = count.coerceIn(1, 10)
-        }
-    }
-
-    suspend fun setPracticePlatformScope(scope: PracticePlatformScope) {
-        context.settingsDataStore.edit { prefs ->
-            prefs[IcePreferenceKeys.PRACTICE_PLATFORM_SCOPE] = scope.name
-        }
-    }
-
-    suspend fun setPracticeDifficultyRange(minDifficulty: Int, maxDifficulty: Int) {
-        val low = minOf(minDifficulty, maxDifficulty)
-        val high = maxOf(minDifficulty, maxDifficulty)
-        context.settingsDataStore.edit { prefs ->
-            prefs[IcePreferenceKeys.PRACTICE_MIN_DIFFICULTY] = low
-            prefs[IcePreferenceKeys.PRACTICE_MAX_DIFFICULTY] = high
-        }
-    }
-
-    suspend fun setPracticeAutoScaleToRating(enabled: Boolean) {
-        context.settingsDataStore.edit { prefs ->
-            prefs[IcePreferenceKeys.PRACTICE_AUTO_SCALE_TO_RATING] = enabled
-        }
-    }
-
-    suspend fun setPracticeSkipAttempted(enabled: Boolean) {
-        context.settingsDataStore.edit { prefs ->
-            prefs[IcePreferenceKeys.PRACTICE_SKIP_ATTEMPTED] = enabled
-        }
-    }
-
-    suspend fun setPracticeIncludedTags(tags: Set<String>) {
-        context.settingsDataStore.edit { prefs ->
-            prefs[IcePreferenceKeys.PRACTICE_INCLUDED_TAGS] = tags
-        }
-    }
-
-    suspend fun setPracticeExcludedTags(tags: Set<String>) {
-        context.settingsDataStore.edit { prefs ->
-            prefs[IcePreferenceKeys.PRACTICE_EXCLUDED_TAGS] = tags
         }
     }
 

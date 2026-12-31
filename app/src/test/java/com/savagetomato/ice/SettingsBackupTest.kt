@@ -160,6 +160,7 @@ class SettingsBackupTest {
         val partialJson = """
             {
               "schemaVersion": 1,
+              "practicePlatformScope": "AC",
               "cfHandle": "benq",
               "linkOpenMode": "EXTERNAL_BROWSER",
               "timeFormatPreference": "HOUR_12",

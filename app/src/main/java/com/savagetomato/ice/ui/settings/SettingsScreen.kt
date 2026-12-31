@@ -170,8 +170,11 @@ fun SettingsTabHost(
                     DiagnosticsSubScreen { navController.popBackStack() }
                 }
                 composable(IceRoutes.SETTINGS_ABOUT) {
+                    val state by viewModel.uiState.collectAsStateWithLifecycle()
                     AboutSubScreen(
                         onBack = { navController.popBackStack() },
+                        debugToolsUnlocked = state.debugToolsUnlocked,
+                        onUnlockDebugTools = { viewModel.setDebugToolsUnlocked(true) },
                         onOpenDebug = {
                             navController.navigate(IceRoutes.SETTINGS_DEBUG) {
                                 launchSingleTop = true
@@ -183,6 +186,8 @@ fun SettingsTabHost(
                     val state by viewModel.uiState.collectAsStateWithLifecycle()
                     DebugSubScreen(
                         liveUpdatesEnabled = state.liveUpdatesEnabled,
+                        debugToolsUnlocked = state.debugToolsUnlocked,
+                        onDebugToolsUnlockedChange = viewModel::setDebugToolsUnlocked,
                         onBack = { navController.popBackStack() }
                     )
                 }
