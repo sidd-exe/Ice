@@ -16,8 +16,8 @@ android {
         applicationId = "com.savagetomato.ice"
         minSdk = 36
         targetSdk = 37
-        versionCode = 5
-        versionName = "0.1.0"
+        versionCode = 6
+        versionName = "0.1.1-alpha.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
