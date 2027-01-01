@@ -23,7 +23,7 @@ kotlinxSerializationJson = "1.13.0"
 okhttp = "5.5.1"
 retrofit = "3.0.0"
 jsoup = "1.24.1"
-haze = "2.2.0"
+haze = "2.3.0"
 graphicsShapes = "1.1.0"
 coreSplashscreen = "1.2.0"
 
