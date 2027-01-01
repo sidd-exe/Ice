@@ -7,6 +7,9 @@ import com.savagetomato.ice.data.preferences.PracticeGeneratorPreferences
 import com.savagetomato.ice.data.preferences.PracticePlatformScope
 import com.savagetomato.ice.domain.model.Platform
 import com.savagetomato.ice.ui.practice.training.PracticeQueueSelector
+import com.savagetomato.ice.data.local.SolvedProblemEntity
+import com.savagetomato.ice.data.local.problemDifficulty
+import com.savagetomato.ice.ui.practice.problemset.AcDifficultyTier
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -45,6 +48,39 @@ class PracticeQueueSelectorTest {
         tagsCsv = "",
         url = "https://atcoder.jp/contests/abc350/tasks/abc350_c"
     )
+
+    @Test
+    fun negativeModelEstimateMatchesGrayTierAndPracticeBounds() {
+        val easy = acProblem("ac_easy", -100)
+        assertTrue(AcDifficultyTier.GRAY.matches(easy.problemDifficulty))
+        val selected = PracticeQueueSelector.selectQueueProblems(
+            candidates = listOf(easy, acProblem("ac_unknown", null), acProblem("ac_zero", 0)),
+            solvedProblemIds = emptySet(),
+            attemptedProblemIds = emptySet(),
+            preferences = PracticeGeneratorPreferences(
+                platformScope = PracticePlatformScope.AC,
+                minDifficulty = 100,
+                maxDifficulty = 120,
+                autoScaleToRating = false
+            ),
+            cfUserRating = null,
+            acUserRating = null
+        )
+        assertEquals(listOf(easy), selected)
+    }
+
+    @Test
+    fun catalogAndSolvedProblemsUseTheSameAtCoderScale() {
+        for ((raw, expected) in listOf(null to null, -500 to 42, -100 to 115, 0 to 147,
+            200 to 243, 399 to 399, 400 to 400, 800 to 800)) {
+            val row = acProblem("ac_1", raw)
+            assertEquals(expected, row.problemDifficulty)
+            assertEquals(raw, row.rating)
+            val solved = SolvedProblemEntity(row.id, row.platform, row.title, raw, 0L)
+            assertEquals(expected, solved.toDomain().rating)
+            assertEquals(raw, cfProblem("cf_1", raw).problemDifficulty)
+        }
+    }
 
     @Test
     fun selectsUnsolvedWithinDifficultyAndTagsExcludingSolvedAndAttempted() {

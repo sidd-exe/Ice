@@ -6,6 +6,7 @@ import com.savagetomato.ice.data.local.CatalogContestDao
 import com.savagetomato.ice.data.local.CatalogContestEntity
 import com.savagetomato.ice.data.local.CatalogProblemDao
 import com.savagetomato.ice.data.local.CatalogProblemEntity
+import com.savagetomato.ice.data.local.problemDifficulty
 import com.savagetomato.ice.data.local.ContestDao
 import com.savagetomato.ice.data.local.ContestEntity
 import com.savagetomato.ice.data.local.ProblemDifficultyDao
@@ -438,7 +439,7 @@ class IceRepository(
                                 rawContestId = entity.rawContestId,
                                 problemIndex = entity.problemIndex,
                                 title = entity.title,
-                                rating = entity.rating,
+                                rating = entity.problemDifficulty,
                                 tags = if (entity.tagsCsv.isBlank()) {
                                     emptyList()
                                 } else {

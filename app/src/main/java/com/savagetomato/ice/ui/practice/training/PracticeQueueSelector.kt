@@ -1,6 +1,7 @@
 package com.savagetomato.ice.ui.practice.training
 
 import com.savagetomato.ice.data.local.CatalogProblemEntity
+import com.savagetomato.ice.data.local.problemDifficulty
 import com.savagetomato.ice.data.local.PracticeQueueEntity
 import com.savagetomato.ice.data.local.RevisitProblemEntity
 import com.savagetomato.ice.data.preferences.PracticeGeneratorPreferences
@@ -98,7 +99,7 @@ object PracticeQueueSelector {
             if (problem.id in excludedExistingProblemIds) return@filter false
             if (preferences.skipAttempted && problem.id in attemptedProblemIds) return@filter false
 
-            val rating = problem.rating ?: return@filter false
+            val rating = problem.problemDifficulty ?: return@filter false
             val bounds = if (problem.platform == Platform.CODEFORCES.name) cfBounds else acBounds
             if (rating !in bounds) return@filter false
 

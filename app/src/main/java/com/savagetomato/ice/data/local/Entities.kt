@@ -1,5 +1,7 @@
 package com.savagetomato.ice.data.local
 
+import kotlin.math.exp
+import kotlin.math.roundToInt
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -77,6 +79,18 @@ data class RatingPointEntity(
     }
 }
 
+// AtCoder Problems stores raw model estimates. Convert only when reading them.
+internal fun normalizeAtCoderDifficulty(raw: Int?): Int? = when {
+    raw == null || raw >= 400 -> raw
+    else -> (400 * exp((raw - 400.0) / 400)).roundToInt()
+}
+
+private fun problemDifficulty(platform: String, rating: Int?): Int? =
+    if (platform == Platform.ATCODER.name) normalizeAtCoderDifficulty(rating) else rating
+
+internal val CatalogProblemEntity.problemDifficulty: Int?
+    get() = problemDifficulty(platform, rating)
+
 @Entity(tableName = "solved_problems")
 data class SolvedProblemEntity(
     @PrimaryKey val id: String,
@@ -89,7 +103,7 @@ data class SolvedProblemEntity(
         id = id,
         platform = Platform.valueOf(platform),
         problemName = problemName,
-        rating = rating,
+        rating = problemDifficulty(platform, rating),
         solvedAtSeconds = solvedAtSeconds
     )
 

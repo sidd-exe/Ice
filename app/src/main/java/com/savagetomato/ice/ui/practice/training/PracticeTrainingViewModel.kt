@@ -7,6 +7,7 @@ import javax.inject.Inject
 import androidx.lifecycle.viewModelScope
 import com.savagetomato.ice.data.local.AttemptedProblemEntity
 import com.savagetomato.ice.data.local.CatalogProblemEntity
+import com.savagetomato.ice.data.local.problemDifficulty
 import com.savagetomato.ice.data.local.PracticeHistoryEntity
 import com.savagetomato.ice.data.local.PracticeQueueEntity
 import com.savagetomato.ice.data.local.ProfileEntity
@@ -381,7 +382,7 @@ class PracticeTrainingViewModel @Inject constructor(
                     contestId = problem.rawContestId,
                     problemIndex = problem.problemIndex,
                     title = problem.title,
-                    difficulty = problem.rating,
+                    difficulty = problem.problemDifficulty,
                     tagsCsv = problem.tagsCsv,
                     url = problem.url,
                     verified = false,
@@ -737,7 +738,10 @@ class PracticeTrainingViewModel @Inject constructor(
                         id = problemId,
                         platform = platform.name,
                         problemName = title,
-                        rating = difficulty,
+                        // Queue and bookmark difficulties may already be normalized.
+                        rating = if (platform == Platform.ATCODER) {
+                            catalogProblemDao.rawRating(problemId)
+                        } else difficulty,
                         solvedAtSeconds = System.currentTimeMillis() / 1000L,
                     )
                 )
