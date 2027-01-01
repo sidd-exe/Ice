@@ -4,6 +4,8 @@ Notable changes to Ice, newest first. Inspired by [Keep a Changelog](https://kee
 
 ## Unreleased
 
+- Fix negative AtCoder difficulties in Problemset and use the corrected values for practice selection and solved statistics (#25).
+
 ## [0.1.2-alpha.1] - 2026-12-31
 
 **Existing installations require a one-time reset.** In Android Settings, open **Apps → Ice → Storage → Clear data** before using this build. This permanently removes all local data, including bookmarks for both judges, practice history, reminders and settings. Clearing the cache alone is insufficient. Ice does not migrate or automatically erase your data.

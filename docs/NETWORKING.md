@@ -9,7 +9,7 @@
 | [CodeforcesApi](../app/src/main/java/com/savagetomato/ice/data/remote/CodeforcesApi.kt) | `user.info`, `user.rating`, `user.status`, `contest.list`, `problemset.problems` | Validate the Codeforces response envelope as well as HTTP status. |
 | [AtCoderApi](../app/src/main/java/com/savagetomato/ice/data/remote/AtCoderApi.kt) | `users/{handle}/history/json` | Rated history alone cannot establish that an unrated handle is invalid. |
 | [AtCoderContestScraper](../app/src/main/java/com/savagetomato/ice/data/remote/AtCoderContestScraper.kt) | Upcoming contests and profile existence | Parses website responses. Inspect the returned HTML when selectors stop matching. |
-| [KenkooooApi](../app/src/main/java/com/savagetomato/ice/data/remote/KenkooooApi.kt) | AtCoder Problems submissions, contest catalog, merged problems and difficulty models | Model estimates can be absent. Keep unknown difficulty distinct from zero. |
+| [KenkooooApi](../app/src/main/java/com/savagetomato/ice/data/remote/KenkooooApi.kt) | AtCoder Problems submissions, contest catalog, merged problems and difficulty models | Store raw model estimates in the catalog and solved rows. On read, convert estimates below 400 using `round(400 × exp((raw − 400) / 400))` for display, filtering and practice. Model estimates can be absent. Keep unknown difficulty distinct from zero. |
 
 ## Request path
 

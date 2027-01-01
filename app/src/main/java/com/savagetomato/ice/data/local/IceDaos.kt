@@ -199,6 +199,9 @@ interface CatalogContestDao {
 
 @Dao
 interface CatalogProblemDao {
+    @Query("SELECT rating FROM catalog_problems WHERE id = :problemId")
+    suspend fun rawRating(problemId: String): Int?
+
     @Query("SELECT * FROM catalog_problems WHERE platform = :platform")
     fun observeByPlatform(platform: String): Flow<List<CatalogProblemEntity>>
 
