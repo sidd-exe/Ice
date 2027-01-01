@@ -4,7 +4,16 @@ Notable changes to Ice, newest first. Inspired by [Keep a Changelog](https://kee
 
 ## Unreleased
 
+## [0.1.3] - 2027-01-01
+
 - Fix negative AtCoder difficulties in Problemset and use the corrected values for practice selection and solved statistics (#25).
+
+### Changed
+
+- Correct AtCoder difficulty estimates below 400
+- bump androidx.core:core-ktx from 1.19.1 to 1.20.0
+- bump com.google.devtools.ksp from 2.3.15 to 2.3.16
+- bump gradle-wrapper from 9.6.0 to 9.9.4
 
 ## [0.1.2-alpha.1] - 2026-12-31
 
