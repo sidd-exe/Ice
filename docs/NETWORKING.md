@@ -32,6 +32,8 @@ flowchart LR
     Map --> DB[Local snapshot]
 ```
 
+Contest refreshes share a mutex across workers and screens. Each refresh checks freshness after acquiring it. A partial success preserves the failed judge’s rows and clears contest freshness so the next request can retry. AtCoder must return a recognizable upcoming table. An empty body is valid, while malformed rows fail the response. Cancelling a scrape also cancels its HTTP call.
+
 ## Why doesn't a refresh make a request?
 
 [IceRepository](../app/src/main/java/com/savagetomato/ice/data/repository/IceRepository.kt) checks **application freshness** independently from OkHttp's response cache.

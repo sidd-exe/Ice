@@ -6,6 +6,12 @@ import com.savagetomato.ice.domain.model.Contest
 import com.savagetomato.ice.domain.model.Platform
 import com.savagetomato.ice.domain.model.parseAtCoderRatingRange
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.Response
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -29,30 +35,36 @@ class AtCoderContestScraper(
             )
             .build()
 
-        val html = okHttpClient.newCall(request).execute().use { response ->
+        val html = request.read { response ->
             if (!response.isSuccessful) {
                 throw IOException("AtCoder contests page returned HTTP ${response.code}")
             }
             response.body.string()
         }
 
+        parseUpcoming(html)
+    }
+
+    internal fun parseUpcoming(html: String): List<Contest> {
         val doc = Jsoup.parse(html, "https://atcoder.jp")
-        val rows = doc.select("#contest-table-upcoming tbody tr")
-        rows.mapNotNull { row ->
+        val body = doc.selectFirst("#contest-table-upcoming tbody")
+            ?: throw IOException("Missing AtCoder upcoming contests table")
+        return body.children().map { row ->
             val cells = row.select("td")
-            if (cells.size < 4) return@mapNotNull null
+            if (cells.size < 4) throw IOException("Malformed AtCoder contest row")
 
             val startText = cells[0].text().trim()
             val startTimeSeconds = runCatching {
                 ZonedDateTime.parse(startText, timeFormatter).toEpochSecond()
-            }.getOrNull() ?: return@mapNotNull null
+            }.getOrNull() ?: throw IOException("Malformed AtCoder contest row")
 
-            val link = cells[1].selectFirst("a") ?: return@mapNotNull null
+            val link = cells[1].selectFirst("a") ?: throw IOException("Malformed AtCoder contest row")
             val name = link.text().trim()
             val href = link.attr("href").trim()
-            if (name.isBlank() || href.isBlank()) return@mapNotNull null
+            if (name.isBlank() || href.isBlank()) throw IOException("Malformed AtCoder contest row")
 
-            val slug = href.substringAfterLast('/').ifBlank { name }
+            val slug = href.substringBefore('?').trimEnd('/').substringAfterLast('/')
+            if (slug.isBlank()) throw IOException("Missing AtCoder contest ID")
             val durationSeconds = parseDurationSeconds(cells[2].text().trim())
             val rawRatedRange = cells[3].text().trim()
             val ratedRange = parseAtCoderRatingRange(rawRatedRange).label
@@ -85,7 +97,7 @@ class AtCoderContestScraper(
                 "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
             )
             .build()
-        okHttpClient.newCall(request).execute().use { response ->
+        request.read { response ->
             when {
                 response.isSuccessful -> true
                 response.code == 404 -> false
@@ -95,10 +107,28 @@ class AtCoderContestScraper(
     }
 
     private fun parseDurationSeconds(text: String): Long {
-        val parts = text.split(":")
-        if (parts.size != 2) return 0L
-        val hours = parts[0].toLongOrNull() ?: 0L
-        val minutes = parts[1].toLongOrNull() ?: 0L
-        return (hours * 3600L) + (minutes * 60L)
+        val (hours, minutes) = Regex("""([0-9]{1,9}):([0-5][0-9])""")
+            .matchEntire(text)?.destructured ?: throw IOException("Invalid AtCoder duration")
+        return (hours.toLong() * 3600 + minutes.toLong() * 60).takeIf { it > 0 }
+            ?: throw IOException("Empty AtCoder duration")
     }
+
+    private suspend fun <T> Request.read(decode: (Response) -> T): T =
+        suspendCancellableCoroutine { continuation ->
+            val call = okHttpClient.newCall(this)
+            continuation.invokeOnCancellation { call.cancel() }
+            call.enqueue(object : Callback {
+                override fun onFailure(call: Call, e: IOException) = continuation.resumeWithException(e)
+
+                override fun onResponse(call: Call, response: Response) {
+                    val value = try {
+                        response.use(decode)
+                    } catch (e: Exception) {
+                        continuation.resumeWithException(e)
+                        return
+                    }
+                    continuation.resume(value)
+                }
+            })
+        }
 }
