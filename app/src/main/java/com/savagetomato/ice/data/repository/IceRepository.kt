@@ -48,8 +48,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withContext
@@ -201,21 +199,14 @@ class IceRepository(
     suspend fun syncContests(force: Boolean = false): Result<Unit> =
         syncContestCache(force).onSuccess { onContestsSynced?.invoke() }
 
-    private val contestRefresh = Mutex()
+    private val contestRefresh = ContestRefresh(
+        ttlMillis = CACHE_TTL_MILLIS,
+        lastSuccess = settingsDataStore::getContestsSyncedMillis,
+        saveSuccess = settingsDataStore::setContestsSyncedMillis
+    )
 
-    private suspend fun syncContestCache(force: Boolean): Result<Unit> = contestRefresh.withLock {
-        refreshContests(force)
-    }
-
-    private suspend fun refreshContests(force: Boolean): Result<Unit> {
-        val lastContestsSync = runSuspendCatching { settingsDataStore.getContestsSyncedMillis() }
-            .getOrElse { return Result.failure(it) }
-        val now = System.currentTimeMillis()
-        if (!force && lastContestsSync != null && (now - lastContestsSync) < CACHE_TTL_MILLIS) {
-            return Result.success(Unit)
-        }
-
-        return runSuspendCatching {
+    private suspend fun syncContestCache(force: Boolean): Result<Unit> =
+        contestRefresh.run(force) {
             val existing = contestDao.getAll().map { it.toDomain() }
 
             supervisorScope {
@@ -242,13 +233,9 @@ class IceRepository(
                     .map { ContestEntity.fromDomain(it) }
 
                 contestDao.replacePreservingReminders(merged, Instant.now().epochSecond)
-                // A partial result must remain eligible for the next refresh.
-                settingsDataStore.setContestsSyncedMillis(
-                    if (cfRes.isSuccess && acRes.isSuccess) System.currentTimeMillis() else null
-                )
+                cfRes.isSuccess && acRes.isSuccess
             }
         }
-    }
 
     suspend fun saveAndValidateHandles(cfHandle: String, acHandle: String): Result<Unit> =
         withContext(Dispatchers.IO) {
