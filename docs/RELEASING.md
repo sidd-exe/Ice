@@ -6,7 +6,7 @@
 
 ## Build variants and channels
 
-All published versions use the `release` build type, `com.savagetomato.ice` application ID and production signing key. Use a reviewed `main` commit and version tag. **Release** follows GitHub releases with the pre-release checkbox off. **Pre-release** accepts both. The workflow marks alpha, beta and RC tags as prereleases automatically. Check that flag after publishing: the app uses GitHub’s classification, not the suffix, to filter offers.
+The GitHub workflow publishes only the GitHub variant. See [F-Droid builds](FDROID.md) for the separate catalog submission. All GitHub releases use the `release` build type, `com.savagetomato.ice` application ID and production signing key. Use a reviewed `main` commit and version tag. **Release** follows GitHub releases with the pre-release checkbox off. **Pre-release** accepts both. The workflow marks alpha, beta and RC tags as prereleases automatically. Check that flag after publishing: the app uses GitHub’s classification, not the suffix, to filter offers.
 Local `debug` builds remain Ice Dev with their own data and no self-updates. After publishing, sync the released version name, version code and changelog back to `dev`. Keep new work under Unreleased. Gradle appends `-dev` automatically, so release `0.1.0` produces `0.1.0-dev` with the same build number.
 
 ## One-time GitHub setup

@@ -20,11 +20,11 @@ jobs:
           mkdir dist
           python3 .github/scripts/release.py verify "$GITHUB_REF_NAME" > dist/notes.md
       - uses: ./.github/actions/android
-      - run: ./gradlew compileDebugKotlin testDebugUnitTest lintRelease
-      - run: ./gradlew assembleRelease
+      - run: ./gradlew compileDebugKotlin testDebugUnitTest lintGithubRelease lintFdroidRelease
+      - run: ./gradlew assembleGithubRelease assembleFdroidRelease
       - name: Collect unsigned outputs
         run: |
-          cp app/build/outputs/apk/release/*-unsigned.apk dist/unsigned.apk
+          cp app/build/outputs/apk/github/release/*-unsigned.apk dist/unsigned.apk
       - uses: actions/upload-artifact@v7
         with:
           name: unsigned-release
@@ -35,7 +35,7 @@ jobs:
         with:
           name: release-diagnostics
           path: |
-            app/build/outputs/mapping/release/mapping.txt
+            app/build/outputs/mapping/githubRelease/mapping.txt
             app/build/reports/
           retention-days: 30
   publish:

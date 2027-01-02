@@ -4,7 +4,7 @@
 
 ## Start with the smallest useful check
 
-After [setting up the SDK](SETUP.md), run `./gradlew compileDebugKotlin testDebugUnitTest` from the repository root. On Windows use `.\gradlew.bat compileDebugKotlin testDebugUnitTest`. Open `app/build/reports/tests/testDebugUnitTest/index.html` to see individual cases.
+After [setting up the SDK](SETUP.md), run `./gradlew compileDebugKotlin testDebugUnitTest` from the repository root. On Windows use `.\gradlew.bat compileDebugKotlin testDebugUnitTest`. Open `app/build/reports/tests/testGithubDebugUnitTest/index.html` and `app/build/reports/tests/testFdroidDebugUnitTest/index.html` to see individual cases.
 
 For a focused run while developing:
 
@@ -21,7 +21,7 @@ For a focused run while developing:
 | Contest boundaries | `ContestBoundariesTest` | Check that Next Up skips rounds already underway and AtCoder profile totals count each problem once across contests and practice. |
 | Dashboard and widgets | `DashboardViewModelTest`, `PlatformInsightsCalculatorTest`, `WidgetHeatmapTest` | Compare a platform card and widget after syncing. |
 | Preferences and themes | `SettingsBackupTest`, `SpotlightPaletteTest` | Export, change palette, restore and relaunch. |
-| Updates and diagnostics | `UpdateTest`, `SettingsBackupTest` | On signed builds, switch Release/Pre-release, expand notes, skip a version, interrupt Wi-Fi, cancel, retry, deny notifications and verify progress in-app. Tap a completion notification after process death, deny then allow installer access. Check that a crash sheet takes priority; inspect, dismiss, copy and delete a report and verify the GitHub draft without submitting. |
+| Updates and diagnostics | `UpdateTest`, `SettingsBackupTest` | On F-Droid builds, verify the managed update message, local diagnostics and absence of GitHub update traffic after restoring a GitHub backup. On signed GitHub builds, launch twice within six hours with checks enabled, repeat with checks disabled, then switch Release/Pre-release, expand notes, skip a version, interrupt Wi-Fi, cancel, retry, deny notifications and verify progress in-app. Tap a completion notification after process death, deny then allow installer access. Check that a crash sheet takes priority; inspect, dismiss, copy and delete a report and verify the GitHub draft without submitting. |
 
 For new tests, use a fixed date, explicit time zone and seeded random source where relevant. Test the observable outcome, including empty and failure cases. Avoid live judge requests and real user data.
 
@@ -31,8 +31,8 @@ Robolectric runs Android behavior on the JVM. It doesn't reproduce Doze, launche
 
 Android quality runs lint and unit-test coverage only. Its hosted emulator job has been removed; passing CI does not establish device compatibility. Connected tests and manual device checks remain available below.
 
-- **Device tests:** On an Android 16+ test device, check `adb devices`, then run `./gradlew connectedDebugAndroidTest`. The [migration test](../app/src/androidTest/java/com/savagetomato/ice/ContestReminderMigrationTest.kt) checks that an existing bell survives both upgrade and deletion of cached contests.
-- **Lint and coverage:** `./gradlew --continue -PiceCoverage=true lintDebug createDebugUnitTestCoverageReport` generates reports under `app/build/reports/`. Review uncovered behavior rather than relying on a percentage alone.
+- **Device tests:** On an Android 16+ test device, check `adb devices`, then run `./gradlew connectedGithubDebugAndroidTest connectedFdroidDebugAndroidTest`. The [migration test](../app/src/androidTest/java/com/savagetomato/ice/ContestReminderMigrationTest.kt) checks that an existing bell survives both upgrade and deletion of cached contests.
+- **Lint and coverage:** `./gradlew --continue -PiceCoverage=true lintGithubDebug lintFdroidDebug createGithubDebugUnitTestCoverageReport createFdroidDebugUnitTestCoverageReport` generates reports under `app/build/reports/`. Review uncovered behavior rather than relying on a percentage alone.
 - **Notification diagnostics:** `adb logcat -s IceNotifications IceBackground` shows delivery and retry decisions. Remove private data before sharing. Seven taps on the version card under **Settings → About ice** open debug tools. The simulated start uses the same delivery path as real reminders with a separate test identifier.
 
 ## Before distributing an update

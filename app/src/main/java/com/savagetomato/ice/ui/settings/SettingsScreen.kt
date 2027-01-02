@@ -295,7 +295,8 @@ private fun SettingsHubContent(
         Spacer(modifier = Modifier.height(8.dp))
 
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            SettingsNavRow(Icons.Outlined.SystemUpdate, "App updates", "Release channel & downloads",
+            SettingsNavRow(Icons.Outlined.SystemUpdate, "App updates",
+                if (com.savagetomato.ice.BuildConfig.FLAVOR == "fdroid") "Managed by F-Droid" else "Release channel & downloads",
                 groupedCardShape(0, 3), { onOpenRoute(IceRoutes.SETTINGS_UPDATES) })
             SettingsNavRow(Icons.Outlined.BugReport, "Diagnostics", "Local crash reports & bug reporting",
                 groupedCardShape(1, 3), { onOpenRoute(IceRoutes.SETTINGS_DIAGNOSTICS) })

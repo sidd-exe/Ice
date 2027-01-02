@@ -13,9 +13,9 @@
 
 ## Request path
 
-[UpdateRepository](../app/src/main/java/com/savagetomato/ice/update/UpdateRepository.kt) uses the English client independently of judge synchronization. Startup checks reuse a six-hour snapshot keyed by installed code and channel. Manual checks revalidate with GitHub. Ignore drafts and unrecognized tags. **Release** excludes `prerelease: true`; **Pre-release** includes both. Compare versions numerically, using suffixes for ordering within a version.
+[UpdateRepository](../app/src/github/java/com/savagetomato/ice/update/UpdateRepository.kt) uses the English client independently of judge synchronization. GitHub builds check on every launch unless disabled. A snapshot keyed by installed code and channel restores downloads offline. Manual checks also revalidate with GitHub. Ignore drafts and unrecognized tags. **Release** excludes `prerelease: true`; **Pre-release** includes both. Compare versions numerically, using suffixes for ordering within a version.
 
-[UpdateDownloadWorker](../app/src/main/java/com/savagetomato/ice/update/UpdateDownloadWorker.kt) streams the APK to a temporary file in private cache, enforces the advertised size and a 256 MiB cap, and verifies GitHub’s SHA-256 asset digest, package ID, version, increasing code and installed signer set before promoting the file. Ice repeats verification before granting the Android installer read access. Transient network failures use WorkManager backoff for up to two retries. Transfers restart from zero. Missing assets, failed verification and insufficient storage require user action.
+[UpdateDownloadWorker](../app/src/github/java/com/savagetomato/ice/update/UpdateDownloadWorker.kt) streams the APK to a temporary file in private cache, enforces the advertised size and a 256 MiB cap, and verifies GitHub’s SHA-256 asset digest, package ID, version, increasing code and installed signer set before promoting the file. Ice repeats verification before granting the Android installer read access. Transient network failures use WorkManager backoff for up to two retries. Transfers restart from zero. Missing assets, failed verification and insufficient storage require user action.
 
 [NetworkModule](../app/src/main/java/com/savagetomato/ice/di/NetworkModule.kt) builds an OkHttp client with a 20 MiB disk cache, then derives qualified clients. [LanguageInterceptors](../app/src/main/java/com/savagetomato/ice/data/remote/LanguageInterceptors.kt) sets English headers and adds `lang=en` to Codeforces requests. Retrofit uses the appropriate base URL and Kotlinx Serialization converter. The scraper uses the English client directly.
 
@@ -31,6 +31,8 @@ flowchart LR
     DTO --> Map
     Map --> DB[Local snapshot]
 ```
+
+Contest refreshes share a mutex across workers and screens. Each refresh checks freshness after acquiring it. A partial success preserves the failed judge’s rows and clears contest freshness so the next request can retry. AtCoder must return a recognizable upcoming table. An empty body is valid, while malformed rows fail the response. Cancelling a scrape also cancels its HTTP call.
 
 ## Why doesn't a refresh make a request?
 

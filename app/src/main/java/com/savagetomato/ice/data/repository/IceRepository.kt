@@ -147,7 +147,7 @@ class IceRepository(
         val effectiveForce = force || needsLangMigration
         val now = System.currentTimeMillis()
         if (!effectiveForce && settings.lastSyncedMillis != null && (now - settings.lastSyncedMillis) < CACHE_TTL_MILLIS) {
-            return Result.success(Unit)
+            return syncContests(force = false)
         }
 
         return runSuspendCatching {
@@ -199,15 +199,14 @@ class IceRepository(
     suspend fun syncContests(force: Boolean = false): Result<Unit> =
         syncContestCache(force).onSuccess { onContestsSynced?.invoke() }
 
-    private suspend fun syncContestCache(force: Boolean): Result<Unit> {
-        val lastContestsSync = runSuspendCatching { settingsDataStore.getContestsSyncedMillis() }
-            .getOrElse { return Result.failure(it) }
-        val now = System.currentTimeMillis()
-        if (!force && lastContestsSync != null && (now - lastContestsSync) < CACHE_TTL_MILLIS) {
-            return Result.success(Unit)
-        }
+    private val contestRefresh = ContestRefresh(
+        ttlMillis = CACHE_TTL_MILLIS,
+        lastSuccess = settingsDataStore::getContestsSyncedMillis,
+        saveSuccess = settingsDataStore::setContestsSyncedMillis
+    )
 
-        return runSuspendCatching {
+    private suspend fun syncContestCache(force: Boolean): Result<Unit> =
+        contestRefresh.run(force) {
             val existing = contestDao.getAll().map { it.toDomain() }
 
             supervisorScope {
@@ -234,10 +233,9 @@ class IceRepository(
                     .map { ContestEntity.fromDomain(it) }
 
                 contestDao.replacePreservingReminders(merged, Instant.now().epochSecond)
-                settingsDataStore.setContestsSyncedMillis(System.currentTimeMillis())
+                cfRes.isSuccess && acRes.isSuccess
             }
         }
-    }
 
     suspend fun saveAndValidateHandles(cfHandle: String, acHandle: String): Result<Unit> =
         withContext(Dispatchers.IO) {
@@ -754,14 +752,14 @@ class IceRepository(
 
     private suspend fun fetchCodeforcesUpcomingContests(): List<Contest> {
         return codeforcesApi.getContestList(gym = false).requireResult("contests")
-            .filter { it.phase == "BEFORE" && it.startTimeSeconds != null }
+            .filter { it.phase == "BEFORE" }
             .sortedBy { it.startTimeSeconds }
-            .map { dto ->
+            .mapNotNull { dto ->
                 Contest(
                     id = "cf_${dto.id}",
                     platform = Platform.CODEFORCES,
                     name = dto.name,
-                    startTimeSeconds = dto.startTimeSeconds!!,
+                    startTimeSeconds = dto.startTimeSeconds ?: return@mapNotNull null,
                     durationSeconds = dto.durationSeconds,
                     registerUrl = "https://codeforces.com/contestRegistration/${dto.id}",
                     ratedRange = inferCodeforcesRatingRange(dto.name).label,

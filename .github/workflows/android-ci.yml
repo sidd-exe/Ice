@@ -32,6 +32,6 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: debug-unit-tests
-          path: app/build/reports/tests/testDebugUnitTest/
+          path: app/build/reports/tests/test*DebugUnitTest/
           if-no-files-found: ignore
           retention-days: 14

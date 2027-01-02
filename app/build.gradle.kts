@@ -22,6 +22,12 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("github") { dimension = "distribution" }
+        create("fdroid") { dimension = "distribution" }
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
@@ -39,6 +45,11 @@ android {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
+    // Avoid embedding encrypted dependency metadata in distribution artifacts.
+    dependenciesInfo {
+        includeInApk = false
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true
@@ -84,6 +95,7 @@ dependencies {
     implementation(libs.androidx.graphics.shapes)
     implementation(libs.androidx.core.splashscreen)
     testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.robolectric)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
@@ -91,4 +103,12 @@ dependencies {
     androidTestImplementation(libs.androidx.junit)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
+}
+
+// Keep the repository's verification commands running both distributions.
+tasks.register("compileDebugKotlin") {
+    dependsOn("compileGithubDebugKotlin", "compileFdroidDebugKotlin")
+}
+tasks.register("testDebugUnitTest") {
+    dependsOn("testGithubDebugUnitTest", "testFdroidDebugUnitTest")
 }

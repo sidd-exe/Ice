@@ -57,13 +57,13 @@ internal class UpdateRepository @Inject constructor(
             .getOrNull()?.takeIf { it.key == key(channel) }
     }
 
-    suspend fun check(channel: Channel, manual: Boolean): Snapshot = withContext(Dispatchers.IO) {
+    suspend fun check(
+        channel: Channel,
+        activeDownload: Snapshot?,
+        installedVersion: String = BuildConfig.VERSION_NAME
+    ): Snapshot = withContext(Dispatchers.IO) {
         val now = System.currentTimeMillis()
-        if (!manual) {
-            val saved = cached(channel)
-            if (saved != null && now - saved.checked in 0 until 6 * 3600_000L) return@withContext saved
-        }
-        val installed = requireNotNull(Version.parse(BuildConfig.VERSION_NAME))
+        val installed = requireNotNull(Version.parse(installedVersion))
         var page = 1
         var candidate: Release?
         do {
@@ -71,6 +71,8 @@ internal class UpdateRepository @Inject constructor(
             candidate = releases.newest(channel, installed)
         } while (candidate == null && releases.size == 100)
         val update = candidate?.update()
+        // Keep the work identity recoverable across process death until the transfer finishes.
+        if (activeDownload != null && activeDownload.update != update) return@withContext activeDownload
         val snapshot = Snapshot(key(channel), now, update)
         val output = cache.startWrite()
         try {

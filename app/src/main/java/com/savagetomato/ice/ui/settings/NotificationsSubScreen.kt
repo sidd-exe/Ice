@@ -335,7 +335,13 @@ internal fun NotificationsSubScreen(
                             val intent = Intent(Settings.ACTION_APP_NOTIFICATION_PROMOTION_SETTINGS).apply {
                                 putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
                             }
-                            runCatching { context.startActivity(intent) }.getOrNull()
+                            try {
+                                context.startActivity(intent)
+                            } catch (_: android.content.ActivityNotFoundException) {
+                                // Some devices omit the promotion settings page.
+                            } catch (_: SecurityException) {
+                                // Device policy can restrict access to settings.
+                            }
                         },
                     shape = promoShape,
                     color = MaterialTheme.colorScheme.errorContainer

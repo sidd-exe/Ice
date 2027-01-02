@@ -15,7 +15,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/android
       - name: Check debug lint and collect unit coverage
-        run: ./gradlew --continue -PiceCoverage=true lintDebug createDebugUnitTestCoverageReport
+        run: ./gradlew --continue -PiceCoverage=true lintGithubDebug lintFdroidDebug createGithubDebugUnitTestCoverageReport createFdroidDebugUnitTestCoverageReport
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:

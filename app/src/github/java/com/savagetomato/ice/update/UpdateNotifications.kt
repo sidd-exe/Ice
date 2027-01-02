@@ -11,9 +11,8 @@ import androidx.core.app.NotificationCompat
 import androidx.work.WorkManager
 import com.savagetomato.ice.MainActivity
 import com.savagetomato.ice.R
+import com.savagetomato.ice.ui.settings.OPEN_UPDATE
 import java.util.UUID
-
-internal const val OPEN_UPDATE = "com.savagetomato.ice.OPEN_UPDATE"
 
 internal class UpdateNotifications(private val context: Context) {
     private val manager = context.getSystemService(NotificationManager::class.java)

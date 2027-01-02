@@ -1,0 +1,11 @@
+Plan your next round and build a daily practice habit on Codeforces and AtCoder.
+
+• Browse upcoming contests and set reminders in your local time zone.
+• Filter problems by judge, difficulty and tags. Bookmark problems for later.
+• Build a Smart Mix practice queue and revisit problems you want to solve again.
+• Follow your public handles to see rating changes, accepted problems and activity.
+• Add contest countdowns and activity widgets to your home screen.
+
+Ice uses public judge data and AtCoder Problems. It does not need your judge passwords. Practice history, reminders and preferences stay on your device.
+
+This build receives updates through F-Droid.

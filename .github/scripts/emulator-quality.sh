@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-./gradlew connectedDebugAndroidTest
-./gradlew installDebug
+./gradlew connectedGithubDebugAndroidTest
+./gradlew installGithubDebug
 
 for i in 1 2 3; do
   adb shell am start -S -W -n com.savagetomato.ice.debug/com.savagetomato.ice.MainActivity |

@@ -107,7 +107,8 @@ class UpdateDownloadWorker @AssistedInject constructor(
             size !in 1..256L * 1024 * 1024 || inputData.getInt("installed", -1) != BuildConfig.VERSION_CODE
         ) return@withContext Result.failure()
         val file = applicationContext.updateFile(hash)
-        val partial = File(file.parentFile, "$id.apk")
+        val directory = file.parentFile ?: return@withContext Result.failure()
+        val partial = File(directory, "$id.apk")
         try {
             runSuspendCatching {
                 val prefs = settings.getSettings().updates
@@ -115,7 +116,7 @@ class UpdateDownloadWorker @AssistedInject constructor(
                     inputData.getBoolean("automatic", false) && !prefs.automaticDownload
                 ) return@withContext Result.failure()
                 val wifi = if (prefs.wifiOnly) applicationContext.activeWifi() ?: return@withContext Result.retry() else null
-                partial.parentFile!!.mkdirs()
+                directory.mkdirs()
                 partial.delete()
                 val storage = applicationContext.getSystemService(StorageManager::class.java)
                 if (storage != null && storage.getAllocatableBytes(storage.getUuidForPath(applicationContext.cacheDir)) < size) {

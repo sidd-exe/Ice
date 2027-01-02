@@ -90,22 +90,7 @@ import com.savagetomato.ice.ui.navigation.LocalSnackbarHostState
 import com.savagetomato.ice.ui.theme.IceMotion
 import com.savagetomato.ice.ui.theme.LocalIceMotionConfig
 import kotlinx.coroutines.launch
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
 import java.util.Locale
-
-private enum class TimelineBucket(val title: String) {
-    LIVE_NOW("Live Now"),
-    TODAY("Today"),
-    THIS_WEEK("This Week"),
-    UPCOMING("Upcoming")
-}
-
-private data class TimelineSection(
-    val bucket: TimelineBucket,
-    val items: List<ContestItemUiModel>
-)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -114,7 +99,7 @@ fun ContestsRoute() {
     val viewModel: ContestsViewModel = hiltViewModel()
 
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val nowSeconds by viewModel.nowSeconds.collectAsStateWithLifecycle()
+    val timeline by viewModel.timeline.collectAsStateWithLifecycle()
     val snackbarHostState = LocalSnackbarHostState.current
     val coroutineScope = rememberCoroutineScope()
     var pendingReminderContest by remember { mutableStateOf<Contest?>(null) }
@@ -159,12 +144,7 @@ fun ContestsRoute() {
     val bottomBarPadding = LocalBottomBarPadding.current
     val linkOpenMode = LocalLinkOpenMode.current
 
-    val visibleContests = remember(uiState.contests, nowSeconds) {
-        uiState.contests.filter {
-            it.contest.startTimeSeconds + it.contest.durationSeconds > nowSeconds
-        }
-    }
-    val spotlightItem = visibleContests.firstOrNull()
+    val spotlightItem = timeline.spotlight
     val activePrimary = MaterialTheme.colorScheme.primary
     val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val spotlightPalette = remember(uiState.spotlightSeed, activePrimary) {
@@ -174,33 +154,7 @@ fun ContestsRoute() {
         )
     }
     val spotlightTokens = if (isDarkTheme) spotlightPalette.dark else spotlightPalette.light
-    val groupedSections = remember(visibleContests, nowSeconds) {
-        val remaining = visibleContests.drop(1)
-        if (remaining.isEmpty()) {
-            emptyList()
-        } else {
-            val zone = ZoneId.systemDefault()
-            val today = LocalDate.now(zone)
-            val weekEnd = today.plusDays(7)
-            val grouped = remaining.groupBy { item ->
-                val startSec = item.contest.startTimeSeconds
-                if (startSec <= nowSeconds) {
-                    TimelineBucket.LIVE_NOW
-                } else {
-                    val date = Instant.ofEpochSecond(startSec).atZone(zone).toLocalDate()
-                    when {
-                        !date.isAfter(today) -> TimelineBucket.TODAY
-                        !date.isAfter(weekEnd) -> TimelineBucket.THIS_WEEK
-                        else -> TimelineBucket.UPCOMING
-                    }
-                }
-            }
-            TimelineBucket.entries.mapNotNull { bucket ->
-                val items = grouped[bucket].orEmpty()
-                if (items.isEmpty()) null else TimelineSection(bucket, items)
-            }
-        }
-    }
+    val groupedSections = timeline.sections
 
     ExpressivePullToRefreshBox(
         isRefreshing = uiState.isRefreshing,
@@ -227,13 +181,14 @@ fun ContestsRoute() {
                 Spacer(modifier = Modifier.height(16.dp))
             }
 
-            if (visibleContests.isEmpty() && !uiState.isRefreshing) {
+            if (spotlightItem == null && !uiState.isRefreshing) {
                 item(key = "empty") {
                     EmptyContestsCard(selectedFilter = uiState.selectedFilter)
                 }
             } else {
                 if (spotlightItem != null) {
                     item(key = "spotlight_${spotlightItem.contest.id}") {
+                        val nowSeconds by viewModel.nowSeconds.collectAsStateWithLifecycle()
                         HeroSpotlightContestCard(
                             item = spotlightItem,
                             nowSeconds = nowSeconds,
@@ -265,6 +220,7 @@ fun ContestsRoute() {
                         key = { _, item -> item.contest.id }
                     ) { index, item ->
                         val shape = groupedCardShape(index = index, count = section.items.size)
+                        val nowSeconds by viewModel.nowSeconds.collectAsStateWithLifecycle()
                         val targetUrl = if (nowSeconds >= item.contest.startTimeSeconds) {
                             item.contest.contestPageUrl()
                         } else {

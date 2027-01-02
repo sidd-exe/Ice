@@ -14,7 +14,7 @@ For a new palette, add the enum entry, both complete schemes and three swatches.
 
 ## Component catalog
 
-The update page, diagnostics and startup sheets share a [status emblem](../app/src/main/java/com/savagetomato/ice/ui/settings/AppUpdatesSubScreen.kt). Use paired tonal colors, an explicit text status, a determinate ring for known byte progress and an expressive loading indicator for indeterminate work. Reduced motion substitutes a static icon. Keep lengthy release notes and technical details expandable; wrap actions for large text.
+The update page, diagnostics and startup sheets share a [status emblem](../app/src/main/java/com/savagetomato/ice/ui/settings/StatusComponents.kt). Use paired tonal colors, an explicit text status, a determinate ring for known byte progress and an expressive loading indicator for indeterminate work. Reduced motion substitutes a static icon. Keep lengthy release notes and technical details expandable; wrap actions for large text.
 
 | Need | Reuse | Integration rule |
 | --- | --- | --- |

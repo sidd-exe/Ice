@@ -6,7 +6,7 @@ Ice has one [Android application module](../app/). Production Kotlin starts in [
 
 | Task | Entry point | Follow through to |
 | --- | --- | --- |
-| Check releases and handle downloads | [AppUpdatesSubScreen](../app/src/main/java/com/savagetomato/ice/ui/settings/AppUpdatesSubScreen.kt) | [ViewModel](../app/src/main/java/com/savagetomato/ice/ui/settings/AppUpdatesViewModel.kt), [release filtering, worker and alerts](../app/src/main/java/com/savagetomato/ice/update/) |
+| Check releases and handle downloads | [AppUpdatesSubScreen](../app/src/github/java/com/savagetomato/ice/ui/settings/AppUpdatesSubScreen.kt) | [ViewModel](../app/src/github/java/com/savagetomato/ice/ui/settings/AppUpdatesViewModel.kt), [release filtering, worker and alerts](../app/src/github/java/com/savagetomato/ice/update/) |
 | Review a crash | [DiagnosticsSubScreen](../app/src/main/java/com/savagetomato/ice/ui/settings/DiagnosticsSubScreen.kt) | [Private crash storage](../app/src/main/java/com/savagetomato/ice/diagnostics/CrashReports.kt), [GitHub issue form](../.github/ISSUE_TEMPLATE/crash_report.yml) |
 | Change startup or handle an incoming intent | [MainActivity](../app/src/main/java/com/savagetomato/ice/MainActivity.kt) | [StartupCaches](../app/src/main/java/com/savagetomato/ice/StartupCaches.kt), [tab shell](../app/src/main/java/com/savagetomato/ice/ui/navigation/IceNavGraph.kt) |
 | Adjust rating or activity calculations | [DashboardViewModel](../app/src/main/java/com/savagetomato/ice/ui/dashboard/DashboardViewModel.kt) | [Handle matching](../app/src/main/java/com/savagetomato/ice/data/repository/DashboardDataForHandles.kt), [platform insights](../app/src/main/java/com/savagetomato/ice/ui/dashboard/PlatformInsightsViewModel.kt) |
