@@ -15,8 +15,30 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import com.savagetomato.ice.domain.model.Contest
+import com.savagetomato.ice.ui.dashboard.findBannerContest
+import com.savagetomato.ice.ui.contests.ContestItemUiModel
+import com.savagetomato.ice.ui.contests.contestTimeline
+import com.savagetomato.ice.ui.contests.TimelineBucket
+import java.time.ZoneOffset
 
 class DashboardViewModelTest {
+    @Test fun bannerAndTimelineAdvanceWithoutNewRows() {
+        val first = Contest("1", Platform.ATCODER, "First", 259200, 60, "")
+        val second = first.copy(id = "2", startTimeSeconds = 259260)
+        val contests = listOf(first, second)
+        fun banner(now: Long) = findBannerContest(now, contests, sampleDashboardData(), PlatformFilter.ALL)
+        assertEquals(null, banner(86399))
+        assertEquals(first, banner(86400))
+        assertEquals(second, banner(259260))
+        val items = contests.map { ContestItemUiModel(it, "", false, null) }
+        fun timeline(now: Long) = contestTimeline(items, now, ZoneOffset.UTC)
+        assertEquals(TimelineBucket.THIS_WEEK, timeline(259199).sections.single().bucket)
+        assertEquals(TimelineBucket.TODAY, timeline(259200).sections.single().bucket)
+        assertEquals(second, timeline(259260).spotlight?.contest)
+        assertEquals(null, timeline(259320).spotlight)
+    }
+
 
     private fun sampleDashboardData(): DashboardData = DashboardData(
         cfHandle = "tourist",

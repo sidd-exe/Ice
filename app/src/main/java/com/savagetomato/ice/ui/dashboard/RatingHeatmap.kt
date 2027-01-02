@@ -244,7 +244,7 @@ fun RatingHeatmapCard(
                                         } else {
                                             val peakProblem = dayProblems
                                                 .filter { it.rating != null }
-                                                .maxByOrNull { it.rating!! }
+                                                .maxByOrNull { it.rating ?: Int.MIN_VALUE }
                                             if (peakProblem?.rating != null) {
                                                 ratingHeatmapColor(peakProblem.platform, peakProblem.rating)
                                             } else {

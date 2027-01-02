@@ -16,6 +16,8 @@ import com.savagetomato.ice.domain.model.SyncMode
 import com.savagetomato.ice.domain.model.UserSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import com.savagetomato.ice.domain.model.atContestBoundaries
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -108,7 +110,9 @@ class DashboardViewModel(
 
     val uiState: StateFlow<DashboardUiState> = combine(
         dashboardDataFlow,
-        upcomingContestsFlow,
+        upcomingContestsFlow.atContestBoundaries(nowSeconds) { contests ->
+            contests.flatMap { listOf(it.startTimeSeconds - 48 * 3600L, it.startTimeSeconds + it.durationSeconds) }
+        },
         statusBundleFlow,
         selectionBundleFlow
     ) { data, contests, status, selections ->
@@ -120,7 +124,8 @@ class DashboardViewModel(
             else -> status.selectedFilter
         }
         val bannerContest = findBannerContest(
-            contests = contests,
+            contests = contests.data,
+            now = contests.now,
             data = data,
             filter = effectiveFilter
         )
@@ -178,7 +183,9 @@ class DashboardViewModel(
                 result.onFailure { error ->
                     _errorMessage.value = error.message ?: "Refresh failed. Check your connection."
                 }
-            } catch (t: Throwable) {
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (t: Exception) {
                 _errorMessage.value = t.message ?: "Refresh failed. Check your connection."
             } finally {
                 _isRefreshing.value = false
@@ -206,37 +213,6 @@ class DashboardViewModel(
 
     fun dismissContestBanner(contestId: String) {
         _dismissedBannerContestId.value = contestId
-    }
-
-    private fun findBannerContest(
-        contests: List<Contest>,
-        data: DashboardData,
-        filter: PlatformFilter
-    ): Contest? {
-        val now = System.currentTimeMillis() / 1000L
-        val horizon = now + 48L * 3600L
-        val hasCf = data.cfHandle.isNotBlank()
-        val hasAc = data.acHandle.isNotBlank()
-
-        return contests
-            .asSequence()
-            .filter { contest ->
-                when (filter) {
-                    PlatformFilter.CODEFORCES -> contest.platform == Platform.CODEFORCES
-                    PlatformFilter.ATCODER -> contest.platform == Platform.ATCODER
-                    PlatformFilter.ALL -> {
-                        (contest.platform == Platform.CODEFORCES && hasCf) ||
-                            (contest.platform == Platform.ATCODER && hasAc)
-                    }
-                }
-            }
-            .filter { contest ->
-                val isLive = contest.startTimeSeconds <= now && now < (contest.startTimeSeconds + contest.durationSeconds)
-                val isUpcomingSoon = contest.startTimeSeconds in (now + 1L)..horizon
-                isLive || isUpcomingSoon
-            }
-            .sortedBy { it.startTimeSeconds }
-            .firstOrNull()
     }
 
     private fun computeFilteredState(
@@ -273,9 +249,11 @@ class DashboardViewModel(
             Instant.ofEpochSecond(it.solvedAtSeconds).atZone(zone).toLocalDate()
         }
         val highestByDate = solvedProblems
-            .filter { it.rating != null }
-            .groupBy { Instant.ofEpochSecond(it.solvedAtSeconds).atZone(zone).toLocalDate() }
-            .mapValues { (_, problems) -> problems.maxOf { it.rating!! } }
+            .mapNotNull { problem ->
+                problem.rating?.let { Instant.ofEpochSecond(problem.solvedAtSeconds).atZone(zone).toLocalDate() to it }
+            }
+            .groupBy({ it.first }, { it.second })
+            .mapValues { (_, ratings) -> ratings.max() }
 
         val cfProblems = if (filter == PlatformFilter.ATCODER) emptyList()
         else solvedProblems.filter { it.platform == Platform.CODEFORCES }
@@ -389,4 +367,35 @@ class DashboardViewModel(
         val errorMessage: String?
     )
 
+}
+
+internal fun findBannerContest(
+    now: Long,
+    contests: List<Contest>,
+    data: DashboardData,
+    filter: PlatformFilter
+): Contest? {
+    val horizon = now + 48L * 3600L
+    val hasCf = data.cfHandle.isNotBlank()
+    val hasAc = data.acHandle.isNotBlank()
+
+    return contests
+        .asSequence()
+        .filter { contest ->
+            when (filter) {
+                PlatformFilter.CODEFORCES -> contest.platform == Platform.CODEFORCES
+                PlatformFilter.ATCODER -> contest.platform == Platform.ATCODER
+                PlatformFilter.ALL -> {
+                    (contest.platform == Platform.CODEFORCES && hasCf) ||
+                        (contest.platform == Platform.ATCODER && hasAc)
+                }
+            }
+        }
+        .filter { contest ->
+            val isLive = contest.startTimeSeconds <= now && now < (contest.startTimeSeconds + contest.durationSeconds)
+            val isUpcomingSoon = contest.startTimeSeconds in (now + 1L)..horizon
+            isLive || isUpcomingSoon
+        }
+        .sortedBy { it.startTimeSeconds }
+        .firstOrNull()
 }

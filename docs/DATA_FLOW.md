@@ -4,6 +4,8 @@
 
 Commands and observations travel separately. A successful HTTP response tells you the request completed. To explain the value on a screen, trace the persisted rows, selected handle and active UI filter.
 
+Contest screens use an index of start and end times to regroup only at boundaries, midnight, zone changes or data changes. Dashboard also tracks the 48-hour banner window. Only visible countdown rows need second-by-second updates.
+
 ## Cold start
 
 ```mermaid

@@ -18,6 +18,9 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
+import com.savagetomato.ice.domain.model.atContestBoundaries
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -134,6 +137,16 @@ class ContestsViewModel @Inject constructor(
         started = SharingStarted.WhileSubscribed(5_000L),
         initialValue = ContestsUiState()
     )
+
+    internal val timeline = uiState.map { it.contests }.distinctUntilChanged()
+        .atContestBoundaries(nowSeconds) { items ->
+            items.flatMap { (contest) ->
+                listOf(contest.startTimeSeconds, contest.startTimeSeconds + contest.durationSeconds)
+            }
+        }
+        .map { contestTimeline(it.data, it.now, it.zone) }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), ContestTimeline())
 
     init {
         syncContests(force = false)
