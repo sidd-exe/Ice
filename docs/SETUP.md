@@ -39,11 +39,11 @@ $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
 .\gradlew.bat compileDebugKotlin testDebugUnitTest
 ```
 
-The first run downloads dependencies. Look for `BUILD SUCCESSFUL`, then open `app/build/reports/tests/testDebugUnitTest/index.html`. These tasks compile and run JVM tests; they don't produce an installable APK.
+The first run downloads dependencies. Look for `BUILD SUCCESSFUL`, then open `app/build/reports/tests/testGithubDebugUnitTest/index.html` and `app/build/reports/tests/testFdroidDebugUnitTest/index.html`. These tasks compile and run JVM tests; they don't produce an installable APK.
 
 ## Run on Android
 
-Select **app** and the debug variant in Android Studio, then choose your device and **Run**. Alternatively run `./gradlew installDebug` with one device connected. Use `./gradlew assembleDebug` for a local APK under `app/build/outputs/apk/debug/`. Substitute `.\gradlew.bat` in PowerShell.
+Select **app** and the debug variant in Android Studio, then choose your device and **Run**. Alternatively run `./gradlew installGithubDebug` with one device connected. Use `./gradlew assembleGithubDebug` for a local APK under `app/build/outputs/apk/github/debug/`. Substitute `.\gradlew.bat` in PowerShell.
 
 The debug ID is `com.savagetomato.ice.debug`. A local debug key can differ from CI's key, so Android may refuse to update one Ice Dev build with the other. The signed release uses `com.savagetomato.ice`.
 

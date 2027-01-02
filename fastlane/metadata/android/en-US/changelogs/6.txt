@@ -1,0 +1,1 @@
+Improved the Next Up Contest countdown and reminder scheduling. Added Contest Lab for testing alerts and widgets. Updated AtCoder solve counts to use each problem’s first acceptance.

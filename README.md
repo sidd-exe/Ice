@@ -58,11 +58,13 @@ Track your solves, build a daily practice queue and catch the next round.
 
 ## Installation
 
+A separate [F-Droid build](docs/FDROID.md) omits GitHub update checks and the APK installer. It is available to build from source pending catalog submission.
+
 1. On **Android 16 or newer**, open [GitHub Releases](https://github.com/sidd-exe/Ice/releases) and download the APK under **Assets**.
 2. Install Ice and open **Settings → Accounts**.
 3. Add either public handle or both. You won’t need a judge password.
 
-Choose a release channel in **Settings → App updates**. See [update help](SUPPORT.md#app-updates) if installation fails.
+GitHub releases check for updates on each launch by default. Choose a release channel or disable **Check on startup** in **Settings → App updates**. See [update help](SUPPORT.md#app-updates) if installation fails.
 
 ## Development
 

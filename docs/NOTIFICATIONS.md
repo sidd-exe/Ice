@@ -6,7 +6,7 @@ Separate three questions when debugging an alert: **was it requested, was it sti
 
 ## App updates
 
-[UpdateNotifications](../app/src/main/java/com/savagetomato/ice/update/UpdateNotifications.kt) uses `ice_app_updates` for available, downloading, verifying, ready and failed states. Progress is silent and cancellable. A tap opens the update sheet, never an unattended install. If permission or the channel is disabled, progress and recovery actions remain in **Settings → App updates**. This flow runs independently of contest and practice schedules.
+[UpdateNotifications](../app/src/github/java/com/savagetomato/ice/update/UpdateNotifications.kt) uses `ice_app_updates` for available, downloading, verifying, ready and failed states. Progress is silent and cancellable. A tap opens the update sheet, never an unattended install. If permission or the channel is disabled, progress and recovery actions remain in **Settings → App updates**. This flow runs independently of contest and practice schedules.
 
 ## Six scheduled alert types
 

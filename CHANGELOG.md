@@ -6,6 +6,10 @@ Notable changes to Ice, newest first. Inspired by [Keep a Changelog](https://kee
 
 **Existing installations require a one-time reset.** In Android Settings, open **Apps → Ice → Storage → Clear data** before using this build. This permanently removes all local data, including bookmarks for both judges, practice history, reminders and settings. Clearing the cache alone is insufficient. Ice does not migrate or automatically erase your data.
 
+- Check GitHub on each launch when **Check on startup** is enabled. Automatic APK downloads remain opt-in.
+- Add an F-Droid build that leaves updates to F-Droid and omits the package installer permission.
+- Keep cached contests when AtCoder returns an unexpected page and retry incomplete refreshes.
+- Advance Dashboard banners and contest groups as time passes without waiting for a new sync.
 - Restore AtCoder verdicts, progress, filters, bookmarks and mixed-platform practice.
 - Keep Next Up and contest notification timers ticking after Ice leaves Recents using native Android countdowns. A delayed widget refresh can briefly show negative time.
 - Show the Contest Lab simulation timeline in the app.

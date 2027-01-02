@@ -1,6 +1,6 @@
 # Ice developer handbook
 
-[Repository](../README.md) · [Contributing](../CONTRIBUTING.md) · [Open issues](https://github.com/sidd-exe/Ice/issues) · [Milestones](https://github.com/sidd-exe/Ice/milestones)
+[Repository](../README.md) · [Contributing](../CONTRIBUTING.md) · [F-Droid builds](FDROID.md) · [Open issues](https://github.com/sidd-exe/Ice/issues) · [Milestones](https://github.com/sidd-exe/Ice/milestones)
 
 **First checkout?** [Set up the Android project](SETUP.md), then trace [a dashboard refresh](DATA_FLOW.md#dashboard-refresh) from a Compose event to the database and back. The [project map](PROJECT_STRUCTURE.md) links each task to the files you'll edit.
 
