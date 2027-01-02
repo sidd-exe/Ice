@@ -27,7 +27,7 @@ import com.savagetomato.ice.ui.settings.SettingsTabHost
 import com.savagetomato.ice.ui.settings.AppUpdatesViewModel
 import com.savagetomato.ice.ui.settings.LocalUpdates
 import com.savagetomato.ice.ui.settings.StartupSheets
-import com.savagetomato.ice.update.OPEN_UPDATE
+import com.savagetomato.ice.ui.settings.OPEN_UPDATE
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.savagetomato.ice.ui.theme.IceMotionConfig
 import com.savagetomato.ice.ui.theme.IceTheme
@@ -135,7 +135,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleNavigationIntent(intent: Intent?) {
-        if (intent?.action == OPEN_UPDATE) {
+        if (BuildConfig.FLAVOR == "github" && intent?.action == OPEN_UPDATE) {
             pendingUpdate = true
             intent.action = null
             return

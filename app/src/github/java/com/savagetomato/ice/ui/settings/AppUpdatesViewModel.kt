@@ -8,9 +8,7 @@ import android.provider.Settings
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.core.net.toUri
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
@@ -22,8 +20,6 @@ import androidx.work.workDataOf
 import androidx.work.await
 import com.savagetomato.ice.BuildConfig
 import com.savagetomato.ice.data.local.SettingsDataStore
-import com.savagetomato.ice.diagnostics.CrashReport
-import com.savagetomato.ice.diagnostics.CrashReports
 import com.savagetomato.ice.domain.model.UpdatePreferences
 import com.savagetomato.ice.domain.util.runSuspendCatching
 import com.savagetomato.ice.update.*
@@ -31,9 +27,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import retrofit2.HttpException
@@ -41,27 +35,20 @@ import java.util.UUID
 import java.io.IOException
 import javax.inject.Inject
 
-internal val LocalUpdates = staticCompositionLocalOf<AppUpdatesViewModel> { error("Missing update host") }
-
 @HiltViewModel
 internal class AppUpdatesViewModel @Inject constructor(
-    @ApplicationContext private val context: Context,
+    @ApplicationContext context: Context,
     private val repository: UpdateRepository,
-    private val store: SettingsDataStore
-) : ViewModel() {
+    store: SettingsDataStore
+) : DiagnosticsViewModel(context, store) {
     private val work by lazy { WorkManager.getInstance(context) }
     private val notifications = UpdateNotifications(context)
     private var checkJob: Job? = null
     private var observer: Job? = null
-    var preferences by mutableStateOf(UpdatePreferences())
-        private set
     var snapshot by mutableStateOf<Snapshot?>(null)
         private set
     var checking by mutableStateOf(false)
         private set
-    var error by mutableStateOf<String?>(null)
-        private set
-    var prompt by mutableStateOf(false)
     var ready by mutableStateOf(false)
         private set
     var progress by mutableStateOf<Int?>(null)
@@ -72,54 +59,23 @@ internal class AppUpdatesViewModel @Inject constructor(
         private set
     var installing by mutableStateOf(false)
         private set
-    var reports by mutableStateOf(emptyList<CrashReport>())
-        private set
-    var report by mutableStateOf<CrashReport?>(null)
 
     init {
-        viewModelScope.launch {
-            reports = CrashReports.load(context)
-            report = reports.firstOrNull { it.fresh }
-            var first = true
-            store.settingsFlow.map { it.updates }.distinctUntilChanged().collect { next ->
-                val changed = next.selectedChannel() != preferences.selectedChannel()
-                if (!first && (changed || preferences.wifiOnly != next.wifiOnly ||
-                        preferences.automaticDownload && !next.automaticDownload)) cancel()
-                preferences = next
-                if (first && !BuildConfig.DEBUG) check(manual = false)
-                if (!first && changed) {
-                    notifications.clear()
-                    prompt = false
-                    snapshot = null
-                    ready = false
-                    observer?.cancel()
-                    check()
-                }
-                if (!next.checkOnStartup && !first) prompt = false
-                first = false
+        observePreferences { next, first ->
+            val changed = next.selectedChannel() != preferences.selectedChannel()
+            if (!first && (changed || preferences.wifiOnly != next.wifiOnly ||
+                    preferences.automaticDownload && !next.automaticDownload)) cancel()
+            preferences = next
+            if (first && !BuildConfig.DEBUG) check(manual = false)
+            if (!first && changed) {
+                notifications.clear()
+                prompt = false
+                snapshot = null
+                ready = false
+                observer?.cancel()
+                check()
             }
-        }
-    }
-
-    fun change(transform: (UpdatePreferences) -> UpdatePreferences) {
-        viewModelScope.launch {
-            runSuspendCatching { store.changeUpdates(transform) }.onFailure { error = "Couldn’t save preferences." }
-        }
-    }
-
-    fun clearReports() {
-        viewModelScope.launch {
-            report = null
-            reports = CrashReports.load(context, clear = true)
-        }
-    }
-
-    fun deleteReport(item: CrashReport) {
-        viewModelScope.launch {
-            if (CrashReports.delete(context, item)) {
-                reports = reports.filterNot { it.time == item.time }
-                report = null
-            }
+            if (!next.checkOnStartup && !first) prompt = false
         }
     }
 

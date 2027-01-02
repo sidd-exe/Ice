@@ -6,7 +6,7 @@ from pathlib import Path
 build = Path("app/build")
 sha = os.environ["GITHUB_SHA"][:8]
 print(f"## Ice · build {os.environ['GITHUB_RUN_NUMBER']} · `{sha}`\n")
-suites = [ET.parse(p).getroot() for p in (build / "test-results/testDebugUnitTest").glob("TEST-*.xml")]
+suites = [ET.parse(p).getroot() for p in (build / "test-results").glob("test*DebugUnitTest/TEST-*.xml")]
 if suites:
     total, failures, errors, skipped = (
         sum(int(s.get(key, "0")) for s in suites)

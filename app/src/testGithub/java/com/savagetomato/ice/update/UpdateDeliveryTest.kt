@@ -1,5 +1,6 @@
 package com.savagetomato.ice.update
 
+import com.savagetomato.ice.ui.settings.OPEN_UPDATE
 import android.Manifest
 import android.app.Application
 import android.app.NotificationManager

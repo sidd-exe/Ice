@@ -22,6 +22,12 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("github") { dimension = "distribution" }
+        create("fdroid") { dimension = "distribution" }
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
@@ -91,4 +97,12 @@ dependencies {
     androidTestImplementation(libs.androidx.junit)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
+}
+
+// Keep the repository's verification commands running both distributions.
+tasks.register("compileDebugKotlin") {
+    dependsOn("compileGithubDebugKotlin", "compileFdroidDebugKotlin")
+}
+tasks.register("testDebugUnitTest") {
+    dependsOn("testGithubDebugUnitTest", "testFdroidDebugUnitTest")
 }
