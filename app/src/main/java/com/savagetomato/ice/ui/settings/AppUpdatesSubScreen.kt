@@ -221,7 +221,7 @@ internal fun AppUpdatesSubScreen(onBack: () -> Unit) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             SettingsNavRow(Icons.Outlined.Tune, "Release channel", prefs.selectedChannel().label,
                 groupedCardShape(0, 4), { choosing = true })
-            SettingsToggleRow("Check on startup", "Check GitHub at most once every six hours",
+            SettingsToggleRow("Check on startup", "Check GitHub every time Ice launches",
                 prefs.checkOnStartup, { vm.change { p -> p.copy(checkOnStartup = it) } }, groupedCardShape(1, 4),
                 icon = Icons.Outlined.Refresh)
             SettingsToggleRow("Download automatically", "Ask before installing",

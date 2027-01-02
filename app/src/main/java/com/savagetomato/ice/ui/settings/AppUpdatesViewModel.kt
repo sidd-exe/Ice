@@ -135,13 +135,11 @@ internal class AppUpdatesViewModel @Inject constructor(
                 if (!manual && cached?.update != null) {
                     // Restore queued work and verified downloads before attempting a network check.
                     attach(cached)
-                    if (progress != null || prompt || !preferences.checkOnStartup) {
-                        if (preferences.checkOnStartup && report == null && !repository.isSkipped(cached.update)) prompt = true
-                        return@runSuspendCatching
-                    }
+                    if (progress != null && preferences.checkOnStartup && report == null &&
+                        !repository.isSkipped(cached.update)) prompt = true
                 }
                 if (!manual && !preferences.checkOnStartup) return@runSuspendCatching
-                val result = repository.check(channel, manual)
+                val result = repository.check(channel, cached.takeIf { progress != null })
                 if (manual || cached?.update == null || cached.update != result.update) {
                     error = null
                     attach(result)

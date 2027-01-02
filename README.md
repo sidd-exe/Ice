@@ -15,6 +15,7 @@ Track your solves, build a daily practice queue and catch the next round.
 ![Kotlin](https://img.shields.io/badge/Kotlin-7542B8?logo=kotlin&logoColor=white)
 ![Jetpack Compose](https://img.shields.io/badge/Jetpack_Compose-215785?logo=jetpackcompose&logoColor=white)
 [![GPL v3](https://img.shields.io/badge/License-GPLv3-475569)](LICENSE)
+[![Total downloads](https://img.shields.io/github/downloads/sidd-exe/Ice/total?label=Total%20downloads&color=28745B)](https://github.com/sidd-exe/Ice/releases)
 
 [Features](#features) · [Installation](#installation) · [Changelog](CHANGELOG.md) · [Support](SUPPORT.md)
 

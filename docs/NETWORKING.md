@@ -13,7 +13,7 @@
 
 ## Request path
 
-[UpdateRepository](../app/src/main/java/com/savagetomato/ice/update/UpdateRepository.kt) uses the English client independently of judge synchronization. Startup checks reuse a six-hour snapshot keyed by installed code and channel. Manual checks revalidate with GitHub. Ignore drafts and unrecognized tags. **Release** excludes `prerelease: true`; **Pre-release** includes both. Compare versions numerically, using suffixes for ordering within a version.
+[UpdateRepository](../app/src/main/java/com/savagetomato/ice/update/UpdateRepository.kt) uses the English client independently of judge synchronization. GitHub builds check on every launch unless disabled. A snapshot keyed by installed code and channel restores downloads offline. Manual checks also revalidate with GitHub. Ignore drafts and unrecognized tags. **Release** excludes `prerelease: true`; **Pre-release** includes both. Compare versions numerically, using suffixes for ordering within a version.
 
 [UpdateDownloadWorker](../app/src/main/java/com/savagetomato/ice/update/UpdateDownloadWorker.kt) streams the APK to a temporary file in private cache, enforces the advertised size and a 256 MiB cap, and verifies GitHub’s SHA-256 asset digest, package ID, version, increasing code and installed signer set before promoting the file. Ice repeats verification before granting the Android installer read access. Transient network failures use WorkManager backoff for up to two retries. Transfers restart from zero. Missing assets, failed verification and insufficient storage require user action.
 
