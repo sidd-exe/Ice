@@ -76,7 +76,11 @@ fun ProblemsetSearchBar(
                 textFieldValue = TextFieldValue("")
             }
             if (isSearchVisible) {
-                runCatching { focusRequester.requestFocus() }.getOrNull()
+                try {
+                    focusRequester.requestFocus()
+                } catch (_: IllegalStateException) {
+                    // The search field can detach during a tab transition.
+                }
             } else {
                 focusManager.clearFocus()
             }

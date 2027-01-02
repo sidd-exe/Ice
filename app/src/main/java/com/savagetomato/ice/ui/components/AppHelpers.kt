@@ -40,13 +40,17 @@ fun openExternalUrl(
 }
 
 private fun launchExternalBrowser(context: Context, uri: Uri) {
-    runCatching {
+    try {
         context.startActivity(
             Intent(Intent.ACTION_VIEW, uri).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
         )
-    }.getOrNull()
+    } catch (_: android.content.ActivityNotFoundException) {
+        // A device can have no browser installed.
+    } catch (_: SecurityException) {
+        // The selected handler may be restricted by a work profile.
+    }
 }
 
 fun resolveIs24Hour(context: Context, preference: TimeFormatPreference): Boolean = when (preference) {

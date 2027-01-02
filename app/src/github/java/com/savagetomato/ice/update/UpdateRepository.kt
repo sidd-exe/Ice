@@ -57,9 +57,13 @@ internal class UpdateRepository @Inject constructor(
             .getOrNull()?.takeIf { it.key == key(channel) }
     }
 
-    suspend fun check(channel: Channel, activeDownload: Snapshot?): Snapshot = withContext(Dispatchers.IO) {
+    suspend fun check(
+        channel: Channel,
+        activeDownload: Snapshot?,
+        installedVersion: String = BuildConfig.VERSION_NAME
+    ): Snapshot = withContext(Dispatchers.IO) {
         val now = System.currentTimeMillis()
-        val installed = requireNotNull(Version.parse(BuildConfig.VERSION_NAME))
+        val installed = requireNotNull(Version.parse(installedVersion))
         var page = 1
         var candidate: Release?
         do {

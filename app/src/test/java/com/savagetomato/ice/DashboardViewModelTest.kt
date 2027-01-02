@@ -11,6 +11,11 @@ import com.savagetomato.ice.ui.dashboard.DashboardViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.cancel
+import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
@@ -23,6 +28,29 @@ import com.savagetomato.ice.ui.contests.TimelineBucket
 import java.time.ZoneOffset
 
 class DashboardViewModelTest {
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @Test fun cancelledRefreshClearsProgressWithoutError() = runBlocking {
+        Dispatchers.setMain(Dispatchers.Unconfined)
+        val finish = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val vm = DashboardViewModel(
+            MutableStateFlow(sampleDashboardData()), MutableStateFlow(emptyList()),
+            MutableStateFlow(UserSettings()), {
+                finish.await()
+                throw kotlinx.coroutines.CancellationException("cancelled refresh")
+            }, autoSyncOnInit = false
+        )
+        try {
+            vm.refresh()
+            withTimeout(5000) { vm.uiState.first { it.isRefreshing } }
+            finish.complete(Unit)
+            val state = withTimeout(5000) { vm.uiState.first { !it.isRefreshing } }
+            assertEquals(null, state.errorMessage)
+        } finally {
+            vm.viewModelScope.cancel()
+            Dispatchers.resetMain()
+        }
+    }
+
     @Test fun bannerAndTimelineAdvanceWithoutNewRows() {
         val first = Contest("1", Platform.ATCODER, "First", 259200, 60, "")
         val second = first.copy(id = "2", startTimeSeconds = 259260)

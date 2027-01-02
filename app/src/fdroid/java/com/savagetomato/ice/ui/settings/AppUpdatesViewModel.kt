@@ -1,18 +1,17 @@
 package com.savagetomato.ice.ui.settings
 
-import android.content.Context
+import android.app.Application
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import com.savagetomato.ice.data.local.SettingsDataStore
 import com.savagetomato.ice.domain.model.LinkOpenMode
 import com.savagetomato.ice.ui.components.IceModalBottomSheet
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 
 @HiltViewModel
 internal class AppUpdatesViewModel @Inject constructor(
-    @ApplicationContext context: Context,
+    context: Application,
     store: SettingsDataStore
 ) : DiagnosticsViewModel(context, store) {
     init {

@@ -1,6 +1,6 @@
 package com.savagetomato.ice.ui.settings
 
-import android.content.Context
+import android.app.Application
 import androidx.compose.runtime.*
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -17,7 +17,7 @@ internal val LocalUpdates = staticCompositionLocalOf<AppUpdatesViewModel> { erro
 internal const val OPEN_UPDATE = "com.savagetomato.ice.OPEN_UPDATE"
 
 internal abstract class DiagnosticsViewModel(
-    protected val context: Context,
+    protected val context: Application,
     private val store: SettingsDataStore
 ) : ViewModel() {
     var preferences by mutableStateOf(UpdatePreferences())

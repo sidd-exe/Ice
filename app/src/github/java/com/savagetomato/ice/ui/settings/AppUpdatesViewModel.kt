@@ -1,6 +1,6 @@
 package com.savagetomato.ice.ui.settings
 
-import android.content.Context
+import android.app.Application
 import android.content.Intent
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
@@ -24,7 +24,6 @@ import com.savagetomato.ice.domain.model.UpdatePreferences
 import com.savagetomato.ice.domain.util.runSuspendCatching
 import com.savagetomato.ice.update.*
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
@@ -37,7 +36,7 @@ import javax.inject.Inject
 
 @HiltViewModel
 internal class AppUpdatesViewModel @Inject constructor(
-    @ApplicationContext context: Context,
+    context: Application,
     private val repository: UpdateRepository,
     store: SettingsDataStore
 ) : DiagnosticsViewModel(context, store) {

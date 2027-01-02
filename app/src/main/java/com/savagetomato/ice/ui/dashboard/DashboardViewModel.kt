@@ -149,7 +149,7 @@ class DashboardViewModel(
         )
     }.flowOn(Dispatchers.Default).stateIn(
         scope = viewModelScope,
-        started = SharingStarted.Eagerly,
+        started = SharingStarted.WhileSubscribed(5_000L),
         initialValue = DashboardUiState()
     )
 
@@ -179,10 +179,7 @@ class DashboardViewModel(
             _isRefreshing.value = true
             _errorMessage.value = null
             try {
-                val result = syncAllAction(true)
-                result.onFailure { error ->
-                    _errorMessage.value = error.message ?: "Refresh failed. Check your connection."
-                }
+                syncAllAction(true).getOrThrow()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (t: Exception) {
